@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ModelBuilder, cyl, rbox, sphere } from './build';
+import { ModelBuilder, cyl, rbox, shade, sphere } from './build';
 
 /**
  * Character bodies as single merged geometries (one draw call each). Chunky toy proportions: a
@@ -12,6 +12,8 @@ const SKIN = '#F6CFA9';
 const EYE = '#1A1A2A';
 const CHEEK = '#FF8E8E';
 const BOOT = '#3A2A55';
+/** Occlusion towards the feet, so bodies look round and grounded. */
+const BODY_AO = { floor: 0, reach: 0.75, strength: 0.34, tint: '#7A5AB8' };
 
 /**
  * Face on the +z side of a head: big white eyes with pupils and glints, rosy cheeks, and a smile.
@@ -22,6 +24,9 @@ const BOOT = '#3A2A55';
  */
 function face(b: ModelBuilder, y: number, r: number, open: boolean): void {
   for (const x of [-0.085, 0.085]) {
+    // Brow and ear on each side.
+    b.add(rbox(0.07, 0.018, 0.02, 0.006), '#5A3A28', { pos: [x, y + 0.11, r * 0.89], rot: [0, 0, x > 0 ? -0.12 : 0.12] });
+    b.add(sphere(0.055, 8, 6), SKIN, { pos: [(x > 0 ? 1 : -1) * r * 0.97, y, 0], scale: [0.55, 1, 0.8] });
     b.add(sphere(0.055, 10, 8), '#FFFFFF', { pos: [x, y + 0.03, r * 0.86], scale: [1, 1.15, 0.6] });
     b.add(sphere(0.032, 8, 6), EYE, { pos: [x, y + 0.025, r * 0.86 + 0.025], scale: [1, 1.15, 0.6] });
     b.add(sphere(0.012, 5, 4), '#FFFFFF', { pos: [x + 0.012, y + 0.045, r * 0.86 + 0.045] });
@@ -53,6 +58,12 @@ export function chefGeometry(jacket: string): THREE.BufferGeometry {
     b.add(rbox(0.2, 0.1, 0.03, 0.015), '#D9E4F2', { pos: [0.05, 0.28, 0.285] });
     b.add(rbox(0.3, 0.05, 0.06, 0.02), '#FFD23F', { pos: [0, 0.6, 0.2] });
     b.add(cyl(0.1, 0.16, 0.12, 8), '#FFD23F', { pos: [0, 0.6, 0.16], rot: [0.6, 0, 0], scale: [1.3, 0.6, 0.6] });
+    // Apron straps, waist tie, a spoon in the pocket and hair under the hat.
+    for (const x of [-0.13, 0.13]) b.add(rbox(0.04, 0.14, 0.03, 0.01), '#FFFFFF', { pos: [x, 0.59, 0.235], rot: [-0.35, 0, 0] });
+    b.add(cyl(0.287, 0.287, 0.035, 18), '#D9E4F2', { pos: [0, 0.42, 0] });
+    b.add(rbox(0.018, 0.13, 0.012, 0.004), '#A86F3A', { pos: [0.08, 0.34, 0.305] });
+    b.add(sphere(0.026, 6, 5), '#A86F3A', { pos: [0.08, 0.41, 0.305], scale: [1, 1.3, 0.5] });
+    b.add(sphere(0.245, 14, 8), '#5A3A28', { pos: [0, 0.95, -0.035], scale: [1, 0.85, 1] });
     // Head, a little oversized for the toy look.
     b.add(sphere(0.25, 18, 14), SKIN, { pos: [0, 0.92, 0] });
     face(b, 0.92, 0.25, false);
@@ -67,7 +78,7 @@ export function chefGeometry(jacket: string): THREE.BufferGeometry {
       b.add(new THREE.CapsuleGeometry(0.085, 0.18, 4, 8), jacket, { pos: [x, 0.46, 0.05], rot: [0.3, 0, x > 0 ? 0.35 : -0.35] });
       b.add(sphere(0.09, 8, 6), '#FFFFFF', { pos: [x * 1.28, 0.33, 0.12] });
     }
-    g = b.build();
+    g = shade(b.build(), BODY_AO);
     chefCache.set(jacket, g);
   }
   return g;
@@ -90,6 +101,10 @@ export function customerGeometry(coat: string, hair: string): THREE.BufferGeomet
     for (const x of [-0.12, 0.12]) b.add(sphere(0.1, 10, 8), BOOT, { pos: [x, 0.07, 0.03], scale: [1, 0.7, 1.25] });
     b.add(new THREE.CapsuleGeometry(0.28, 0.4, 6, 14), coat, { pos: [0, 0.54, 0] });
     b.add(rbox(0.5, 0.05, 0.1, 0.02), '#FFFFFF', { pos: [0, 0.4, 0.24] });
+    // Collar, coat buttons and a satchel strap across the chest.
+    b.add(cyl(0.13, 0.2, 0.07, 12), '#FFFFFF', { pos: [0, 0.84, 0.02] });
+    for (const y of [0.68, 0.56]) b.add(sphere(0.024, 6, 5), '#FFF4DA', { pos: [0, y, 0.285] });
+    b.add(rbox(0.05, 0.56, 0.02, 0.008), '#6B4A33', { pos: [0.02, 0.57, 0.285], rot: [0, 0, 0.65] });
     b.add(sphere(0.25, 16, 12), SKIN, { pos: [0, 1.06, 0] });
     // Hair cap sits back on the head so it never covers the face; a bun or a tuft adds variety.
     b.add(sphere(0.265, 14, 8), hair, { pos: [0, 1.15, -0.05], scale: [1, 0.78, 1] });
@@ -100,7 +115,7 @@ export function customerGeometry(coat: string, hair: string): THREE.BufferGeomet
       b.add(new THREE.CapsuleGeometry(0.08, 0.2, 4, 8), coat, { pos: [x, 0.58, 0.05], rot: [0.2, 0, x > 0 ? 0.3 : -0.3] });
       b.add(sphere(0.075, 8, 6), SKIN, { pos: [x * 1.25, 0.43, 0.1] });
     }
-    g = b.build();
+    g = shade(b.build(), BODY_AO);
     customerCache.set(key, g);
   }
   return g;

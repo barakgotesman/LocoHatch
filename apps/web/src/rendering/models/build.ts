@@ -195,6 +195,41 @@ export function decoRandom(seed: number): () => number {
   };
 }
 
+/** How `shade` darkens a model. */
+export interface Shade {
+  /** Height the model stands on. */
+  floor: number;
+  /** Height above the floor where the darkening has faded out. */
+  reach: number;
+  /** 0..1 darkening at floor level. */
+  strength: number;
+  /** Color the dark parts lean to, so occlusion reads as tinted shadow rather than dirt. */
+  tint: string;
+}
+
+/**
+ * Fake ambient occlusion in the vertex colors: surfaces darken towards the ground and on faces
+ * that look down. Costs nothing at render time.
+ * @param g - geometry with position, normal and color attributes, changed in place
+ * @param shading - how strong and how tall the effect is
+ * @returns the same geometry
+ */
+export function shade(g: THREE.BufferGeometry, { floor, reach, strength, tint }: Shade): THREE.BufferGeometry {
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  const col = g.attributes.color;
+  if (!pos || !nrm || !col) return g;
+  tmpColor.set(tint);
+  for (let i = 0; i < pos.count; i++) {
+    const low = Math.min(1, Math.max(0, 1 - (pos.getY(i) - floor) / reach));
+    const under = Math.max(0, -nrm.getY(i));
+    const k = Math.min(1, low * strength + under * 0.3);
+    col.setXYZ(i, col.getX(i) * (1 - k + k * tmpColor.r), col.getY(i) * (1 - k + k * tmpColor.g), col.getZ(i) * (1 - k + k * tmpColor.b));
+  }
+  col.needsUpdate = true;
+  return g;
+}
+
 /**
  * Flat two-sided triangle in the xy plane (bunting flags, pennants), pointing down.
  * @param w - width of the top edge

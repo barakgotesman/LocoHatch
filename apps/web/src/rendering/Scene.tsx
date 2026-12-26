@@ -9,6 +9,7 @@ import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
 import { ACTIVE_THEME as THEME } from './theme';
 import { DevHooks } from './DevHooks';
+import { HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
 import { chefGeometry, customerGeometry } from './models/characters';
@@ -18,6 +19,7 @@ import { StationSigns } from './models/signs';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
+import { QUALITY, deviceQuality } from './quality';
 import { ChopBar, CookBar, ThingMesh } from './Things';
 
 const HOLD_MS = 450;
@@ -32,6 +34,8 @@ const CHEF_COLORS = ['#E8432E', '#2BA84A', '#7B4FD6', '#F28C28'];
 /** Customer coats and hair, cycled by ticket id so the queue looks varied. */
 const CUSTOMER_COATS = ['#8E7DBE', '#E07A5F', '#81B29A', '#F2CC8F', '#6D9DC5'];
 const CUSTOMER_HAIR = ['#3B2A20', '#C98B4E', '#1E1E24', '#8A4B2A'];
+/** Where the customers queue, behind the back wall. */
+const QUEUE_Z = -2.3;
 /** Two floor taps on the same tile within this window make a dash. */
 const DOUBLE_TAP_MS = 320;
 
@@ -249,7 +253,7 @@ function Customers({ level }: { level: LevelDef }) {
       {tickets.map((t, i) => {
         const x = hatchXs[i % hatchXs.length] ?? 3;
         return (
-          <group key={t.id} position={[x, 0, -2.3]}>
+          <group key={t.id} position={[x, 0, QUEUE_Z]}>
             <group ref={(el) => (refs.current[i] = el)}>
               <mesh
                 geometry={customerGeometry(CUSTOMER_COATS[t.id % CUSTOMER_COATS.length]!, CUSTOMER_HAIR[t.id % CUSTOMER_HAIR.length]!)}
@@ -300,6 +304,9 @@ export function GameScene({ host }: { host: GameHost }) {
   const nextId = useRef(0);
   const lastFloorTap = useRef<{ x: number; y: number; at: number } | null>(null);
 
+  const hatchXs = level.stations.filter((s) => s.kind === STATION.hatch).map((s) => s.pos.x);
+  const quality = QUALITY[deviceQuality()];
+
   const addMarker = useCallback((x: number, z: number) => {
     const id = nextId.current++;
     setMarkers((m) => [...m.slice(-3), { id, x, z }]);
@@ -338,7 +345,7 @@ export function GameScene({ host }: { host: GameHost }) {
   );
 
   return (
-    <Canvas flat shadows dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[THEME.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[THEME.sky, 34, 70]} />
@@ -356,6 +363,10 @@ export function GameScene({ host }: { host: GameHost }) {
       ))}
       <ChefLongPress host={host} id={host.seat} />
       <Customers level={level} />
+      <PeopleShadows host={host} customerSpots={hatchXs} customerZ={QUEUE_Z} tint={THEME.shadowTint} />
+      <LightPools level={level} theme={THEME} />
+      <HeatGlow level={level} host={host} />
+      {quality.sparks && <Sizzle level={level} host={host} />}
       {markers.map((m) => (
         <Marker key={m.id} x={m.x} z={m.z} onDone={() => setMarkers((all) => all.filter((o) => o.id !== m.id))} />
       ))}
