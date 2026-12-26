@@ -45,8 +45,52 @@ export const LEVEL_1: LevelDef = {
   starScores: [500, 2000, 4500],
 };
 
+/**
+ * Level 2, Office Park: the cutting board. Lettuce and tomato must be chopped, which pins the
+ * chef to a board while the grill keeps cooking, the first taste of juggling.
+ * Left wall: four crates and plates. Bottom wall: two boards. Right wall: grills, counter, trash.
+ */
+export const LEVEL_2: LevelDef = {
+  id: '2',
+  name: 'Office Park: Salad Days',
+  cols: 7,
+  rows: 9,
+  stations: [
+    ...hatches([2, 3, 4]),
+    { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 1 }, ingredient: 'bun' },
+    { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'patty' },
+    { id: 'crate-lettuce', kind: 'crate', pos: { x: 0, y: 4 }, ingredient: 'lettuce' },
+    { id: 'crate-tomato', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'tomato' },
+    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 7 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 4 } },
+    { id: 'board-0', kind: 'board', pos: { x: 2, y: 8 } },
+    { id: 'board-1', kind: 'board', pos: { x: 4, y: 8 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 4 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 4 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 4 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 6, y: 7 } },
+  ],
+  chefSpawns: [
+    { x: 3, y: 6 },
+    { x: 2, y: 6 },
+    { x: 4, y: 6 },
+    { x: 1, y: 6 },
+  ],
+  durationSec: 150,
+  recipes: ['burger', 'lettuceBurger', 'tomatoBurger'],
+  patienceSec: 75,
+  firstTicketSec: 3,
+  spawnIntervalSec: 18,
+  rushSec: 30,
+  rushSpawnIntervalSec: 11,
+  maxOpenTickets: 3,
+  starScores: [600, 2400, 5000],
+};
+
 /** Campaign order. The home screen and "continue" walk this list. */
-export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1];
+export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1, LEVEL_2];
 
 export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));
 

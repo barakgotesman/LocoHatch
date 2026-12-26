@@ -12,7 +12,7 @@ import type { GameState, StationState } from './types.js';
 export function createGame(levelId: string, seed: number, players = 1): GameState {
   const level = getLevel(levelId);
   const stations: Record<string, StationState> = {};
-  for (const def of level.stations) stations[def.id] = { thing: null, cookTicks: 0 };
+  for (const def of level.stations) stations[def.id] = { thing: null, progressTicks: 0 };
 
   return {
     levelId,

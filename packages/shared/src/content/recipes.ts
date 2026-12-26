@@ -2,6 +2,9 @@ import type { RecipeDef } from './types.js';
 
 export const RECIPES: Record<string, RecipeDef> = {
   burger: { id: 'burger', name: 'Burger', items: ['bun', 'patty'], value: 100 },
+  // Every extra prepared topping is worth more, since it costs a trip and some knife time.
+  lettuceBurger: { id: 'lettuceBurger', name: 'Lettuce burger', items: ['bun', 'patty', 'lettuce'], value: 140 },
+  tomatoBurger: { id: 'tomatoBurger', name: 'Tomato burger', items: ['bun', 'patty', 'tomato'], value: 140 },
 };
 
 /**

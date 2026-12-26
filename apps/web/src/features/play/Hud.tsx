@@ -3,7 +3,7 @@ import type { Ticket } from '@loco/shared';
 import { useHud } from './hudStore';
 
 /** Greybox icons. Real art replaces these in the art milestone. */
-const ICON: Record<string, string> = { bun: '🍞', patty: '🥩' };
+const ICON: Record<string, string> = { bun: '🍞', patty: '🥩', lettuce: '🥬', tomato: '🍅' };
 
 /**
  * Seconds as m:ss.
@@ -27,10 +27,11 @@ function TicketCard({ ticket, oldest }: { ticket: Ticket; oldest: boolean }) {
   const color = frac > 0.5 ? '#4ADE80' : frac > 0.25 ? '#FACC15' : '#F87171';
   return (
     <div
-      className={`relative w-[88px] rounded-xl bg-white p-2 text-slate-900 shadow-lg ${oldest ? 'ring-4 ring-amber-400' : ''} ${urgent ? 'animate-pulse' : ''}`}
+      className={`relative min-w-[88px] rounded-xl bg-white p-2 text-slate-900 shadow-lg ${oldest ? 'ring-4 ring-amber-400' : ''} ${urgent ? 'animate-pulse' : ''}`}
     >
       {oldest && <div className="absolute -top-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 bg-amber-400" aria-hidden />}
-      <div className="flex justify-center gap-1 text-2xl leading-none">
+      {/* Longer recipes shrink their icons so three tickets still fit a narrow phone. */}
+      <div className={`flex justify-center gap-1 leading-none ${recipe.items.length > 2 ? 'text-xl' : 'text-2xl'}`}>
         {recipe.items.map((id, i) => (
           <span key={i}>{ICON[id] ?? '?'}</span>
         ))}

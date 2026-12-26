@@ -8,6 +8,8 @@ export interface IngredientItem {
   cook: CookState;
   /** True if it was pulled from the heat inside its golden window. */
   perfect: boolean;
+  /** True once it has been cut on a board. Only meaningful for ingredients with a ChopDef. */
+  chopped: boolean;
 }
 
 /** Anything a chef can hold or a counter can carry: a loose ingredient or a plate. */
@@ -18,8 +20,8 @@ export type Thing =
 /** Runtime state of one station; the static layout lives in the level data. */
 export interface StationState {
   thing: Thing | null;
-  /** Ticks the current thing has spent on heat. Only grills use it. */
-  cookTicks: number;
+  /** Ticks of work on the current thing: time on the heat (grill) or time chopped (board). */
+  progressTicks: number;
 }
 
 export type Action = { kind: 'station'; stationId: string } | { kind: 'move'; to: Vec };
@@ -94,6 +96,8 @@ export type GameEvent =
   | { type: 'cookStarted'; stationId: string }
   | { type: 'cooked'; stationId: string }
   | { type: 'burnt'; stationId: string }
+  | { type: 'chopStarted'; chef: number; stationId: string }
+  | { type: 'chopped'; stationId: string }
   | { type: 'ticketNew'; ticketId: number }
   | { type: 'ticketExpired'; ticketId: number }
   | { type: 'levelEnd'; score: number; stars: number };

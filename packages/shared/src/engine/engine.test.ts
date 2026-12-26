@@ -84,7 +84,7 @@ describe('engine', () => {
 
   it('walks to a crate and picks up an ingredient', () => {
     const { state, events } = doTaps(createGame('1', 1), ['crate-bun']);
-    expect(state.chefs[0]!.held).toEqual({ kind: 'ingredient', item: { id: 'bun', cook: 'raw', perfect: false } });
+    expect(state.chefs[0]!.held).toEqual({ kind: 'ingredient', item: { id: 'bun', cook: 'raw', perfect: false, chopped: false } });
     expect(events.some((e) => e.type === 'took')).toBe(true);
   });
 
@@ -128,7 +128,7 @@ describe('engine', () => {
     s = doTaps(s, ['plates', 'counter-0', 'crate-bun']).state;
     s = doTaps(s, ['counter-0']).state;
     // Wait until the patty is done, then pull it inside the golden window.
-    while (s.stations['grill-0']!.cookTicks < 5 * TICKS_PER_SEC + 1) s = idle(s, 1).state;
+    while (s.stations['grill-0']!.progressTicks < 5 * TICKS_PER_SEC + 1) s = idle(s, 1).state;
     s = doTaps(s, ['grill-0', 'counter-0', 'counter-0']).state;
     const plate = s.chefs[0]!.held;
     expect(plate).toMatchObject({ kind: 'plate' });
@@ -188,7 +188,7 @@ function botCommands(s: GameState, phase: { n: number }): Command[] {
       return taps('counter-0', 'crate-bun', 'counter-0');
     case 2:
       // Pull the patty right when it turns golden.
-      if (grill.cookTicks < 5 * TICKS_PER_SEC) return [];
+      if (grill.progressTicks < 5 * TICKS_PER_SEC) return [];
       phase.n = 3;
       return taps('grill-0', 'counter-0', 'counter-0');
     default:

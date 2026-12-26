@@ -3,33 +3,68 @@ import type { IngredientItem, Thing } from '@loco/shared';
 import { FOOD } from './theme';
 
 /**
- * One ingredient as a chunky cylinder. Color shows the cook state, and burnt food is also
- * flatter and darker so the state is not carried by color alone.
+ * One ingredient. Every state change also changes the shape (whole vs chopped, thick vs flat
+ * burnt), so state never depends on color alone.
  * @param props.item - the ingredient
  * @param props.y - height of its base
  */
 export function IngredientMesh({ item, y }: { item: IngredientItem; y: number }) {
-  if (item.id === 'bun') {
-    return (
-      <mesh position={[0, y + 0.08, 0]} castShadow>
-        <cylinderGeometry args={[0.27, 0.3, 0.16, 16]} />
-        <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
-      </mesh>
-    );
+  switch (item.id) {
+    case 'bun':
+      return (
+        <mesh position={[0, y + 0.08, 0]} castShadow>
+          <cylinderGeometry args={[0.27, 0.3, 0.16, 16]} />
+          <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
+        </mesh>
+      );
+    case 'lettuce':
+    case 'tomato': {
+      const color = item.id === 'lettuce' ? FOOD.lettuce : FOOD.tomato;
+      if (!item.chopped) {
+        // Whole: a round head or fruit.
+        return (
+          <mesh position={[0, y + 0.2, 0]} castShadow>
+            <sphereGeometry args={[0.2, 14, 12]} />
+            <meshStandardMaterial color={color} roughness={0.6} />
+          </mesh>
+        );
+      }
+      // Chopped: a thin layer, flat like a burger topping.
+      return (
+        <mesh position={[0, y + 0.03, 0]} castShadow>
+          <cylinderGeometry args={[0.29, 0.29, 0.06, item.id === 'lettuce' ? 7 : 16]} />
+          <meshStandardMaterial color={color} roughness={0.6} />
+        </mesh>
+      );
+    }
+    default: {
+      const color = item.cook === 'raw' ? FOOD.pattyRaw : item.cook === 'cooked' ? FOOD.pattyCooked : FOOD.pattyBurnt;
+      const h = item.cook === 'burnt' ? 0.05 : 0.09;
+      return (
+        <mesh position={[0, y + h / 2, 0]} castShadow>
+          <cylinderGeometry args={[0.25, 0.25, h, 16]} />
+          <meshStandardMaterial color={color} roughness={0.8} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
+        </mesh>
+      );
+    }
   }
-  const color = item.cook === 'raw' ? FOOD.pattyRaw : item.cook === 'cooked' ? FOOD.pattyCooked : FOOD.pattyBurnt;
-  const h = item.cook === 'burnt' ? 0.05 : 0.09;
-  return (
-    <mesh position={[0, y + h / 2, 0]} castShadow>
-      <cylinderGeometry args={[0.25, 0.25, h, 16]} />
-      <meshStandardMaterial color={color} roughness={0.8} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
-    </mesh>
-  );
 }
 
-/** Height one ingredient adds to a stack. */
-function itemHeight(item: IngredientItem): number {
-  return item.id === 'bun' ? 0.16 : item.cook === 'burnt' ? 0.05 : 0.09;
+/**
+ * Height one ingredient adds to a stack.
+ * @param item - the ingredient
+ * @returns height in tile units
+ */
+export function itemHeight(item: IngredientItem): number {
+  switch (item.id) {
+    case 'bun':
+      return 0.16;
+    case 'lettuce':
+    case 'tomato':
+      return item.chopped ? 0.06 : 0.4;
+    default:
+      return item.cook === 'burnt' ? 0.05 : 0.09;
+  }
 }
 
 /**
@@ -81,6 +116,35 @@ export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
         <meshBasicMaterial color={color} />
       </mesh>
       <mesh position={[-width / 2 + (width * done) / total, 0.05, 0]}>
+        <boxGeometry args={[0.04, 0.12, 0.12]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Chopping progress above a board: a bar that fills while a chef cuts, with a white tick at the
+ * end marking "done", so progress reads by length as well as color.
+ * @param props.itemId - ingredient on the board
+ * @param props.ticks - ticks chopped so far
+ */
+export function ChopBar({ itemId, ticks }: { itemId: string; ticks: number }) {
+  const chop = getIngredient(itemId).chop;
+  if (!chop) return null;
+  const width = 0.84;
+  const frac = Math.min(1, ticks / (chop.chopSec * TICKS_PER_SEC));
+  return (
+    <group position={[0, 0.95, 0.38]}>
+      <mesh>
+        <boxGeometry args={[width, 0.07, 0.1]} />
+        <meshBasicMaterial color="#10101c" />
+      </mesh>
+      <mesh position={[-width / 2 + (width * frac) / 2, 0.02, 0]}>
+        <boxGeometry args={[Math.max(0.001, width * frac), 0.07, 0.1]} />
+        <meshBasicMaterial color="#7CE38B" />
+      </mesh>
+      <mesh position={[width / 2, 0.05, 0]}>
         <boxGeometry args={[0.04, 0.12, 0.12]} />
         <meshBasicMaterial color="#ffffff" />
       </mesh>

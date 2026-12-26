@@ -26,6 +26,8 @@ export const FOOD = {
   pattyCooked: '#7A4528',
   pattyBurnt: '#1A1616',
   plate: '#FFFFFF',
+  lettuce: '#5FCB4E',
+  tomato: '#E63B2E',
 } as const;
 
 /** Per-kind station colors (steel, crate wood, etc.). */
@@ -33,6 +35,7 @@ export const STATION_COLOR = {
   crate: '#B4783C',
   counter: '#B9C0CC',
   grill: '#3A3F4B',
+  board: '#D9A066',
   plateRack: '#6F7FA3',
   hatch: '#FFC857',
   trash: '#3C6B4D',

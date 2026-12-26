@@ -42,7 +42,7 @@ test('solo level 1: play a burger from tap to serve', async ({ page }) => {
   expect((await state()).stations['grill-0']!.thing).not.toBeNull();
   await page.screenshot({ path: 'test-results/02-cooking.png' });
 
-  await page.waitForFunction(() => window.__loco!.host.state.stations['grill-0']!.cookTicks >= 5 * 20 + 1, null, { timeout: 15_000 });
+  await page.waitForFunction(() => window.__loco!.host.state.stations['grill-0']!.progressTicks >= 5 * 20 + 1, null, { timeout: 15_000 });
   await tapTile(page, 6, 2); // pull the patty
   await tapTile(page, 2, 4); // add it to the plate
   await tapTile(page, 2, 4); // pick the plate up

@@ -3,13 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { isWalkable } from '@loco/shared';
-import type { LevelDef, StationDef } from '@loco/shared';
+import type { IngredientItem, LevelDef, StationDef } from '@loco/shared';
 import type { LocalHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
 import { STATION_COLOR, NIGHT } from './theme';
 import { DevHooks } from './DevHooks';
-import { CookBar, IngredientMesh, ThingMesh } from './Things';
+import { ChopBar, CookBar, IngredientMesh, itemHeight, ThingMesh } from './Things';
 
 const HOLD_MS = 450;
 
@@ -17,9 +17,19 @@ const HOLD_MS = 450;
 const STATION_ICON: Partial<Record<StationDef['kind'], string>> = {
   plateRack: '🍽️',
   grill: '🔥',
+  board: '🔪',
   hatch: '🛎️',
   trash: '🗑️',
 };
+
+/**
+ * A fresh ingredient as it sits in its crate.
+ * @param id - ingredient id
+ * @returns the raw item
+ */
+function crateItem(id: string): IngredientItem {
+  return { id, cook: 'raw', perfect: false, chopped: false };
+}
 
 const emojiTextures = new Map<string, THREE.CanvasTexture>();
 
@@ -214,7 +224,7 @@ function Truck({ level }: { level: LevelDef }) {
 function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap: (def: StationDef) => void }) {
   const st = host.state.stations[def.id];
   const color = STATION_COLOR[def.kind];
-  const height = def.kind === 'counter' ? 0.55 : def.kind === 'trash' ? 0.7 : 0.62;
+  const height = def.kind === 'counter' || def.kind === 'board' ? 0.55 : def.kind === 'trash' ? 0.7 : 0.62;
   return (
     <group position={[def.pos.x, 0, def.pos.y]}>
       <mesh
@@ -235,6 +245,12 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
           <meshStandardMaterial color="#FF6B2C" emissive="#FF4A00" emissiveIntensity={st?.thing ? 1.2 : 0.35} />
         </mesh>
       )}
+      {def.kind === 'board' && (
+        <mesh position={[0, height + 0.015, 0]} raycast={() => null}>
+          <boxGeometry args={[0.78, 0.03, 0.6]} />
+          <meshStandardMaterial color="#F1D3A8" roughness={0.8} />
+        </mesh>
+      )}
       {def.kind === 'trash' && (
         <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
           <cylinderGeometry args={[0.32, 0.28, 0.04, 16]} />
@@ -243,8 +259,8 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
       )}
       <group position={[0, height + 0.03, 0]} raycast={() => null}>
         {def.kind === 'crate' && [0, 1, 2].map((i) => def.ingredient && (
-          <group key={i} position={[(i - 1) * 0.02, i * (def.ingredient === 'bun' ? 0.16 : 0.1), 0]}>
-            <IngredientMesh item={{ id: def.ingredient, cook: 'raw', perfect: false }} y={0} />
+          <group key={i} position={[(i - 1) * 0.02, i * itemHeight(crateItem(def.ingredient)) * 0.9, 0]}>
+            <IngredientMesh item={crateItem(def.ingredient)} y={0} />
           </group>
         ))}
         {def.kind === 'plateRack' && [0, 1, 2].map((i) => (
@@ -256,7 +272,10 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
         {st?.thing && <ThingMesh thing={st.thing} />}
       </group>
       {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={def.kind === 'grill' ? 1.45 : 1.15} />}
-      {def.kind === 'grill' && st?.thing?.kind === 'ingredient' && <CookBar itemId={st.thing.item.id} ticks={st.cookTicks} />}
+      {def.kind === 'grill' && st?.thing?.kind === 'ingredient' && <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />}
+      {def.kind === 'board' && st?.thing?.kind === 'ingredient' && !st.thing.item.chopped && (
+        <ChopBar itemId={st.thing.item.id} ticks={st.progressTicks} />
+      )}
     </group>
   );
 }

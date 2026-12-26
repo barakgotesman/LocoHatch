@@ -95,6 +95,14 @@ export function eventFeedback(event: GameEvent): void {
       tone(150, 0.5, 'sawtooth', 0.12, 90);
       haptic([30, 40, 30]);
       return;
+    case 'chopStarted':
+      tone(900, 0.04, 'square', 0.05);
+      tone(900, 0.04, 'square', 0.05, undefined, 0.12);
+      return;
+    case 'chopped':
+      tone(980, 0.18, 'triangle', 0.12);
+      haptic(10);
+      return;
     case 'served': {
       // The chime climbs with the streak multiplier, so the combo can be heard.
       const base = 520 + (event.multiplier - 1) * 90;

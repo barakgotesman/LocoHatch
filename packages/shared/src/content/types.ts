@@ -14,11 +14,19 @@ export interface CookDef {
   perfectSec: number;
 }
 
+/** Chopping time of an ingredient that must be cut on a board before plating. */
+export interface ChopDef {
+  /** Seconds of a chef standing at the board until it is chopped. */
+  chopSec: number;
+}
+
 export interface IngredientDef {
   id: string;
   name: string;
   /** Present only for ingredients that must be cooked before they can be plated. */
   cook?: CookDef;
+  /** Present only for ingredients that must be chopped before they can be plated. */
+  chop?: ChopDef;
 }
 
 export interface RecipeDef {
@@ -30,7 +38,7 @@ export interface RecipeDef {
   value: number;
 }
 
-export type StationKind = 'crate' | 'counter' | 'grill' | 'plateRack' | 'hatch' | 'trash';
+export type StationKind = 'crate' | 'counter' | 'grill' | 'board' | 'plateRack' | 'hatch' | 'trash';
 
 export interface StationDef {
   id: string;

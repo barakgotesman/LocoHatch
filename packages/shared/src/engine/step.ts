@@ -135,8 +135,8 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
     return;
   }
   if (isAdjacent(here, def)) {
-    interact(s, chef, def, events);
-    chef.queue.shift();
+    // Most actions finish at once; chopping keeps the chef at the board until the cut is done.
+    if (interact(s, chef, def, events)) chef.queue.shift();
     return;
   }
   const path = findPath(level, here, approachTiles(level, def));
@@ -149,13 +149,25 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
 }
 
 /**
- * Whether an ingredient may go on a plate: cooked if it needs cooking, never burnt.
+ * Whether an ingredient may go on a plate: chopped if it needs chopping, cooked if it needs
+ * cooking, never burnt.
  * @param item - the ingredient
  * @returns true if plateable
  */
 function isPlateable(item: IngredientItem): boolean {
   if (item.cook === 'burnt') return false;
-  return getIngredient(item.id).cook ? item.cook === 'cooked' : true;
+  const def = getIngredient(item.id);
+  if (def.chop && !item.chopped) return false;
+  return def.cook ? item.cook === 'cooked' : true;
+}
+
+/**
+ * Whether an ingredient still has to be cut on a board.
+ * @param item - the ingredient
+ * @returns true if it needs chopping and is not chopped yet
+ */
+function needsChop(item: IngredientItem): boolean {
+  return Boolean(getIngredient(item.id).chop) && !item.chopped;
 }
 
 /**
@@ -164,17 +176,33 @@ function isPlateable(item: IngredientItem): boolean {
  * @param chef - the acting chef
  * @param def - the station
  * @param events - event sink
+ * @returns true when the action is over; false keeps it at the head of the queue (chopping)
  */
-function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEvent[]): void {
+function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEvent[]): boolean {
   const st = s.stations[def.id];
-  if (!st) return;
+  if (!st) return true;
+  // A board can keep the chef busy; every other station acts once.
+  if (def.kind === 'board') return interactBoard(chef, def, st, events);
+  interactOnce(s, chef, def, st, events);
+  return true;
+}
+
+/**
+ * The single-shot actions of every station except the board.
+ * @param s - working copy of the state
+ * @param chef - the acting chef
+ * @param def - the station
+ * @param st - its runtime state
+ * @param events - event sink
+ */
+function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): void {
   const block = (reason: BlockReason): void => {
     events.push({ type: 'blocked', chef: chef.id, reason });
   };
 
   switch (def.kind) {
     case 'crate': {
-      const item: IngredientItem = { id: def.ingredient ?? '', cook: 'raw', perfect: false };
+      const item: IngredientItem = { id: def.ingredient ?? '', cook: 'raw', perfect: false, chopped: false };
       if (!chef.held) {
         chef.held = { kind: 'ingredient', item };
         events.push({ type: 'took', chef: chef.id, stationId: def.id });
@@ -211,7 +239,69 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
       events.push({ type: 'trashed', chef: chef.id, burnt });
       return;
     }
+    case 'board':
+      // Handled by interactBoard; listed so the switch stays exhaustive.
+      return;
   }
+}
+
+/**
+ * Cutting board: drop a raw choppable ingredient and chop it, resume an unfinished cut, or take
+ * (or plate) a finished one. Chopping progresses only while the chef stays here: the action
+ * stays at the head of the queue, so walking away (long-press clear) pauses it and a new tap
+ * on the board resumes it.
+ * @param chef - the acting chef
+ * @param def - the board
+ * @param st - its runtime state
+ * @param events - event sink
+ * @returns true when the action is over, false while still chopping
+ */
+function interactBoard(chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
+  const held = chef.held;
+  const there = st.thing;
+  const block = (reason: BlockReason): boolean => {
+    events.push({ type: 'blocked', chef: chef.id, reason });
+    return true;
+  };
+
+  if (!there) {
+    if (!held) return block('handsEmpty');
+    if (held.kind !== 'ingredient' || !needsChop(held.item)) return block('invalid');
+    st.thing = held;
+    st.progressTicks = 0;
+    chef.held = null;
+    events.push({ type: 'chopStarted', chef: chef.id, stationId: def.id });
+    return false;
+  }
+  if (there.kind !== 'ingredient') return true;
+
+  if (needsChop(there.item)) {
+    // Knife work needs both hands.
+    if (held) return block('handsFull');
+    const chopTicks = Math.round((getIngredient(there.item.id).chop?.chopSec ?? 0) * TICKS_PER_SEC);
+    st.progressTicks += 1;
+    if (st.progressTicks < chopTicks) return false;
+    there.item.chopped = true;
+    events.push({ type: 'chopped', stationId: def.id });
+    return true;
+  }
+
+  if (!held) {
+    chef.held = there;
+    st.thing = null;
+    st.progressTicks = 0;
+    events.push({ type: 'took', chef: chef.id, stationId: def.id });
+    return true;
+  }
+  if (held.kind === 'plate') {
+    if (held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    held.items.push(there.item);
+    st.thing = null;
+    st.progressTicks = 0;
+    events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+    return true;
+  }
+  return block('handsFull');
 }
 
 /**
@@ -284,13 +374,13 @@ function interactGrill(
       return block('invalid');
     }
     st.thing = held;
-    st.cookTicks = 0;
+    st.progressTicks = 0;
     chef.held = null;
     events.push({ type: 'cookStarted', stationId: def.id });
     return;
   }
   if (there.kind !== 'ingredient') return;
-  const pulled: IngredientItem = { ...there.item, perfect: isPerfect(there.item, st.cookTicks) };
+  const pulled: IngredientItem = { ...there.item, perfect: isPerfect(there.item, st.progressTicks) };
   if (!held) {
     chef.held = { kind: 'ingredient', item: pulled };
   } else if (held.kind === 'plate') {
@@ -298,13 +388,13 @@ function interactGrill(
     held.items.push(pulled);
     events.push({ type: 'plated', chef: chef.id, stationId: def.id });
     st.thing = null;
-    st.cookTicks = 0;
+    st.progressTicks = 0;
     return;
   } else {
     return block('handsFull');
   }
   st.thing = null;
-  st.cookTicks = 0;
+  st.progressTicks = 0;
   events.push({ type: 'took', chef: chef.id, stationId: def.id });
 }
 
@@ -335,11 +425,11 @@ function updateGrills(s: GameState, level: LevelDef, events: GameEvent[]): void 
     if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
     const cook = getIngredient(st.thing.item.id).cook;
     if (!cook) continue;
-    st.cookTicks += 1;
-    if (st.cookTicks === Math.round(cook.cookSec * TICKS_PER_SEC)) {
+    st.progressTicks += 1;
+    if (st.progressTicks === Math.round(cook.cookSec * TICKS_PER_SEC)) {
       st.thing.item.cook = 'cooked';
       events.push({ type: 'cooked', stationId: def.id });
-    } else if (st.cookTicks === Math.round(cook.burnSec * TICKS_PER_SEC)) {
+    } else if (st.progressTicks === Math.round(cook.burnSec * TICKS_PER_SEC)) {
       st.thing.item.cook = 'burnt';
       events.push({ type: 'burnt', stationId: def.id });
     }
