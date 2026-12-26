@@ -1,0 +1,77 @@
+import { TICK_MS, createGame, step } from '@loco/shared';
+import type { Command, GameEvent, GameState } from '@loco/shared';
+
+/** Snapshots go out every this many ticks: 20 Hz engine, 10 Hz snapshots (spec 7). */
+export const SNAPSHOT_EVERY_TICKS = 2;
+
+/** Longest real time caught up in one call, so a stalled event loop does not fast-forward the game. */
+const MAX_CATCH_UP_MS = 250;
+
+export interface SessionOutput {
+  events: (tick: number, events: GameEvent[]) => void;
+  snapshot: (tick: number, state: GameState) => void;
+  end: (score: number, stars: number) => void;
+}
+
+/**
+ * One running co-op level on the server, the authority. Same host contract as the browser:
+ * accumulate real time, step the engine in fixed TICK_MS slices, never pass variable dt into rules.
+ */
+export class GameSession {
+  state: GameState;
+  private pending: Command[] = [];
+  private acc = 0;
+  private ended = false;
+
+  /**
+   * @param levelId - level to play
+   * @param seed - RNG seed (kept so the game can be replayed from the command log)
+   * @param players - number of chefs
+   * @param out - where ticks are reported
+   */
+  constructor(
+    readonly levelId: string,
+    readonly seed: number,
+    players: number,
+    private readonly out: SessionOutput,
+  ) {
+    this.state = createGame(levelId, seed, players);
+  }
+
+  /** @returns true once the level has finished */
+  get finished(): boolean {
+    return this.ended;
+  }
+
+  /**
+   * Queue a validated command for the next tick.
+   * @param command - engine command with the chef already set by the server
+   */
+  push(command: Command): void {
+    if (!this.ended) this.pending.push(command);
+  }
+
+  /**
+   * Advance by real elapsed time.
+   * @param dtMs - milliseconds since the last call
+   */
+  advance(dtMs: number): void {
+    if (this.ended) return;
+    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
+    while (this.acc >= TICK_MS && !this.ended) {
+      const r = step(this.state, this.pending);
+      this.pending = [];
+      this.state = r.state;
+      this.acc -= TICK_MS;
+      if (r.events.length > 0) this.out.events(this.state.tick, r.events);
+      if (this.state.tick % SNAPSHOT_EVERY_TICKS === 0 || this.state.phase === 'finished') {
+        this.out.snapshot(this.state.tick, this.state);
+      }
+      const end = r.events.find((e) => e.type === 'levelEnd');
+      if (end?.type === 'levelEnd') {
+        this.ended = true;
+        this.out.end(end.score, end.stars);
+      }
+    }
+  }
+}
