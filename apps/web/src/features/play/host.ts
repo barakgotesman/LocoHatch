@@ -1,0 +1,90 @@
+import { TICK_MS, createGame, getLevel, step } from '@loco/shared';
+import type { Command, GameEvent, GameState, LevelDef, Vec } from '@loco/shared';
+
+const COUNTDOWN_MS = 3000;
+/** Longest real time we will catch up in one frame, so a backgrounded tab does not fast-forward. */
+const MAX_FRAME_MS = 250;
+
+/**
+ * Runs the engine in the browser (solo play). It owns the clock: real time is accumulated and
+ * the engine is stepped in fixed TICK_MS slices, so solo behaves exactly like the future server.
+ */
+export class LocalHost {
+  readonly level: LevelDef;
+  state: GameState;
+  /** State one tick ago, kept so the renderer can interpolate between ticks. */
+  prev: GameState;
+  /** Milliseconds of countdown left before the level clock starts. */
+  countdownMs = COUNTDOWN_MS;
+  paused = false;
+  /** Called after every engine tick with that tick's events. */
+  onTick: (state: GameState, events: GameEvent[]) => void = () => {};
+
+  private acc = 0;
+  private pending: Command[] = [];
+
+  /**
+   * @param levelId - level to play
+   * @param seed - RNG seed
+   */
+  constructor(levelId: string, seed: number) {
+    this.level = getLevel(levelId);
+    this.state = createGame(levelId, seed, 1);
+    this.prev = this.state;
+  }
+
+  /** Intents waiting for the next tick. Tests use it to know a tap has reached the engine. */
+  get pendingCount(): number {
+    return this.pending.length;
+  }
+
+  /** True while the player can act. */
+  get running(): boolean {
+    return this.countdownMs <= 0 && !this.paused && this.state.phase === 'playing';
+  }
+
+  /**
+   * Queue an intent for the next tick. Ignored during the countdown and pause.
+   * @param command - what the player wants
+   */
+  send(command: Command): void {
+    if (this.running) this.pending.push(command);
+  }
+
+  /**
+   * Advance by real elapsed time. Call once per rendered frame.
+   * @param dtMs - milliseconds since the last frame
+   */
+  update(dtMs: number): void {
+    if (this.paused) return;
+    const dt = Math.min(dtMs, MAX_FRAME_MS);
+    if (this.countdownMs > 0) {
+      this.countdownMs = Math.max(0, this.countdownMs - dt);
+      this.onTick(this.state, []);
+      return;
+    }
+    if (this.state.phase !== 'playing') return;
+    this.acc += dt;
+    while (this.acc >= TICK_MS && this.state.phase === 'playing') {
+      const result = step(this.state, this.pending);
+      this.pending = [];
+      this.prev = this.state;
+      this.state = result.state;
+      this.acc -= TICK_MS;
+      this.onTick(this.state, result.events);
+    }
+  }
+
+  /**
+   * Chef position blended between the last two ticks, for smooth 60 fps motion at 20 Hz.
+   * @param chefId - which chef
+   * @returns position in tile units
+   */
+  chefPos(chefId: number): Vec {
+    const a = this.prev.chefs[chefId]?.pos;
+    const b = this.state.chefs[chefId]?.pos;
+    if (!a || !b) return { x: 0, y: 0 };
+    const t = this.state.phase === 'playing' ? Math.min(1, this.acc / TICK_MS) : 1;
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+}

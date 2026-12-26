@@ -1,0 +1,89 @@
+import { getIngredient, TICKS_PER_SEC } from '@loco/shared';
+import type { IngredientItem, Thing } from '@loco/shared';
+import { FOOD } from './theme';
+
+/**
+ * One ingredient as a chunky cylinder. Color shows the cook state, and burnt food is also
+ * flatter and darker so the state is not carried by color alone.
+ * @param props.item - the ingredient
+ * @param props.y - height of its base
+ */
+export function IngredientMesh({ item, y }: { item: IngredientItem; y: number }) {
+  if (item.id === 'bun') {
+    return (
+      <mesh position={[0, y + 0.08, 0]} castShadow>
+        <cylinderGeometry args={[0.27, 0.3, 0.16, 16]} />
+        <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
+      </mesh>
+    );
+  }
+  const color = item.cook === 'raw' ? FOOD.pattyRaw : item.cook === 'cooked' ? FOOD.pattyCooked : FOOD.pattyBurnt;
+  const h = item.cook === 'burnt' ? 0.05 : 0.09;
+  return (
+    <mesh position={[0, y + h / 2, 0]} castShadow>
+      <cylinderGeometry args={[0.25, 0.25, h, 16]} />
+      <meshStandardMaterial color={color} roughness={0.8} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
+    </mesh>
+  );
+}
+
+/** Height one ingredient adds to a stack. */
+function itemHeight(item: IngredientItem): number {
+  return item.id === 'bun' ? 0.16 : item.cook === 'burnt' ? 0.05 : 0.09;
+}
+
+/**
+ * A loose ingredient or a plate with its contents, drawn at the origin of its parent group.
+ * @param props.thing - what to draw
+ * @param props.y - base height
+ */
+export function ThingMesh({ thing, y = 0 }: { thing: Thing; y?: number }) {
+  if (thing.kind === 'ingredient') return <IngredientMesh item={thing.item} y={y} />;
+  let top = y + 0.04;
+  return (
+    <group>
+      <mesh position={[0, y + 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.34, 0.3, 0.04, 20]} />
+        <meshStandardMaterial color={FOOD.plate} roughness={0.4} />
+      </mesh>
+      {thing.items.map((item, i) => {
+        const at = top;
+        top += itemHeight(item);
+        return <IngredientMesh key={i} item={item} y={at} />;
+      })}
+    </group>
+  );
+}
+
+/**
+ * Cooking progress above a grill: a bar with a notch at "done" and a gold window right after it.
+ * Shape (notch, window) and color both carry the state.
+ * @param props.itemId - ingredient on the heat
+ * @param props.ticks - ticks it has been cooking
+ */
+export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
+  const cook = getIngredient(itemId).cook;
+  if (!cook) return null;
+  const total = cook.burnSec * TICKS_PER_SEC;
+  const done = cook.cookSec * TICKS_PER_SEC;
+  const perfect = cook.perfectSec * TICKS_PER_SEC;
+  const width = 0.84;
+  const frac = Math.min(1, ticks / total);
+  const color = ticks >= total ? '#FF3B3B' : ticks >= done + perfect ? '#FF9F1C' : ticks >= done ? '#FFD23F' : '#4DD0E1';
+  return (
+    <group position={[0, 0.95, 0.38]}>
+      <mesh>
+        <boxGeometry args={[width, 0.07, 0.1]} />
+        <meshBasicMaterial color="#10101c" />
+      </mesh>
+      <mesh position={[-width / 2 + (width * frac) / 2, 0.02, 0]}>
+        <boxGeometry args={[Math.max(0.001, width * frac), 0.07, 0.1]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <mesh position={[-width / 2 + (width * done) / total, 0.05, 0]}>
+        <boxGeometry args={[0.04, 0.12, 0.12]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+    </group>
+  );
+}
