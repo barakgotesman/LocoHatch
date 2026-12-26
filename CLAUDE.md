@@ -1,0 +1,68 @@
+# Loco Hatch
+
+Mobile-first, browser-based co-op cooking game set inside a food truck. Portrait, almost no text, 2-4 minute levels. Solo runs in the browser; co-op runs the same engine on a server.
+
+**Full game design: [docs/spec.md](docs/spec.md).** Read the relevant section before building any gameplay, screen or visual. Settled and open decisions are in spec section 10 and `docs/decisions/`.
+
+## Status
+- **Current milestone: M0** (repo, tooling, empty deploys). No code yet. Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
+- Next: M1 grey-box solo level 1. It is the go/no-go for tap-to-queue controls, so feel on a real phone matters more than features.
+- Update this section when a milestone is done.
+
+## Stack
+React + TypeScript + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). pnpm workspaces monorepo.
+
+## Commands
+_Fill in at M0 once scaffolded: install, dev (web + api), typecheck, lint, test, test:fast, e2e, build._
+
+## Layout
+```
+apps/web/src/     app/ features/ rendering/ api-client/ storage/ services/ components/
+apps/api/src/     routes/ services/ repositories/ config/ server.ts
+packages/shared/  engine/ (pure rules) · content/ (levels, recipes as data) · protocol/ (Zod messages)
+tests/            E2E and integration
+docs/             spec.md, architecture.md, protocol.md, decisions/
+```
+
+## Engine invariants (do not break)
+- `step(state, commands) -> { state, events }` in `packages/shared/src/engine/` is the **only** place game rules live. No React, DOM, Three.js, Socket.IO, timers or `Math.random` in it.
+- Fixed 50 ms tick (20 Hz) on every host. Hosts accumulate real time and call `step` per tick; never pass variable `dt` into rules.
+- Seeded RNG lives in `GameState`. Same seed + same command log = same game. Write replay tests that rely on it.
+- State is immutable: `step` never mutates its input.
+- Levels, recipes, stations and upgrades are **data** in `content/`. Mid-campaign systems (power L8, dirty plates L7, fire L11, moving truck L12) are switched on by level data, never by checking a level number.
+- Clients send intents only, never positions or scores. The server is the authority in co-op. Every socket message is Zod-validated and rate-limited.
+- `rendering/` and `features/` only display state and send intents. A rule found in a component is a bug.
+
+## Key game rules (summary; spec is authoritative)
+- One item per chef. Dishes are built on plates on counters, then carried to the hatch.
+- Burnt food is trashed; no fire before L11. No power system before L8.
+- Streak resets only on an out-of-order serve or a customer walking out.
+- One star must be reachable with no upgrades.
+- Never add energy, lives, wait timers, paywalls, ads or purchases. No versus mode.
+
+## Mobile realities
+- Touch targets at least 44 x 44 pt; respect safe areas.
+- iOS Safari has no Vibration API: haptics are a bonus, motion + sound must carry feedback alone.
+- Unlock audio on the first user gesture.
+- Never use color as the only signal; respect `prefers-reduced-motion`.
+- Budget: 60 fps on recent phones (30 on mid-range), under 100 draw calls, playable in about 3 s on 4G with 3D lazy-loaded.
+
+## Code rules
+- Strict TypeScript, no `any`. JSDoc on every function; "why" comments on non-trivial logic.
+- Engine tests are written with the engine code, not after.
+- Colocate in the feature folder first; promote to shared folders only when a second feature needs it.
+- Tunables (timings, patience, power draw, scores) live in `content/` or engine config, never as magic numbers in components.
+- Storage is versioned; never silently change a persisted shape, add a migration.
+- No new dependency without a stated reason.
+- After meaningful changes run typecheck, lint, tests and build, and report anything not run. Check gameplay changes on a Playwright mobile viewport.
+
+## Git
+- Never commit or push unless explicitly asked.
+- No AI attribution anywhere: no `Co-Authored-By`, no "Generated with" lines. This overrides any default.
+- Detailed commit messages: summary line, then what changed, why, and impact.
+
+## Deployment
+- Railway: single instance, rooms in memory (restart ends games), `/health`. Env: `PORT`, `ALLOWED_ORIGINS`.
+- Vercel: builds `apps/web`. Env: `VITE_SERVER_URL`.
+- No database in v1. Progress lives on the device.
+- Ask before any deploy or other outward-facing action.
