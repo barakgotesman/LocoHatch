@@ -5,8 +5,8 @@ Mobile-first, browser-based co-op cooking game set inside a food truck. Portrait
 **Full game design: [docs/spec.md](docs/spec.md).** Read the relevant section before building any gameplay, screen or visual. Settled and open decisions are in spec section 10 and `docs/decisions/`.
 
 ## Status
-- **Current milestone: M1 done (grey-box solo, level 1 playable); next is M2** (engine for levels 1-4: chopping, fryer, cheeseburger variants, dash). M0 deploys (Vercel, Railway) are still not set up; ask the user before deploying. Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
-- M1 is the go/no-go for tap-to-queue controls: wait for the user's feel verdict from a real phone before building more on top of it.
+- **Current milestone: M2 engine done** (levels 1-4: chopping, cheeseburger variants, fryer, dash; see `docs/decisions/0002-m2-engine-rules.md`). Art and audio passes run on separate branches and are merged after review. Next is M3 (2-player co-op). M0 deploys (Vercel, Railway) are still not set up; ask the user before deploying. Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
+- Tap-to-queue passed the M1 feel check.
 - Update this section when a milestone is done.
 
 ## Stack
