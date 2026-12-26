@@ -45,7 +45,13 @@ export const LEVEL_1: LevelDef = {
   starScores: [500, 2000, 4500],
 };
 
-export const LEVELS: Record<string, LevelDef> = { [LEVEL_1.id]: LEVEL_1 };
+/** Campaign order. The home screen and "continue" walk this list. */
+export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1];
+
+export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));
+
+/** Level ids in campaign order. */
+export const LEVEL_ORDER: readonly string[] = LEVEL_LIST.map((l) => l.id);
 
 /**
  * Look up a level.
