@@ -25,6 +25,8 @@ export function createGame(levelId: string, seed: number, players = 1): GameStat
       path: [],
       queue: [],
       held: null,
+      dashing: false,
+      dashCooldownTicks: 0,
     })),
     stations,
     tickets: [],

@@ -12,6 +12,8 @@ import { DevHooks } from './DevHooks';
 import { ChopBar, CookBar, IngredientMesh, itemHeight, ThingMesh } from './Things';
 
 const HOLD_MS = 450;
+/** Two floor taps on the same tile within this window make a dash. */
+const DOUBLE_TAP_MS = 320;
 
 /** Icon floating above each kind of station, so the truck reads without any text. */
 const STATION_ICON: Partial<Record<StationDef['kind'], string>> = {
@@ -442,6 +444,7 @@ export function GameScene({ host }: { host: LocalHost }) {
   const level = host.level;
   const [markers, setMarkers] = useState<{ id: number; x: number; z: number }[]>([]);
   const nextId = useRef(0);
+  const lastFloorTap = useRef<{ x: number; y: number; at: number } | null>(null);
 
   const addMarker = useCallback((x: number, z: number) => {
     const id = nextId.current++;
@@ -465,6 +468,16 @@ export function GameScene({ host }: { host: LocalHost }) {
       if (!isWalkable(level, to)) return;
       tapFeedback();
       addMarker(to.x, to.y);
+      const last = lastFloorTap.current;
+      const now = e.timeStamp;
+      // The first tap already queued a walk; the second turns it into a dash (the engine upgrades it).
+      if (last && last.x === to.x && last.y === to.y && now - last.at < DOUBLE_TAP_MS) {
+        lastFloorTap.current = null;
+        haptic(12);
+        host.send({ type: 'dash', chef: 0, to });
+        return;
+      }
+      lastFloorTap.current = { x: to.x, y: to.y, at: now };
       host.send({ type: 'tapFloor', chef: 0, to });
     },
     [host, level, addMarker],

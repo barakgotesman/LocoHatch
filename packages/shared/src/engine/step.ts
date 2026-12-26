@@ -3,11 +3,12 @@ import { getLevel } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
 import { SCORING } from '../content/scoring.js';
 import type { HeatStationKind, LevelDef, StationDef, StationKind } from '../content/types.js';
-import { CHEF_SPEED, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
+import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { nextFloat, nextInt } from './rng.js';
 import { starsFor } from './results.js';
 import type {
+  Action,
   BlockReason,
   ChefState,
   Command,
@@ -80,6 +81,22 @@ function applyCommand(s: GameState, level: LevelDef, command: Command, events: G
       chef.queue.push({ kind: 'move', to });
       return;
     }
+    case 'dash': {
+      const to = { x: Math.round(command.to.x), y: Math.round(command.to.y) };
+      if (!isWalkable(level, to)) return block('invalid');
+      // A double-tap arrives as a walk (first tap) then a dash (second tap) to the same tile:
+      // upgrade that walk instead of queueing a second trip.
+      const last = chef.queue.at(-1);
+      if (last?.kind === 'move' && last.to.x === to.x && last.to.y === to.y) {
+        last.dash = true;
+        // Already walking it: the dash starts now.
+        if (chef.queue.length === 1 && chef.path.length > 0) startDash(chef, last, events);
+        return;
+      }
+      if (chef.queue.length >= MAX_QUEUE) return block('queueFull');
+      chef.queue.push({ kind: 'move', to, dash: true });
+      return;
+    }
     case 'clearQueue':
       chef.queue = [];
       // Finish the step in progress so the chef always stops on a tile centre.
@@ -97,18 +114,27 @@ function applyCommand(s: GameState, level: LevelDef, command: Command, events: G
  * @param events - event sink
  */
 function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: GameEvent[]): void {
-  const next = chef.path[0];
-  if (next) {
-    const dx = next.x - chef.pos.x;
-    const dy = next.y - chef.pos.y;
-    const dist = Math.hypot(dx, dy);
-    const stepLen = CHEF_SPEED / TICKS_PER_SEC;
-    if (dist <= stepLen) {
-      chef.pos = { x: next.x, y: next.y };
-      chef.path.shift();
-    } else {
-      chef.pos = { x: chef.pos.x + (dx / dist) * stepLen, y: chef.pos.y + (dy / dist) * stepLen };
+  if (chef.dashCooldownTicks > 0) chef.dashCooldownTicks -= 1;
+  if (chef.path.length > 0) {
+    // Spend this tick's whole movement budget, carrying what is left past each tile centre into
+    // the next tile. Without the carry, every tile wastes part of a tick and fast moves (dash)
+    // lose most of their speed.
+    let budget = (CHEF_SPEED * (chef.dashing ? DASH_SPEED_MULT : 1)) / TICKS_PER_SEC;
+    while (budget > 0 && chef.path.length > 0) {
+      const next = chef.path[0]!;
+      const dx = next.x - chef.pos.x;
+      const dy = next.y - chef.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= budget) {
+        chef.pos = { x: next.x, y: next.y };
+        chef.path.shift();
+        budget -= dist;
+      } else {
+        chef.pos = { x: chef.pos.x + (dx / dist) * budget, y: chef.pos.y + (dy / dist) * budget };
+        budget = 0;
+      }
     }
+    if (chef.path.length === 0) chef.dashing = false;
     return;
   }
 
@@ -125,6 +151,7 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
       chef.queue.shift();
     } else {
       chef.path = path;
+      if (action.dash) startDash(chef, action, events);
     }
     return;
   }
@@ -146,6 +173,21 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
   } else {
     chef.path = path;
   }
+}
+
+/**
+ * Begin a dash on the move the chef is walking, if the cooldown allows. Otherwise the move
+ * quietly stays a walk: a double-tap never fails, it just is not faster.
+ * @param chef - the chef
+ * @param action - the move being walked
+ * @param events - event sink
+ */
+function startDash(chef: ChefState, action: Extract<Action, { kind: 'move' }>, events: GameEvent[]): void {
+  action.dash = false;
+  if (chef.dashCooldownTicks > 0) return;
+  chef.dashing = true;
+  chef.dashCooldownTicks = Math.round(DASH_COOLDOWN_SEC * TICKS_PER_SEC);
+  events.push({ type: 'dashed', chef: chef.id });
 }
 
 /**

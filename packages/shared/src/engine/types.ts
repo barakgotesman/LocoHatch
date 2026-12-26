@@ -24,7 +24,7 @@ export interface StationState {
   progressTicks: number;
 }
 
-export type Action = { kind: 'station'; stationId: string } | { kind: 'move'; to: Vec };
+export type Action = { kind: 'station'; stationId: string } | { kind: 'move'; to: Vec; dash?: boolean };
 
 export interface ChefState {
   id: number;
@@ -34,6 +34,10 @@ export interface ChefState {
   path: Vec[];
   queue: Action[];
   held: Thing | null;
+  /** True while walking the path of a dash. */
+  dashing: boolean;
+  /** Ticks until the next dash may start. */
+  dashCooldownTicks: number;
 }
 
 export interface Ticket {
@@ -71,7 +75,9 @@ export interface GameState {
 export type Command =
   | { type: 'tapStation'; chef: number; stationId: string }
   | { type: 'tapFloor'; chef: number; to: Vec }
-  | { type: 'clearQueue'; chef: number };
+  | { type: 'clearQueue'; chef: number }
+  /** Double-tap on the floor: dash there. Upgrades a walk to the same tile if one is queued. */
+  | { type: 'dash'; chef: number; to: Vec };
 
 export type BlockReason = 'handsFull' | 'handsEmpty' | 'unreachable' | 'queueFull' | 'invalid' | 'cantPlate';
 
@@ -92,6 +98,7 @@ export type GameEvent =
       inOrder: boolean;
     }
   | { type: 'rejected'; chef: number }
+  | { type: 'dashed'; chef: number }
   | { type: 'blocked'; chef: number; reason: BlockReason }
   | { type: 'cookStarted'; stationId: string }
   | { type: 'cooked'; stationId: string }
