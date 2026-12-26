@@ -11,9 +11,21 @@ export interface Theme {
   trim: string;
   /** Awning stripes and small pops of color in the dressing. */
   accent: string;
-  /** Two floor tones; the checker gives a sense of the grid and of distance. */
+  /** Two floor tones; the pattern gives a sense of the grid and of distance. */
   floorA: string;
   floorB: string;
+  /** Floor pattern: patterned tiles with a diamond inlay, or warm wood planks. */
+  floorStyle: 'tile' | 'plank';
+  /** Painted interior walls and the wainscot band under them. */
+  wall: string;
+  wainscot: string;
+  /** Painted counter cabinets (the chunky colored base under the wood top). */
+  cabinet: string;
+  /** Rug lane through the kitchen: body and border colors. */
+  rug: string;
+  rugTrim: string;
+  /** Pale plaster and a deep shadow tint, used for baked contact shadows (never black). */
+  shadowTint: string;
   /** Asphalt around the truck. */
   street: string;
   /** Pavement on the customer side of the truck. */
@@ -48,8 +60,15 @@ export const NIGHT: Theme = {
   body: '#1F8A91',
   trim: '#FFC857',
   accent: '#FF4F81',
-  floorA: '#CFC8E0',
-  floorB: '#6D648F',
+  floorA: '#D9A066',
+  floorB: '#B97B45',
+  floorStyle: 'plank',
+  wall: '#6E5AB8',
+  wainscot: '#FF4F81',
+  cabinet: '#FF4F81',
+  rug: '#1F8A91',
+  rugTrim: '#FFC857',
+  shadowTint: '#2A1C5E',
   street: '#242040',
   sidewalk: '#3A3560',
   grass: '#2E5A4E',
@@ -79,21 +98,28 @@ export const OFFICE_PARK: Theme = {
   body: '#2547C9',
   trim: '#F4A81D',
   accent: '#E8432E',
-  floorA: '#F5F7F6',
-  floorB: '#C5CFDA',
-  street: '#8D93A6',
-  sidewalk: '#D9D4CB',
+  floorA: '#FFF1D0',
+  floorB: '#F6C98E',
+  floorStyle: 'tile',
+  wall: '#FFE08A',
+  wainscot: '#1FA79B',
+  cabinet: '#1FA79B',
+  rug: '#4C5FD0',
+  rugTrim: '#FFC857',
+  shadowTint: '#7A5AB8',
+  street: '#5E6AA3',
+  sidewalk: '#F3D9BC',
   grass: '#7DB86A',
-  steel: '#C4CBD6',
+  steel: '#D4DAE4',
   steelDark: '#4A505E',
-  wood: '#D9A066',
-  woodDark: '#9C6B3E',
+  wood: '#F2C486',
+  woodDark: '#A86F3A',
   light: {
     sun: '#FFF1DC',
     sunIntensity: 2.2,
-    hemiSky: '#CFE3FF',
-    hemiGround: '#8A8F7A',
-    hemiIntensity: 0.75,
+    hemiSky: '#D8E8FF',
+    hemiGround: '#B3A0D8',
+    hemiIntensity: 1.0,
     bulb: '#FFC98A',
     // Bulbs are invisible at noon; skipping them saves two per-pixel lights on every surface.
     bulbIntensity: 0,

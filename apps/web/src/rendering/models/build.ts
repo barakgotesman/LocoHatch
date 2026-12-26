@@ -196,6 +196,35 @@ export function decoRandom(seed: number): () => number {
 }
 
 /**
+ * Flat two-sided triangle in the xy plane (bunting flags, pennants), pointing down.
+ * @param w - width of the top edge
+ * @param h - height from the top edge to the tip
+ * @returns geometry with a front (+z) and a reversed back (-z) face, top edge on y = 0
+ */
+export function flag(w: number, h: number): THREE.BufferGeometry {
+  const hw = w / 2;
+  const pos = [-hw, 0, 0, hw, 0, 0, 0, -h, 0, hw, 0, 0, -hw, 0, 0, 0, -h, 0];
+  const nrm = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3));
+  return g;
+}
+
+/**
+ * Cylinder lying along the z axis (jar on its side, pan handle, hose).
+ * @param r - radius
+ * @param len - length along z
+ * @param seg - radial segments
+ * @returns geometry centred on the origin
+ */
+export function cylZ(r: number, len: number, seg = 8): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+
+/**
  * Push vertices of a geometry outwards/inwards by a smooth noise so round shapes look hand-made
  * (lettuce ruffles, burnt patty edges). Works on non-indexed or indexed geometry.
  * @param g - geometry to deform in place

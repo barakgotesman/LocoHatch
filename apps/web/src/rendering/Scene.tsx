@@ -257,12 +257,12 @@ function Chef({ host, id }: { host: LocalHost; id: number }) {
         <mesh geometry={chefGeometry(CHEF_COLORS[id % CHEF_COLORS.length]!)} material={matteMat} castShadow raycast={() => null} />
       </group>
       {chef.held && (
-        <group position={[0, 1.25, 0]} raycast={() => null}>
+        <group position={[0, 1.6, 0]} raycast={() => null}>
           <ThingMesh thing={chef.held} />
         </group>
       )}
       {chef.queue.map((_, i) => (
-        <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 1.85, 0]}>
+        <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 2.3, 0]}>
           <sphereGeometry args={[0.09, 10, 10]} />
           <meshBasicMaterial color={THEME.trim} />
         </mesh>
@@ -380,7 +380,7 @@ export function GameScene({ host }: { host: LocalHost }) {
   );
 
   return (
-    <Canvas shadows dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+    <Canvas flat shadows dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[THEME.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[THEME.sky, 34, 70]} />
