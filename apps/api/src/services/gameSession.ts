@@ -4,6 +4,9 @@ import type { Command, GameEvent, GameState } from '@loco/shared';
 /** Snapshots go out every this many ticks: 20 Hz engine, 10 Hz snapshots (spec 7). */
 export const SNAPSHOT_EVERY_TICKS = 2;
 
+/** Real-time countdown before the first tick, matching solo's 3-2-1. Phones show it from game:start. */
+export const COUNTDOWN_MS = 3_000;
+
 /** Longest real time caught up in one call, so a stalled event loop does not fast-forward the game. */
 const MAX_CATCH_UP_MS = 250;
 
@@ -22,6 +25,8 @@ export class GameSession {
   private pending: Command[] = [];
   private acc = 0;
   private ended = false;
+  /** Countdown still to run before the engine starts ticking. */
+  countdownMs = COUNTDOWN_MS;
 
   /**
    * @param levelId - level to play
@@ -48,7 +53,8 @@ export class GameSession {
    * @param command - engine command with the chef already set by the server
    */
   push(command: Command): void {
-    if (!this.ended) this.pending.push(command);
+    // Taps during the 3-2-1 are dropped, exactly as the solo host does.
+    if (!this.ended && this.countdownMs <= 0) this.pending.push(command);
   }
 
   /**
@@ -57,7 +63,14 @@ export class GameSession {
    */
   advance(dtMs: number): void {
     if (this.ended) return;
-    this.acc += Math.min(dtMs, MAX_CATCH_UP_MS);
+    let dt = Math.min(dtMs, MAX_CATCH_UP_MS);
+    if (this.countdownMs > 0) {
+      // Time left over after the countdown ends still counts toward the first tick.
+      const used = Math.min(this.countdownMs, dt);
+      this.countdownMs -= used;
+      dt -= used;
+    }
+    this.acc += dt;
     while (this.acc >= TICK_MS && !this.ended) {
       const r = step(this.state, this.pending);
       this.pending = [];

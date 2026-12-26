@@ -93,7 +93,8 @@ export interface ServerMessages {
   'room:state': RoomView;
   /** Sent to one socket: which seat (chef index) it controls. */
   'room:joined': { code: string; seat: number };
-  'game:start': { levelId: string; seed: number; players: number };
+  /** countdownMs: time left before the first tick (less than 3 s for a phone rejoining). */
+  'game:start': { levelId: string; seed: number; players: number; countdownMs: number };
   /** Full engine state, 10 times per second. */
   'game:snapshot': { tick: number; state: unknown };
   'game:events': { tick: number; events: unknown[] };

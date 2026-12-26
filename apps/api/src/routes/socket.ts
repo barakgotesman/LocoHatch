@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import { ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
 import type { ClientEvent, ClientPayload, ErrorCode, ServerMessages } from '@loco/shared';
-import { GameSession } from '../services/gameSession.js';
+import { COUNTDOWN_MS, GameSession } from '../services/gameSession.js';
 import { RateLimiter } from '../services/rateLimit.js';
 import type { RoomService } from '../services/rooms.js';
 import type { Room } from '../repositories/roomStore.js';
@@ -26,6 +26,8 @@ export interface SocketDeps {
   now: () => number;
   /** Random int for level seeds. */
   seed: () => number;
+  /** Pre-game countdown; tests shorten it. */
+  countdownMs?: number;
 }
 
 /**
@@ -57,10 +59,11 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       snapshot: (tick, state) => io.to(room.code).emit('game:snapshot', { tick, state }),
       end: () => endSession(room.code),
     });
+    session.countdownMs = deps.countdownMs ?? COUNTDOWN_MS;
     sessions.set(room.code, session);
     // Seats were compacted in the lobby; tell each phone which chef it drives for this level.
     for (const p of room.players) if (p.socketId) io.to(p.socketId).emit('room:joined', { code: room.code, seat: p.seat });
-    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length });
+    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs });
     broadcast(room);
   };
 
@@ -112,7 +115,12 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       // A phone coming back mid-game gets the level and the current state straight away.
       const session = sessions.get(room.code);
       if (session) {
-        socket.emit('game:start', { levelId: session.levelId, seed: session.seed, players: room.players.length });
+        socket.emit('game:start', {
+          levelId: session.levelId,
+          seed: session.seed,
+          players: room.players.length,
+          countdownMs: session.countdownMs,
+        });
         socket.emit('game:snapshot', { tick: session.state.tick, state: session.state });
       }
     };

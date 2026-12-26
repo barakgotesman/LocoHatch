@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL_1, TICK_MS, createGame, step } from '@loco/shared';
 import type { Command, GameEvent } from '@loco/shared';
-import { GameSession, SNAPSHOT_EVERY_TICKS } from './gameSession.js';
+import { COUNTDOWN_MS, GameSession, SNAPSHOT_EVERY_TICKS } from './gameSession.js';
 import { RateLimiter } from './rateLimit.js';
 
 /** A session that records what it reports. */
@@ -12,6 +12,8 @@ function recorded(players = 2) {
     snapshot: (t: number) => log.snapshots.push(t),
     end: () => log.ends++,
   });
+  // Skip the 3-2-1 so tests start at tick 0.
+  session.countdownMs = 0;
   return { session, log };
 }
 
@@ -46,6 +48,16 @@ describe('game session (server host)', () => {
     for (let i = 0; i < LEVEL_1.durationSec * 20 + 10; i++) session.advance(TICK_MS);
     expect(session.finished).toBe(true);
     expect(log.ends).toBe(1);
+  });
+});
+
+describe('countdown', () => {
+  it('holds the engine for 3 s, then carries leftover time into the first tick', () => {
+    const session = new GameSession('1', 7, 1, { events: () => {}, snapshot: () => {}, end: () => {} });
+    for (let t = 0; t < COUNTDOWN_MS; t += 200) session.advance(200);
+    expect(session.state.tick).toBe(0);
+    session.advance(TICK_MS + 10);
+    expect(session.state.tick).toBe(1);
   });
 });
 
