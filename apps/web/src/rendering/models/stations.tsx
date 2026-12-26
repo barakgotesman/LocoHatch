@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { LevelDef, StationDef, StationKind } from '@loco/shared';
 import { COOK, STATION, THING } from '../ids';
-import type { LocalHost } from '../../features/play/host';
+import type { GameHost } from '../../features/play/host';
 import { MAT_KEYS, MATERIALS, glowMat, puffMat } from '../materials';
 import type { MatKey } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
@@ -301,7 +301,7 @@ const tmpHeat = new THREE.Color();
  * @param props.defs - stations of that kind
  * @param props.host - running game
  */
-function KindHeat({ geometry, kind, defs, host }: { geometry: THREE.BufferGeometry; kind: HeatKind; defs: readonly StationDef[]; host: LocalHost }) {
+function KindHeat({ geometry, kind, defs, host }: { geometry: THREE.BufferGeometry; kind: HeatKind; defs: readonly StationDef[]; host: GameHost }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const reduced = usePrefersReducedMotion();
   useLayoutEffect(() => {
@@ -344,7 +344,7 @@ const tmpQuat = new THREE.Quaternion();
  * @param props.defs - all heat stations
  * @param props.host - running game
  */
-function HeatPuffs({ defs, host }: { defs: readonly StationDef[]; host: LocalHost }) {
+function HeatPuffs({ defs, host }: { defs: readonly StationDef[]; host: GameHost }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const reduced = usePrefersReducedMotion();
   const count = defs.length * PUFFS_PER_STATION;
@@ -392,7 +392,7 @@ function HeatPuffs({ defs, host }: { defs: readonly StationDef[]; host: LocalHos
  * @param props.host - running game (read only, for heat and steam)
  * @param props.theme - active theme
  */
-export function StationModels({ level, host, theme }: { level: LevelDef; host: LocalHost; theme: Theme }) {
+export function StationModels({ level, host, theme }: { level: LevelDef; host: GameHost; theme: Theme }) {
   const groups = useMemo(() => {
     const byKind = new Map<string, StationDef[]>();
     for (const s of level.stations) {

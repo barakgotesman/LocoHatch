@@ -17,6 +17,7 @@ import { hasSeenIntro, loadProgress, markIntroSeen, recordResult, saveSoundSetti
 import { IntroModal } from '../tutorial/IntroModal';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
+import type { GameHost } from './host';
 import { PauseMenu } from './PauseMenu';
 import { ResultsScreen } from './ResultsScreen';
 import { useHud } from './hudStore';
@@ -24,12 +25,23 @@ import { useHud } from './hudStore';
 /**
  * One attempt at a level. Remounted (via `key`) for every retry so nothing leaks between runs.
  * @param props.levelId - level to play
+ * @param props.coopHost - a server-run game (co-op); omitted for solo
  * @param props.onRetry - start a fresh attempt
  * @param props.onExit - back to the home screen
  */
-function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () => void; onExit: () => void }) {
+function PlayRun({
+  levelId,
+  coopHost,
+  onRetry,
+  onExit,
+}: {
+  levelId: string;
+  coopHost?: GameHost;
+  onRetry: () => void;
+  onExit: () => void;
+}) {
   // The seed makes the order list repeatable in tests; solo play just picks a random one.
-  const host = useMemo(() => new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31)), [levelId]);
+  const host = useMemo<GameHost>(() => coopHost ?? new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31)), [levelId, coopHost]);
   const paused = useHud((s) => s.paused);
   const finished = useHud((s) => s.finished);
   const [sound, setSound] = useState(() => loadProgress().settings.sound);
@@ -38,7 +50,8 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
   const introCardList = useMemo(() => introCards(levelId), [levelId]);
   // 'first': shown before the countdown, once per level. 'rewatch': opened from the pause menu.
   const [intro, setIntro] = useState<'first' | 'rewatch' | null>(() =>
-    introCardList.length > 0 && !hasSeenIntro(levelId) ? 'first' : null,
+    // Co-op starts on the server's clock, so a local intro would only make this phone late.
+    !coopHost && introCardList.length > 0 && !hasSeenIntro(levelId) ? 'first' : null,
   );
 
   // Hold the countdown while the first intro is open. A layout effect runs before the render
@@ -104,7 +117,7 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
       {paused && !finished && !intro && (
         <PauseMenu
           sound={sound}
-          hasHowTo={introCardList.length > 0}
+          hasHowTo={!coopHost && introCardList.length > 0}
           onResume={() => setPaused(false)}
           onRestart={onRetry}
           onHowTo={() => setIntro('rewatch')}
@@ -136,9 +149,10 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
 /**
  * Play screen: owns the retry counter so each attempt gets a clean host.
  * @param props.levelId - level to play
+ * @param props.coopHost - a server-run game (co-op); omitted for solo
  * @param props.onExit - back to home
  */
-export function PlayScreen({ levelId, onExit }: { levelId: string; onExit: () => void }) {
+export function PlayScreen({ levelId, coopHost, onExit }: { levelId: string; coopHost?: GameHost; onExit: () => void }) {
   const [run, setRun] = useState(0);
   // Leaving play silences the level: its music and any grill or fryer loops still running.
   useEffect(
@@ -148,5 +162,6 @@ export function PlayScreen({ levelId, onExit }: { levelId: string; onExit: () =>
     },
     [],
   );
-  return <PlayRun key={run} levelId={levelId} onRetry={() => setRun((r) => r + 1)} onExit={onExit} />;
+  // In co-op, "again" means back to the lobby: the room starts the next level together.
+  return <PlayRun key={run} levelId={levelId} coopHost={coopHost} onRetry={coopHost ? onExit : () => setRun((r) => r + 1)} onExit={onExit} />;
 }

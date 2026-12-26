@@ -115,4 +115,11 @@ export class RemoteHost implements GameHost {
   dispose(): void {
     for (const off of this.unsubscribe) off();
   }
+
+  /** Leave the room for good: stop listening and close the connection this game was using. */
+  close(): void {
+    this.dispose();
+    this.client.leave();
+    this.client.close();
+  }
 }

@@ -1,11 +1,11 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
-import type { LocalHost } from '../features/play/host';
+import type { GameHost } from '../features/play/host';
 
 /** What E2E tests may reach for. Exists only in dev builds. */
 export interface LocoDebug {
-  host: LocalHost;
+  host: GameHost;
   /** Screen pixel of a point above tile (x, y), so tests can tap real pixels. */
   project: (x: number, y: number, height?: number) => { x: number; y: number };
   /** Draw calls and triangles of the last rendered frame, to check the phone budget (< 100 calls). */
@@ -23,7 +23,7 @@ declare global {
  * Renders nothing and is not mounted in production builds.
  * @param props.host - running game
  */
-export function DevHooks({ host }: { host: LocalHost }) {
+export function DevHooks({ host }: { host: GameHost }) {
   const { camera, gl } = useThree();
   useEffect(() => {
     window.__loco = {

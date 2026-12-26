@@ -4,7 +4,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { isWalkable } from '@loco/shared';
 import type { LevelDef, StationDef } from '@loco/shared';
-import type { LocalHost } from '../features/play/host';
+import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
 import { ACTIVE_THEME as THEME } from './theme';
@@ -112,7 +112,7 @@ function CameraRig({ level }: { level: LevelDef }) {
  * Drives the host from the render loop so game time and drawing share one clock.
  * @param props.host - the running game
  */
-function Clock({ host }: { host: LocalHost }) {
+function Clock({ host }: { host: GameHost }) {
   useFrame((_, delta) => host.update(delta * 1000));
   return null;
 }
@@ -124,7 +124,7 @@ function Clock({ host }: { host: LocalHost }) {
  * @param props.host - running game
  * @param props.id - chef index
  */
-function ChefLongPress({ host, id }: { host: LocalHost; id: number }) {
+function ChefLongPress({ host, id }: { host: GameHost; id: number }) {
   const { camera, gl } = useThree();
   useEffect(() => {
     const el = gl.domElement;
@@ -175,7 +175,7 @@ const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
  * @param props.host - running game
  * @param props.onTap - called with the station when tapped
  */
-function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap: (def: StationDef) => void }) {
+function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap: (def: StationDef) => void }) {
   const st = host.state.stations[def.id];
   const height = stationTop(def.kind);
   return (
@@ -210,7 +210,7 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
  * @param props.host - running game
  * @param props.onTap - tap handler
  */
-function Stations({ host, onTap }: { host: LocalHost; onTap: (def: StationDef) => void }) {
+function Stations({ host, onTap }: { host: GameHost; onTap: (def: StationDef) => void }) {
   useHud((s) => s.tick);
   return (
     <>
@@ -226,7 +226,7 @@ function Stations({ host, onTap }: { host: LocalHost; onTap: (def: StationDef) =
  * @param props.host - running game
  * @param props.id - chef index
  */
-function Chef({ host, id }: { host: LocalHost; id: number }) {
+function Chef({ host, id }: { host: GameHost; id: number }) {
   useHud((s) => s.tick);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -260,6 +260,13 @@ function Chef({ host, id }: { host: LocalHost; id: number }) {
         <group position={[0, 1.6, 0]} raycast={() => null}>
           <ThingMesh thing={chef.held} />
         </group>
+      )}
+      {/* In co-op, a ring under your own chef (a shape cue, not only colour) shows which one you drive. */}
+      {id === host.seat && host.state.chefs.length > 1 && (
+        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <ringGeometry args={[0.36, 0.46, 28]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthWrite={false} />
+        </mesh>
       )}
       {chef.queue.map((_, i) => (
         <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 2.3, 0]}>
@@ -336,7 +343,7 @@ function Marker({ x, z, onDone }: { x: number; z: number; onDone: () => void }) 
  * The 3D game view. Renders engine state and turns pointer taps into intents; holds no rules.
  * @param props.host - the running game
  */
-export function GameScene({ host }: { host: LocalHost }) {
+export function GameScene({ host }: { host: GameHost }) {
   const level = host.level;
   const [markers, setMarkers] = useState<{ id: number; x: number; z: number }[]>([]);
   const nextId = useRef(0);
@@ -352,7 +359,7 @@ export function GameScene({ host }: { host: LocalHost }) {
       if (!host.running) return;
       tapFeedback();
       addMarker(def.pos.x, def.pos.y);
-      host.send({ type: 'tapStation', chef: 0, stationId: def.id });
+      host.send({ type: 'tapStation', chef: host.seat, stationId: def.id });
     },
     [host, addMarker],
   );
@@ -370,11 +377,11 @@ export function GameScene({ host }: { host: LocalHost }) {
       if (last && last.x === to.x && last.y === to.y && now - last.at < DOUBLE_TAP_MS) {
         lastFloorTap.current = null;
         haptic(12);
-        host.send({ type: 'dash', chef: 0, to });
+        host.send({ type: 'dash', chef: host.seat, to });
         return;
       }
       lastFloorTap.current = { x: to.x, y: to.y, at: now };
-      host.send({ type: 'tapFloor', chef: 0, to });
+      host.send({ type: 'tapFloor', chef: host.seat, to });
     },
     [host, level, addMarker],
   );
@@ -391,8 +398,11 @@ export function GameScene({ host }: { host: LocalHost }) {
       <TruckDressing level={level} theme={THEME} />
       <StationModels level={level} host={host} theme={THEME} />
       <Stations host={host} onTap={onStation} />
-      <Chef host={host} id={0} />
-      <ChefLongPress host={host} id={0} />
+      {/* Every chef is drawn; in co-op the others are teammates. Long-press clears only your own queue. */}
+      {host.state.chefs.map((c) => (
+        <Chef key={c.id} host={host} id={c.id} />
+      ))}
+      <ChefLongPress host={host} id={host.seat} />
       <Customers level={level} />
       {markers.map((m) => (
         <Marker key={m.id} x={m.x} z={m.z} onDone={() => setMarkers((all) => all.filter((o) => o.id !== m.id))} />

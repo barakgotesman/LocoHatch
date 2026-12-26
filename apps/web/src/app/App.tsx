@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import type { RemoteHost } from '../features/play/remoteHost';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
 import { setSoundOn } from '../services/feedback';
@@ -13,6 +14,8 @@ setSoundOn(loadProgress().settings.sound);
  */
 const loadPlay = () => import('../features/play/PlayScreen');
 const loadMap = () => import('../features/map/MapScreen');
+const loadLobby = () => import('../features/lobby/LobbyScreen');
+const LobbyScreen = lazy(async () => ({ default: (await loadLobby()).LobbyScreen }));
 const PlayScreen = lazy(async () => ({ default: (await loadPlay()).PlayScreen }));
 const MapScreen = lazy(async () => ({ default: (await loadMap()).MapScreen }));
 
@@ -30,7 +33,10 @@ type Screen =
   /** reveal: a level the last run opened; the map blows its clouds away. */
   | { kind: 'map'; reveal: string | null }
   /** openBefore: open levels when the run started, to spot a new unlock afterwards. */
-  | { kind: 'play'; levelId: string; openBefore: ReadonlySet<string> };
+  | { kind: 'play'; levelId: string; openBefore: ReadonlySet<string> }
+  | { kind: 'lobby' }
+  /** A co-op level run by the server; leaving closes its connection and goes Home. */
+  | { kind: 'coop'; host: RemoteHost };
 
 /** App shell: Home, then the road-trip map, then a level, then back to the map. */
 export function App() {
@@ -45,11 +51,25 @@ export function App() {
     return () => clearTimeout(id);
   }, []);
 
-  if (screen.kind === 'home') return <HomeScreen onPlay={() => setScreen({ kind: 'map', reveal: null })} />;
+  if (screen.kind === 'home') {
+    return <HomeScreen onPlay={() => setScreen({ kind: 'map', reveal: null })} onCoop={() => setScreen({ kind: 'lobby' })} />;
+  }
 
   return (
     <Suspense fallback={<Loading />}>
-      {screen.kind === 'map' ? (
+      {screen.kind === 'lobby' ? (
+        <LobbyScreen onStart={(host) => setScreen({ kind: 'coop', host })} onExit={() => setScreen({ kind: 'home' })} />
+      ) : screen.kind === 'coop' ? (
+        <PlayScreen
+          levelId={screen.host.level.id}
+          coopHost={screen.host}
+          onExit={() => {
+            // The lobby opens its own connection, so this game's one is closed rather than reused.
+            screen.host.close();
+            setScreen({ kind: 'home' });
+          }}
+        />
+      ) : screen.kind === 'map' ? (
         <MapScreen
           revealLevelId={screen.reveal}
           onHome={() => setScreen({ kind: 'home' })}

@@ -15,10 +15,9 @@ export default defineConfig({
     reducedMotion: 'reduce',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
-  webServer: {
-    command: 'pnpm dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    { command: 'pnpm dev', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 60_000 },
+    // The co-op server, for the two-player spec.
+    { command: 'pnpm dev:api', url: 'http://localhost:3001/health', reuseExistingServer: true, timeout: 60_000 },
+  ],
 });
