@@ -1,0 +1,424 @@
+import { getIngredient } from '../content/ingredients.js';
+import { getLevel } from '../content/levels.js';
+import { getRecipe } from '../content/recipes.js';
+import { SCORING } from '../content/scoring.js';
+import type { LevelDef, StationDef } from '../content/types.js';
+import { CHEF_SPEED, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
+import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
+import { nextFloat, nextInt } from './rng.js';
+import { starsFor } from './results.js';
+import type {
+  BlockReason,
+  ChefState,
+  Command,
+  GameEvent,
+  GameState,
+  IngredientItem,
+  StationState,
+  StepResult,
+} from './types.js';
+
+/**
+ * Deep copy of plain JSON state. The engine clones then mutates the copy, so callers'
+ * states are never touched and replays stay trivially correct.
+ * @param value - any JSON-serializable value
+ * @returns an independent copy
+ */
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * Advance the game by exactly one tick (TICK_MS). The only function that changes game state.
+ * @param state - current state; never mutated
+ * @param commands - player intents received since the last tick
+ * @returns the next state and the events that happened during this tick
+ */
+export function step(state: GameState, commands: readonly Command[]): StepResult {
+  const s = clone(state);
+  const events: GameEvent[] = [];
+  if (s.phase === 'finished') return { state: s, events };
+
+  const level = getLevel(s.levelId);
+  for (const command of commands) applyCommand(s, level, command, events);
+  for (const chef of s.chefs) updateChef(s, level, chef, events);
+  updateGrills(s, level, events);
+  updateTickets(s, level, events);
+
+  s.tick += 1;
+  if (s.tick >= level.durationSec * TICKS_PER_SEC) {
+    s.phase = 'finished';
+    events.push({ type: 'levelEnd', score: s.score, stars: starsFor(level, s.score) });
+  }
+  return { state: s, events };
+}
+
+/**
+ * Turn one player intent into a queued action.
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param command - the intent
+ * @param events - event sink
+ */
+function applyCommand(s: GameState, level: LevelDef, command: Command, events: GameEvent[]): void {
+  const chef = s.chefs[command.chef];
+  if (!chef) return;
+  const block = (reason: BlockReason): void => {
+    events.push({ type: 'blocked', chef: chef.id, reason });
+  };
+
+  switch (command.type) {
+    case 'tapStation':
+      if (!level.stations.some((st) => st.id === command.stationId)) return block('invalid');
+      if (chef.queue.length >= MAX_QUEUE) return block('queueFull');
+      chef.queue.push({ kind: 'station', stationId: command.stationId });
+      return;
+    case 'tapFloor': {
+      const to = { x: Math.round(command.to.x), y: Math.round(command.to.y) };
+      if (!isWalkable(level, to)) return block('invalid');
+      if (chef.queue.length >= MAX_QUEUE) return block('queueFull');
+      chef.queue.push({ kind: 'move', to });
+      return;
+    }
+    case 'clearQueue':
+      chef.queue = [];
+      // Finish the step in progress so the chef always stops on a tile centre.
+      chef.path = chef.path.slice(0, 1);
+      return;
+  }
+}
+
+/**
+ * Move a chef along their path, or start/complete the next queued action.
+ * Actions only start when the chef is on a tile centre, which keeps interactions deterministic.
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param chef - the chef to update
+ * @param events - event sink
+ */
+function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: GameEvent[]): void {
+  const next = chef.path[0];
+  if (next) {
+    const dx = next.x - chef.pos.x;
+    const dy = next.y - chef.pos.y;
+    const dist = Math.hypot(dx, dy);
+    const stepLen = CHEF_SPEED / TICKS_PER_SEC;
+    if (dist <= stepLen) {
+      chef.pos = { x: next.x, y: next.y };
+      chef.path.shift();
+    } else {
+      chef.pos = { x: chef.pos.x + (dx / dist) * stepLen, y: chef.pos.y + (dy / dist) * stepLen };
+    }
+    return;
+  }
+
+  const action = chef.queue[0];
+  if (!action) return;
+  const here = { x: Math.round(chef.pos.x), y: Math.round(chef.pos.y) };
+
+  if (action.kind === 'move') {
+    const path = findPath(level, here, [action.to]);
+    if (!path) {
+      events.push({ type: 'blocked', chef: chef.id, reason: 'unreachable' });
+      chef.queue.shift();
+    } else if (path.length === 0) {
+      chef.queue.shift();
+    } else {
+      chef.path = path;
+    }
+    return;
+  }
+
+  const def = level.stations.find((st) => st.id === action.stationId);
+  if (!def) {
+    chef.queue.shift();
+    return;
+  }
+  if (isAdjacent(here, def)) {
+    interact(s, chef, def, events);
+    chef.queue.shift();
+    return;
+  }
+  const path = findPath(level, here, approachTiles(level, def));
+  if (!path) {
+    events.push({ type: 'blocked', chef: chef.id, reason: 'unreachable' });
+    chef.queue.shift();
+  } else {
+    chef.path = path;
+  }
+}
+
+/**
+ * Whether an ingredient may go on a plate: cooked if it needs cooking, never burnt.
+ * @param item - the ingredient
+ * @returns true if plateable
+ */
+function isPlateable(item: IngredientItem): boolean {
+  if (item.cook === 'burnt') return false;
+  return getIngredient(item.id).cook ? item.cook === 'cooked' : true;
+}
+
+/**
+ * Do the "obvious action" for the station a chef is standing next to.
+ * @param s - working copy of the state
+ * @param chef - the acting chef
+ * @param def - the station
+ * @param events - event sink
+ */
+function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEvent[]): void {
+  const st = s.stations[def.id];
+  if (!st) return;
+  const block = (reason: BlockReason): void => {
+    events.push({ type: 'blocked', chef: chef.id, reason });
+  };
+
+  switch (def.kind) {
+    case 'crate': {
+      const item: IngredientItem = { id: def.ingredient ?? '', cook: 'raw', perfect: false };
+      if (!chef.held) {
+        chef.held = { kind: 'ingredient', item };
+        events.push({ type: 'took', chef: chef.id, stationId: def.id });
+      } else if (chef.held.kind === 'plate' && isPlateable(item) && chef.held.items.length < MAX_PLATE_ITEMS) {
+        // Shortcut: drop a ready-to-eat ingredient straight onto the plate in hand.
+        chef.held.items.push(item);
+        events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+      } else {
+        block('handsFull');
+      }
+      return;
+    }
+    case 'counter':
+      return interactCounter(chef, def, st, events, block);
+    case 'grill':
+      return interactGrill(chef, def, st, events, block);
+    case 'plateRack':
+      if (chef.held) return block('handsFull');
+      chef.held = { kind: 'plate', items: [] };
+      events.push({ type: 'took', chef: chef.id, stationId: def.id });
+      return;
+    case 'hatch':
+      if (!chef.held) return block('handsEmpty');
+      if (chef.held.kind !== 'plate') {
+        events.push({ type: 'rejected', chef: chef.id });
+        return;
+      }
+      return serve(s, chef, events);
+    case 'trash': {
+      if (!chef.held) return block('handsEmpty');
+      const burnt = chef.held.kind === 'plate' ? chef.held.items.some((i) => i.cook === 'burnt') : chef.held.item.cook === 'burnt';
+      chef.held = null;
+      s.stats.trashed += 1;
+      events.push({ type: 'trashed', chef: chef.id, burnt });
+      return;
+    }
+  }
+}
+
+/**
+ * Counter: pick up, put down, or combine an ingredient with a plate.
+ * @param chef - the acting chef
+ * @param def - the counter
+ * @param st - its runtime state
+ * @param events - event sink
+ * @param block - reports a blocked action
+ */
+function interactCounter(
+  chef: ChefState,
+  def: StationDef,
+  st: StationState,
+  events: GameEvent[],
+  block: (reason: BlockReason) => void,
+): void {
+  const held = chef.held;
+  const there = st.thing;
+  if (!held && !there) return block('handsEmpty');
+  if (!held && there) {
+    chef.held = there;
+    st.thing = null;
+    events.push({ type: 'took', chef: chef.id, stationId: def.id });
+    return;
+  }
+  if (held && !there) {
+    st.thing = held;
+    chef.held = null;
+    events.push({ type: 'placed', chef: chef.id, stationId: def.id });
+    return;
+  }
+  if (!held || !there) return;
+  // Both sides occupied: the only legal move is an ingredient meeting a plate.
+  if (held.kind === 'plate' && there.kind === 'ingredient') {
+    if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    held.items.push(there.item);
+    st.thing = null;
+    events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+  } else if (held.kind === 'ingredient' && there.kind === 'plate') {
+    if (!isPlateable(held.item) || there.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    there.items.push(held.item);
+    chef.held = null;
+    events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+  } else {
+    block('handsFull');
+  }
+}
+
+/**
+ * Grill: start cooking a raw item, take food off, or plate it directly.
+ * @param chef - the acting chef
+ * @param def - the grill
+ * @param st - its runtime state
+ * @param events - event sink
+ * @param block - reports a blocked action
+ */
+function interactGrill(
+  chef: ChefState,
+  def: StationDef,
+  st: StationState,
+  events: GameEvent[],
+  block: (reason: BlockReason) => void,
+): void {
+  const held = chef.held;
+  const there = st.thing;
+  if (!there) {
+    if (!held) return block('handsEmpty');
+    if (held.kind !== 'ingredient' || !getIngredient(held.item.id).cook || held.item.cook !== 'raw') {
+      return block('invalid');
+    }
+    st.thing = held;
+    st.cookTicks = 0;
+    chef.held = null;
+    events.push({ type: 'cookStarted', stationId: def.id });
+    return;
+  }
+  if (there.kind !== 'ingredient') return;
+  const pulled: IngredientItem = { ...there.item, perfect: isPerfect(there.item, st.cookTicks) };
+  if (!held) {
+    chef.held = { kind: 'ingredient', item: pulled };
+  } else if (held.kind === 'plate') {
+    if (!isPlateable(pulled) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    held.items.push(pulled);
+    events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+    st.thing = null;
+    st.cookTicks = 0;
+    return;
+  } else {
+    return block('handsFull');
+  }
+  st.thing = null;
+  st.cookTicks = 0;
+  events.push({ type: 'took', chef: chef.id, stationId: def.id });
+}
+
+/**
+ * Whether food pulled now earns the perfect-timing bonus: done, but not yet past its golden window.
+ * @param item - the ingredient on the heat
+ * @param cookTicks - ticks it has spent on the heat
+ * @returns true if inside the window
+ */
+function isPerfect(item: IngredientItem, cookTicks: number): boolean {
+  const cook = getIngredient(item.id).cook;
+  if (!cook || item.cook !== 'cooked') return false;
+  const doneAt = Math.round(cook.cookSec * TICKS_PER_SEC);
+  return cookTicks >= doneAt && cookTicks < doneAt + Math.round(cook.perfectSec * TICKS_PER_SEC);
+}
+
+/**
+ * Advance every grill by one tick and flip food to cooked, then burnt, at its thresholds.
+ * Grills keep working with nobody nearby: that is the whole point of unattended cooking.
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param events - event sink
+ */
+function updateGrills(s: GameState, level: LevelDef, events: GameEvent[]): void {
+  for (const def of level.stations) {
+    if (def.kind !== 'grill') continue;
+    const st = s.stations[def.id];
+    if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
+    const cook = getIngredient(st.thing.item.id).cook;
+    if (!cook) continue;
+    st.cookTicks += 1;
+    if (st.cookTicks === Math.round(cook.cookSec * TICKS_PER_SEC)) {
+      st.thing.item.cook = 'cooked';
+      events.push({ type: 'cooked', stationId: def.id });
+    } else if (st.cookTicks === Math.round(cook.burnSec * TICKS_PER_SEC)) {
+      st.thing.item.cook = 'burnt';
+      events.push({ type: 'burnt', stationId: def.id });
+    }
+  }
+}
+
+/**
+ * Hand the plate in a chef's hands to the oldest ticket it satisfies, and score it.
+ * @param s - working copy of the state
+ * @param chef - the serving chef (must hold a plate)
+ * @param events - event sink
+ */
+function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
+  const plate = chef.held;
+  if (!plate || plate.kind !== 'plate') return;
+  const level = getLevel(s.levelId);
+  const have = plate.items.map((i) => i.id).sort().join(',');
+  const index = s.tickets.findIndex((t) => [...getRecipe(t.recipeId).items].sort().join(',') === have);
+  const ticket = s.tickets[index];
+  if (!ticket) {
+    events.push({ type: 'rejected', chef: chef.id });
+    return;
+  }
+
+  const recipe = getRecipe(ticket.recipeId);
+  // The streak rewards serving the oldest open ticket; anything else pays base rate and resets it.
+  const inOrder = index === 0;
+  const multiplier = inOrder ? Math.min(SCORING.multiplierCap, 1 + s.streak) : 1;
+  const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
+  const tip = Math.round(SCORING.tipMax * (ticket.remainingTicks / ticket.patienceTicks) * (rush ? 2 : 1));
+  const perfect = plate.items.filter((i) => i.perfect).length;
+  const points = (recipe.value + tip + perfect * SCORING.perfectBonus) * multiplier;
+
+  s.score += points;
+  s.streak = inOrder ? s.streak + 1 : 0;
+  s.stats.bestStreak = Math.max(s.stats.bestStreak, s.streak);
+  s.stats.served += 1;
+  s.tickets.splice(index, 1);
+  chef.held = null;
+  events.push({ type: 'served', chef: chef.id, ticketId: ticket.id, points, tip, perfect, multiplier, inOrder });
+}
+
+/**
+ * Run customer patience down, drop customers who gave up, and spawn new orders.
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param events - event sink
+ */
+function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void {
+  for (const ticket of s.tickets) ticket.remainingTicks -= 1;
+  const left = s.tickets.filter((t) => t.remainingTicks > 0);
+  for (const gone of s.tickets.filter((t) => t.remainingTicks <= 0)) {
+    s.streak = 0;
+    s.stats.expired += 1;
+    events.push({ type: 'ticketExpired', ticketId: gone.id });
+  }
+  s.tickets = left;
+
+  if (s.tick < s.nextSpawnTick) {
+    // Never leave the player staring at an empty rail for long: pull the next order closer.
+    if (s.tickets.length === 0 && s.nextSpawnTick - s.tick > 3 * TICKS_PER_SEC) {
+      s.nextSpawnTick = s.tick + 3 * TICKS_PER_SEC;
+    }
+    return;
+  }
+  if (s.tickets.length >= level.maxOpenTickets) {
+    s.nextSpawnTick = s.tick + TICKS_PER_SEC;
+    return;
+  }
+
+  const recipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
+  const patienceTicks = Math.round(level.patienceSec * TICKS_PER_SEC);
+  const ticket = { id: s.nextTicketId, recipeId, patienceTicks, remainingTicks: patienceTicks };
+  s.nextTicketId += 1;
+  s.tickets.push(ticket);
+  events.push({ type: 'ticketNew', ticketId: ticket.id });
+
+  const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
+  const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;
+  // +-20% jitter so orders do not arrive on a metronome.
+  s.nextSpawnTick = s.tick + Math.round(interval * TICKS_PER_SEC * (0.8 + 0.4 * nextFloat(s)));
+}
