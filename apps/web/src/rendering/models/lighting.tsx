@@ -1,9 +1,52 @@
-import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { steelMat } from '../materials';
+import { lampMat, steelMat } from '../materials';
+import { usePrefersReducedMotion } from '../motion';
 import type { Theme } from '../theme';
+
+/** Distance in front of the camera where the vignette plane sits (any value inside near/far). */
+const VIGNETTE_DIST = 1;
+
+/**
+ * Soft purple-tinted vignette: a transparent plane glued in front of the camera, darker towards
+ * the corners. It focuses the eye on the kitchen and tints the frame (never black). One cheap
+ * draw call; it ignores depth and taps.
+ * @param props.tint - edge color (the theme's shadow tint)
+ */
+function Vignette({ tint }: { tint: string }) {
+  const { camera, size } = useThree();
+  const mesh = useRef<THREE.Mesh>(null);
+  const map = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(64, 64, 34, 64, 64, 92);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.9)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    return new THREE.CanvasTexture(c);
+  }, []);
+  // Follow the camera every frame; the plane is scaled to exactly cover the view.
+  useFrame(() => {
+    const m = mesh.current;
+    if (!m || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const h = 2 * Math.tan((camera.fov * Math.PI) / 360) * VIGNETTE_DIST;
+    m.position.copy(camera.position).add(new THREE.Vector3(0, 0, -VIGNETTE_DIST).applyQuaternion(camera.quaternion));
+    m.quaternion.copy(camera.quaternion);
+    m.scale.set(h * (size.width / size.height), h, 1);
+  });
+  return (
+    <mesh ref={mesh} renderOrder={999} raycast={() => null} frustumCulled={false}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={map} color={tint} transparent opacity={0.34} depthTest={false} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
 
 /**
  * Diorama lighting from the spec: one sun with soft shadows, a sky/ground fill, warm bulbs in the
@@ -35,10 +78,19 @@ export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [n
     };
   }, [gl, l.envIntensity]);
 
+  const reduced = usePrefersReducedMotion();
+  // Warm bulbs breathe a little (a slow double sine, never a hard blink). Held still when the
+  // player prefers reduced motion.
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const k = reduced ? 1 : 0.94 + 0.06 * Math.sin(t * 2.3) * Math.sin(t * 0.7 + 1);
+    lampMat.color.setScalar(k);
+  });
   const [cx, cy, cz] = center;
   const [hx, hz] = halfSize;
   return (
     <>
+      <Vignette tint={theme.shadowTint} />
       <hemisphereLight args={[l.hemiSky, l.hemiGround, l.hemiIntensity]} />
       <primitive object={target} position={center} />
       <directionalLight

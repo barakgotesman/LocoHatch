@@ -86,7 +86,7 @@ export const steelMat = new THREE.MeshStandardMaterial({ vertexColors: true, rou
 export const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 });
 
 /** Food: slightly glossy so it pops next to the matte environment. */
-export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
+export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0, emissive: new THREE.Color('#3A1C0C'), emissiveIntensity: 0.4 });
 
 /**
  * Food pulled inside its golden window glows gold. A second material (instead of per-item
