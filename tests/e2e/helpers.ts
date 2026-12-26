@@ -15,3 +15,18 @@ export async function tapStation(page: Page, stationId: string): Promise<void> {
   }, stationId);
   await page.mouse.click(p.x, p.y);
 }
+
+/**
+ * Close the level intro tutorial if it is showing, so the countdown can start. Waits until the
+ * play screen is up: either the intro's "Start level" button is visible or the host is ticking.
+ * @param page - Playwright page that just started a level
+ */
+export async function dismissIntro(page: Page): Promise<void> {
+  const start = page.getByRole('button', { name: 'Start level' });
+  await page.waitForFunction(
+    () => document.querySelector('[aria-label="Start level"]') !== null || window.__loco?.host.paused === false,
+    null,
+    { timeout: 15_000 },
+  );
+  if (await start.isVisible()) await start.click();
+}

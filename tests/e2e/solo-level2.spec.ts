@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { tapStation } from './helpers';
+import { dismissIntro, tapStation } from './helpers';
 
 test('solo level 2: chop lettuce on the board', async ({ page }) => {
   const errors: string[] = [];
@@ -8,6 +8,7 @@ test('solo level 2: chop lettuce on the board', async ({ page }) => {
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Level 2' }).click();
+  await dismissIntro(page);
   await page.waitForFunction(() => window.__loco?.host.running === true, null, { timeout: 15_000 });
 
   await tapStation(page, 'crate-lettuce');
