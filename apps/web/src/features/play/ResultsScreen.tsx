@@ -63,7 +63,16 @@ export function ResultsScreen({ result, onAgain, onMap }: { result: ResultData; 
   const afterStars = STAR_DELAY + Math.max(1, result.stars) * STAR_STEP;
   return (
     <Modal label="Results">
-      <Card tone="paper" className="relative flex flex-col items-center gap-4 px-5 pb-6 pt-8">
+      <Card tone="paper" className="relative flex flex-col items-center gap-4 px-5 pb-6 pt-12">
+        {/* Ribbon banner across the top edge: a swallow-tailed strip carrying a glyph (check, or a
+            sad face when no star was earned), so the outcome reads by icon and not by colour. */}
+        <div className="absolute -top-7 left-1/2 w-60 -translate-x-1/2 animate-pop-in">
+          <svg viewBox="0 0 240 60" className="w-full" aria-hidden>
+            <path d="M2 8h236l-18 20 18 20H2l18-20Z" transform="translate(0 4)" fill="#1b1433" stroke="#1b1433" strokeWidth="6" strokeLinejoin="round" />
+            <path d="M2 8h236l-18 20 18 20H2l18-20Z" fill="var(--color-accent)" stroke="#1b1433" strokeWidth="5" strokeLinejoin="round" />
+          </svg>
+          <Icon name={result.stars > 0 ? 'check' : 'sad'} className="absolute left-1/2 top-[6px] size-9 -translate-x-1/2 text-paper" />
+        </div>
         <div className="text-ink-soft">
           <Stars earned={result.stars} size={78} land delayMs={STAR_DELAY} stepMs={STAR_STEP} arc />
         </div>
