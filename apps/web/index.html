@@ -4,8 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#141128" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Loco Hatch</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%9A%9A%3C/text%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='10' width='56' height='44' rx='12' fill='%231f8a91' stroke='%231b1433' stroke-width='4'/%3E%3Crect x='14' y='20' width='36' height='20' rx='5' fill='%23ffc857' stroke='%231b1433' stroke-width='4'/%3E%3Cpath d='M10 12h44l-4 8H14z' fill='%23ff4f81' stroke='%231b1433' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <!--
+      Display face: Lilita One, one weight (~20 KB for Latin). Chunky rounded letters match the toy
+      look and keep big numbers legible over the 3D scene. Loaded from Google Fonts (no npm
+      dependency), with display=swap so text shows at once in the fallback face.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" />
   </head>
   <body>
     <div id="root"></div>
