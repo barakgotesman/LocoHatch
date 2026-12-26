@@ -1,5 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { HomeScreen } from '../features/home/HomeScreen';
+import { setSoundOn } from '../services/feedback';
+import { loadProgress } from '../storage/progress';
+
+// Apply the saved sound setting before any screen asks for music.
+setSoundOn(loadProgress().settings.sound);
 
 /**
  * The play screen pulls in Three.js and the whole 3D scene, by far the biggest part of the app.

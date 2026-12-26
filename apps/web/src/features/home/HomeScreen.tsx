@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
-import { unlockAudio } from '../../services/feedback';
+import { playMusic, unlockAudio } from '../../services/feedback';
 
 /**
  * Row of 0-3 stars.
@@ -23,6 +24,10 @@ function Stars({ stars, size }: { stars: number; size: string }) {
  * @param props.onPlay - start a level
  */
 export function HomeScreen({ onPlay }: { onPlay: (levelId: string) => void }) {
+  // Requested at once; it starts after the first tap, since mobile browsers block audio until then.
+  useEffect(() => {
+    playMusic('menu');
+  }, []);
   const progress = loadProgress();
   const starsOf = (id: string): number => progress.levels[id]?.stars ?? 0;
   // Continue = the first level without a star yet, or the last level once all are cleared.
