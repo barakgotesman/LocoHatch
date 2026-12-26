@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gapToNextStar, introCards, starsFor } from '@loco/shared';
 import type { GameEvent, GameState } from '@loco/shared';
+import { animateEvents } from '../../rendering/animations/director';
 import { GameScene } from '../../rendering/Scene';
 import {
   countdownFeedback,
@@ -79,6 +80,7 @@ function PlayRun({
       const synced = useHud.getState();
       setMusicRush(synced.rush);
       countdownFeedback(synced.countdown);
+      animateEvents(host, events);
       for (const e of events) {
         eventFeedback(e);
         if (e.type === 'served') hud.addPop({ kind: 'served', ticketId: e.ticketId, points: e.points, multiplier: e.multiplier, perfect: e.perfect > 0 });
