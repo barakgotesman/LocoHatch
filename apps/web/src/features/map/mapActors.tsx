@@ -427,7 +427,7 @@ export function Clouds({
   onRevealDone?: () => void;
 }) {
   const puffs = useMemo(() => layoutPuffs(slots, covered), [slots, covered]);
-  const puffGeo = useMemo(() => new THREE.SphereGeometry(1, 14, 10), []);
+  const puffGeo = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
   const lockGeo = useMemo(buildLock, []);
   const puffRef = useRef<THREE.InstancedMesh>(null);
   const lockRef = useRef<THREE.InstancedMesh>(null);
