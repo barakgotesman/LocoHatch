@@ -6,6 +6,8 @@ const EnvSchema = z.object({
     .string()
     .default('http://localhost:5173')
     .transform((s) => s.split(',').map((o) => o.trim()).filter(Boolean)),
+  /** Set to "true" behind a proxy (Railway) so limits apply per real client. */
+  TRUST_PROXY: z.stringbool().default(false),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

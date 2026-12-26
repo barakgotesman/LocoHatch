@@ -6,6 +6,9 @@ import type { Player, Room } from '../repositories/roomStore.js';
 /** Seconds a dropped player keeps their seat (spec 6). */
 export const RECONNECT_WINDOW_MS = 30_000;
 
+/** Most rooms held at once, so room spam cannot exhaust the single instance. */
+export const MAX_ROOMS = 500;
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; code: ErrorCode };
 
 /** Everything the service needs from the outside world, injected so tests control time and luck. */
@@ -23,8 +26,12 @@ export class RoomService {
 
   /**
    * @param deps - clock and randomness
+   * @param maxRooms - room cap
    */
-  constructor(private readonly deps: RoomDeps) {}
+  constructor(
+    private readonly deps: RoomDeps,
+    private readonly maxRooms = MAX_ROOMS,
+  ) {}
 
   /**
    * Open a new room with the caller as host in seat 0.
@@ -34,6 +41,8 @@ export class RoomService {
    * @returns the room and seat
    */
   create(socketId: string, token: string, color: ChefColor): Result<{ room: Room; seat: number }> {
+    // Checked before leaving, so a refused caller keeps the room they are in.
+    if (this.store.size >= this.maxRooms) return { ok: false, code: 'rateLimited' };
     this.leave(socketId);
     const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], emptySince: null };
     room.players.push(newPlayer(0, color, token, socketId));
@@ -53,8 +62,11 @@ export class RoomService {
     const room = this.store.get(code);
     if (!room) return { ok: false, code: 'roomNotFound' };
 
+    const current = this.find(socketId);
     const back = room.players.find((p) => p.token === token);
     if (back) {
+      // A socket holds one seat: give up any other, or it would look connected for ever.
+      if (current && current.player !== back) this.leave(socketId);
       // Reconnect: the old socket (if still around) loses the seat to the new one.
       if (back.socketId && back.socketId !== socketId) this.store.unbindSocket(back.socketId);
       back.socketId = socketId;
@@ -64,6 +76,8 @@ export class RoomService {
       return { ok: true, room, seat: back.seat };
     }
 
+    // Already seated here: leaving and re-joining could delete the room being joined.
+    if (current?.room === room) return { ok: true, room, seat: current.player.seat };
     if (room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
     if (room.players.length >= MAX_PLAYERS) return { ok: false, code: 'roomFull' };
     if (room.players.some((p) => p.color === color)) return { ok: false, code: 'colorTaken' };

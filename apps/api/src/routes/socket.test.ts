@@ -130,4 +130,36 @@ describe('co-op over real sockets', () => {
     expect((await seat).seat).toBe(1);
     expect(await back).toMatchObject({ levelId: '1', players: 2 });
   });
+
+  it('rejects inherited object keys as level ids and stays up', async () => {
+    const a = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa' });
+    await created;
+    for (const levelId of ['constructor', '__proto__', 'toString']) {
+      const error = next(a, 'error');
+      a.emit('room:start', { levelId });
+      expect(await error).toEqual({ code: 'unknownLevel' });
+    }
+  });
+
+  it('a mistyped code leaves the phone in its room; a host leaving promotes the guest', async () => {
+    const a = await phone();
+    const b = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa' });
+    const { code } = await created;
+    const joined = next(b, 'room:joined');
+    b.emit('room:join', { code, color: 'blue', token: 'token-bbbb' });
+    await joined;
+
+    const wrong = next(b, 'error');
+    b.emit('room:join', { code: code === 'ZZZZ' ? 'YYYY' : 'ZZZZ', color: 'blue', token: 'token-bbbb' });
+    expect(await wrong).toEqual({ code: 'roomNotFound' });
+
+    // Still subscribed: the host leaving reaches b, with its new seat.
+    const reseated = next(b, 'room:joined', (j) => j.seat === 0);
+    a.emit('room:leave', {});
+    expect(await reseated).toEqual({ code, seat: 0 });
+  });
 });

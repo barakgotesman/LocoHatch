@@ -95,6 +95,31 @@ describe('rooms', () => {
     expect(svc.store.size).toBe(0);
   });
 
+  it('refuses new rooms past the cap without evicting the caller', () => {
+    const svc = new RoomService({ now: () => 0, random: Math.random }, 1);
+    const code = hosted(svc);
+    expect(svc.create('a', 'token-aaaa', 'red')).toEqual({ ok: false, code: 'rateLimited' });
+    expect(svc.find('a')?.room.code).toBe(code);
+  });
+
+  it('keeps the room when its only player joins it again', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    expect(svc.join(code, 'a', 'token-other', 'blue')).toMatchObject({ ok: true, seat: 0 });
+    expect(svc.store.get(code)?.players).toHaveLength(1);
+  });
+
+  it('gives up the current seat when a socket reclaims one elsewhere', () => {
+    const { svc } = setup([0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5]);
+    const first = hosted(svc);
+    svc.disconnect('a');
+    const second = svc.create('b', 'token-bbbb', 'red');
+    if (!second.ok) throw new Error(second.code);
+    svc.join(first, 'b', 'token-aaaa', 'red');
+    expect(svc.store.get(second.room.code)).toBeUndefined();
+    expect(svc.find('b')?.room.code).toBe(first);
+  });
+
   it('never exposes tokens or socket ids in the public view', () => {
     const { svc } = setup();
     const code = hosted(svc);

@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import { ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
 import type { ClientEvent, ClientPayload, ErrorCode, ServerMessages } from '@loco/shared';
 import { COUNTDOWN_MS, GameSession } from '../services/gameSession.js';
+import { AddressGuard, clientAddress } from '../services/addressGuard.js';
 import { RateLimiter } from '../services/rateLimit.js';
 import type { RoomService } from '../services/rooms.js';
 import type { Room } from '../repositories/roomStore.js';
@@ -28,6 +29,8 @@ export interface SocketDeps {
   seed: () => number;
   /** Pre-game countdown; tests shorten it. */
   countdownMs?: number;
+  /** Read the client address from the proxy's X-Forwarded-For (true behind Railway). */
+  trustProxy?: boolean;
 }
 
 /**
@@ -40,8 +43,20 @@ export interface SocketDeps {
 export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => void {
   const { rooms } = deps;
   const sessions = new Map<string, GameSession>();
+  const guard = new AddressGuard(deps.now);
+  /** Seat each socket was last told it has. */
+  const toldSeat = new Map<string, number>();
+
+  const tellSeat = (socketId: string, code: string, seat: number): void => {
+    toldSeat.set(socketId, seat);
+    io.to(socketId).emit('room:joined', { code, seat });
+  };
 
   const broadcast = (room: Room): void => {
+    // Lobby seats are compacted when someone leaves; phones must learn their new number.
+    for (const p of room.players) {
+      if (p.socketId && toldSeat.get(p.socketId) !== p.seat) tellSeat(p.socketId, room.code, p.seat);
+    }
     io.to(room.code).emit('room:state', rooms.view(room));
   };
 
@@ -62,7 +77,7 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     session.countdownMs = deps.countdownMs ?? COUNTDOWN_MS;
     sessions.set(room.code, session);
     // Seats were compacted in the lobby; tell each phone which chef it drives for this level.
-    for (const p of room.players) if (p.socketId) io.to(p.socketId).emit('room:joined', { code: room.code, seat: p.seat });
+    for (const p of room.players) if (p.socketId) tellSeat(p.socketId, room.code, p.seat);
     io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs });
     broadcast(room);
   };
@@ -73,11 +88,20 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     const t = deps.now();
     const dt = t - last;
     last = t;
-    for (const session of sessions.values()) session.advance(dt);
+    for (const [code, session] of sessions) {
+      try {
+        session.advance(dt);
+      } catch (error) {
+        // One broken game must not take every other room down with it.
+        console.error(`session ${code} failed`, error);
+        endSession(code);
+      }
+    }
   }, TICK_MS / 2);
 
   const sweepTimer = setInterval(() => {
     const { changed, deleted } = rooms.sweep();
+    guard.sweep();
     for (const code of deleted) sessions.delete(code);
     for (const code of changed) {
       const room = rooms.store.get(code);
@@ -86,6 +110,11 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
   }, SWEEP_MS);
 
   io.on('connection', (socket: GameSocket) => {
+    const address = clientAddress(socket.handshake, deps.trustProxy ?? false);
+    if (!guard.connect(address)) {
+      socket.disconnect(true);
+      return;
+    }
     const limiter = new RateLimiter(deps.now);
     const fail = (code: ErrorCode): void => {
       socket.emit('error', { code });
@@ -110,7 +139,7 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     /** Put the socket in its room channel and tell everyone. */
     const seated = (room: Room, seat: number): void => {
       void socket.join(room.code);
-      socket.emit('room:joined', { code: room.code, seat });
+      tellSeat(socket.id, room.code, seat);
       broadcast(room);
       // A phone coming back mid-game gets the level and the current state straight away.
       const session = sessions.get(room.code);
@@ -125,25 +154,27 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       }
     };
 
-    /** Leave the old socket.io channel, if any, before switching rooms. */
-    const leaveChannel = (): void => {
+    /**
+     * Create or join a room. The old room is left only if the request succeeds, so a mistyped
+     * code never cuts a phone off from the room it is in.
+     * @param attempt - the room service call
+     */
+    const enter = (attempt: () => ReturnType<RoomService['join']>): void => {
+      // Per address, so reconnecting does not buy more room-code guesses.
+      if (!guard.allowEntry(address)) return fail('rateLimited');
       const old = rooms.find(socket.id)?.room;
-      if (old) void socket.leave(old.code);
+      const r = attempt();
+      if (!r.ok) return fail(r.code);
+      if (old && old !== r.room) {
+        void socket.leave(old.code);
+        if (rooms.store.get(old.code)) broadcast(old);
+      }
+      seated(r.room, r.seat);
     };
 
-    on('room:create', ({ color, token }) => {
-      leaveChannel();
-      const r = rooms.create(socket.id, token, color);
-      if (!r.ok) return fail(r.code);
-      seated(r.room, r.seat);
-    });
+    on('room:create', ({ color, token }) => enter(() => rooms.create(socket.id, token, color)));
 
-    on('room:join', ({ code, color, token }) => {
-      leaveChannel();
-      const r = rooms.join(code, socket.id, token, color);
-      if (!r.ok) return fail(r.code);
-      seated(r.room, r.seat);
-    });
+    on('room:join', ({ code, color, token }) => enter(() => rooms.join(code, socket.id, token, color)));
 
     on('room:ready', ({ ready }) => {
       const r = rooms.setReady(socket.id, ready);
@@ -158,14 +189,17 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     });
 
     on('room:start', ({ levelId }) => {
-      if (!LEVELS[levelId]) return fail('unknownLevel');
+      // Own keys only: "constructor" and friends would otherwise pass and crash the server.
+      if (!Object.hasOwn(LEVELS, levelId)) return fail('unknownLevel');
       const r = rooms.start(socket.id);
       if (!r.ok) return fail(r.code);
       startSession(r.room, levelId);
     });
 
     on('room:leave', () => {
-      leaveChannel();
+      const old = rooms.find(socket.id)?.room;
+      if (old) void socket.leave(old.code);
+      toldSeat.delete(socket.id);
       const room = rooms.leave(socket.id);
       if (room && rooms.store.get(room.code)) broadcast(room);
     });
@@ -184,6 +218,8 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     });
 
     socket.on('disconnect', () => {
+      guard.disconnect(address);
+      toldSeat.delete(socket.id);
       const room = rooms.disconnect(socket.id);
       if (room) broadcast(room);
     });

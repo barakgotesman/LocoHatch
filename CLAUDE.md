@@ -63,7 +63,7 @@ docs/             spec.md, architecture.md, protocol.md, decisions/
 - Detailed commit messages: summary line, then what changed, why, and impact.
 
 ## Deployment
-- Railway: single instance, rooms in memory (restart ends games), `/health`. Env: `PORT`, `ALLOWED_ORIGINS`.
+- Railway: single instance, rooms in memory (restart ends games), `/health`. Env: `PORT`, `ALLOWED_ORIGINS`, `TRUST_PROXY=true`.
 - Vercel: builds `apps/web`. Env: `VITE_SERVER_URL`.
 - No database in v1. Progress lives on the device.
 - Ask before any deploy or other outward-facing action.

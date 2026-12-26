@@ -20,7 +20,17 @@ const http = createServer((req, res) => {
 });
 
 // Small payload cap: every client message is a tiny intent.
-const io: GameServer = new Server(http, { cors: { origin: env.ALLOWED_ORIGINS }, maxHttpBufferSize: 4_096 });
-registerSocketHandlers(io, { rooms, now: Date.now, seed: () => randomInt(2 ** 31) });
+// CORS does not apply to websockets, so the origin is checked here too. Only once
+// ALLOWED_ORIGINS is set explicitly: in dev, phones on the LAN come from unpredictable addresses.
+const restrictOrigins = process.env.ALLOWED_ORIGINS !== undefined;
+const io: GameServer = new Server(http, {
+  cors: { origin: env.ALLOWED_ORIGINS },
+  maxHttpBufferSize: 4_096,
+  allowRequest: (req, decide) => {
+    const origin = req.headers.origin;
+    decide(null, !restrictOrigins || origin === undefined || env.ALLOWED_ORIGINS.includes(origin));
+  },
+});
+registerSocketHandlers(io, { rooms, now: Date.now, seed: () => randomInt(2 ** 31), trustProxy: env.TRUST_PROXY });
 
 http.listen(env.PORT, () => console.log(`api listening on :${env.PORT}`));
