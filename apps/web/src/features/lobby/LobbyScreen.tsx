@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { CHEF_COLORS, LEVEL_ORDER, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ErrorCode, RoomView } from '@loco/shared';
 import { CoopClient } from '../../api-client/coopClient';
+import { Button, Card, Icon, IconButton, Pill, Toast } from '../../components';
 import { RemoteHost } from '../play/remoteHost';
 
 /** Each chef color also gets its own shape, so players never tell chefs apart by color alone. */
-const CHEF_LOOK: Record<ChefColor, { bg: string; shape: string; name: string }> = {
-  red: { bg: 'bg-rose-500', shape: '●', name: 'Red' },
-  blue: { bg: 'bg-sky-500', shape: '■', name: 'Blue' },
-  green: { bg: 'bg-emerald-500', shape: '▲', name: 'Green' },
-  yellow: { bg: 'bg-amber-400', shape: '◆', name: 'Yellow' },
+const CHEF_LOOK: Record<ChefColor, { face: string; shape: string; name: string }> = {
+  red: { face: 'var(--color-chef-red)', shape: '●', name: 'Red' },
+  blue: { face: 'var(--color-chef-blue)', shape: '■', name: 'Blue' },
+  green: { face: 'var(--color-chef-green)', shape: '▲', name: 'Green' },
+  yellow: { face: 'var(--color-chef-yellow)', shape: '◆', name: 'Yellow' },
 };
 
 /** The few words the lobby is allowed (spec text budget): one short line per error. */
@@ -45,7 +47,8 @@ function cleanCode(raw: string): string {
 }
 
 /**
- * A chef color swatch with its shape.
+ * A chef color swatch with its shape: a chunky enamel disc in the chef's colour. The selected one
+ * wears a paper ring, so selection is a shape change and not only a colour change.
  * @param props.color - chef color
  * @param props.selected - highlight it
  * @param props.disabled - someone else has it
@@ -60,7 +63,8 @@ function Swatch({ color, selected, disabled, onPick }: { color: ChefColor; selec
       disabled={disabled}
       aria-label={look.name}
       aria-pressed={selected}
-      className={`grid h-14 w-14 place-items-center rounded-full text-2xl text-white shadow active:scale-95 disabled:opacity-30 ${look.bg} ${selected ? 'ring-4 ring-white' : ''}`}
+      className={`toy grid size-14 place-items-center rounded-full text-2xl ${selected ? 'ring-[5px] ring-paper ring-offset-[3px] ring-offset-night' : ''}`}
+      style={{ '--face': look.face, '--edge': 'rgb(0 0 0 / 0.3)', '--label': 'var(--color-ink)', '--depth': '5px' } as CSSProperties}
     >
       {look.shape}
     </button>
@@ -129,44 +133,40 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
 
   return (
     <div
-      className="flex h-full flex-col items-center gap-6 overflow-y-auto px-4"
+      className="flex h-full flex-col items-center gap-6 overflow-y-auto bg-night px-4"
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
     >
-      <div className="flex w-full items-center justify-between">
-        <button
-          type="button"
+      <div className="flex min-h-14 w-full items-center justify-between">
+        <IconButton
+          icon="back"
           aria-label="Back"
+          diameter={52}
           onClick={() => {
             client?.leave();
             onExit();
           }}
-          className="grid h-12 w-12 place-items-center rounded-full bg-white/15 text-2xl active:scale-95"
-        >
-          ←
-        </button>
+        />
         {!connected && (
-          <div role="status" className="animate-pulse rounded-full bg-rose-600 px-3 py-1 text-sm font-bold motion-reduce:animate-none">
-            Connecting…
-          </div>
+          <Pill tone="alert" label="Connecting" className="animate-throb">
+            <Icon name="alert" className="size-5" />
+            <span>Connecting…</span>
+          </Pill>
         )}
       </div>
 
+      {/* Centre the controls in the spare height so tall phones are not left with a dead lower half. */}
+      <div className="flex w-full flex-1 flex-col items-center justify-center gap-6 pb-10">
       {!room ? (
         <>
-          <div className="flex gap-3" role="group" aria-label="Chef color">
+          <div className="flex gap-3.5" role="group" aria-label="Chef color">
             {CHEF_COLORS.map((c) => (
               <Swatch key={c} color={c} selected={c === color} disabled={false} onPick={() => setColor(c)} />
             ))}
           </div>
-          <button
-            type="button"
-            disabled={!connected}
-            onClick={() => client?.create(color)}
-            className="min-h-16 w-full max-w-xs rounded-2xl bg-amber-400 text-2xl font-black text-slate-900 shadow-xl active:scale-95 disabled:opacity-40"
-          >
-            + Create
-          </button>
-          <div className="flex w-full max-w-xs gap-2">
+          <Button tone="primary" size="xl" icon="plus" block className="max-w-xs" disabled={!connected} onClick={() => client?.create(color)}>
+            Create
+          </Button>
+          <div className="flex w-full max-w-xs items-center gap-3">
             <input
               value={code}
               onChange={(e) => setCode(cleanCode(e.target.value))}
@@ -175,47 +175,54 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
               autoComplete="off"
               aria-label="Room code"
               placeholder="ABCD"
-              // 16px+ text so iOS Safari does not zoom the page on focus.
-              className="min-h-16 w-0 flex-1 rounded-2xl bg-white/10 text-center text-3xl font-black tracking-[0.3em] uppercase placeholder:text-white/25"
+              // 16px+ text so iOS Safari does not zoom the page on focus. Selection is re-enabled
+              // here because the app-wide user-select:none would stop typing on iOS.
+              style={{ userSelect: 'text', WebkitUserSelect: 'text' }}
+              className="min-h-16 w-0 flex-1 rounded-toy border-[3px] border-ink bg-paper text-center text-[2rem] uppercase tracking-[0.3em] text-ink shadow-[inset_0_4px_0_0_var(--color-paper-shade)] placeholder:text-ink-soft/40"
             />
-            <button
-              type="button"
+            <IconButton
+              icon="next"
+              tone="truck"
+              diameter={64}
               disabled={!connected || code.length !== ROOM_CODE_LENGTH}
               onClick={() => client?.join(code, color)}
               aria-label="Join"
-              className="min-h-16 min-w-16 rounded-2xl bg-white/20 text-2xl font-black active:scale-95 disabled:opacity-40"
-            >
-              →
-            </button>
+            />
           </div>
         </>
       ) : (
         <>
-          <button type="button" onClick={() => void share()} aria-label={`Room ${room.code}, share`} className="flex flex-col items-center active:scale-95">
-            <span className="text-6xl font-black tracking-[0.25em] text-amber-300">{room.code}</span>
-            <span className="mt-1 rounded-full bg-white/15 px-3 py-1 text-sm">⤴ Share</span>
+          {/* The room code on a paper ticket; tapping it shares the link. */}
+          <button type="button" onClick={() => void share()} aria-label={`Room ${room.code}, share`} className="flex flex-col items-center gap-2 active:scale-95">
+            <Card tone="paper" className="px-6 py-3">
+              <span className="ink-stroke-sm block text-[4.25rem] leading-none tracking-[0.18em] text-primary">{room.code}</span>
+            </Card>
+            <Pill tone="night">
+              <Icon name="share" className="size-5" />
+            </Pill>
           </button>
 
           <ul className="grid w-full max-w-xs grid-cols-2 gap-3" aria-label="Players">
             {Array.from({ length: 4 }, (_, i) => {
               const p = room.players[i];
-              if (!p) return <li key={i} className="h-20 rounded-2xl border-2 border-dashed border-white/15" aria-label="Empty seat" />;
+              if (!p) return <li key={i} className="h-20 rounded-toy border-[3px] border-dashed border-paper/25" aria-label="Empty seat" />;
               const look = CHEF_LOOK[p.color];
               return (
                 <li
                   key={i}
                   aria-label={`${look.name}${p.seat === room.hostSeat ? ', host' : ''}${p.ready ? ', ready' : ''}${p.connected ? '' : ', away'}`}
-                  className={`relative flex h-20 items-center justify-center rounded-2xl text-4xl text-white ${look.bg} ${p.connected ? '' : 'opacity-40'} ${p.seat === seat ? 'ring-4 ring-white' : ''}`}
+                  className={`relative flex h-20 items-center justify-center rounded-toy border-[3px] border-ink text-4xl text-ink shadow-[0_5px_0_0_var(--color-ink)] ${p.connected ? '' : 'opacity-40'} ${p.seat === seat ? 'ring-[5px] ring-paper ring-offset-[3px] ring-offset-night' : ''}`}
+                  style={{ background: look.face }}
                 >
                   {look.shape}
-                  {p.seat === room.hostSeat && <span className="absolute left-2 top-1 text-lg" aria-hidden>👑</span>}
-                  {p.ready && <span className="absolute bottom-1 right-2 text-xl" aria-hidden>✓</span>}
+                  {p.seat === room.hostSeat && <Icon name="crown" className="absolute left-2 top-1.5 size-6 text-ink" />}
+                  {p.ready && <Icon name="check" className="absolute bottom-1.5 right-2 size-6 text-ink" />}
                 </li>
               );
             })}
           </ul>
 
-          <div className="flex gap-3" role="group" aria-label="Chef color">
+          <div className="flex gap-3.5" role="group" aria-label="Chef color">
             {CHEF_COLORS.map((c) => (
               <Swatch key={c} color={c} selected={me?.color === c} disabled={taken.has(c)} onPick={() => client?.color(c)} />
             ))}
@@ -223,48 +230,40 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
 
           {isHost ? (
             <>
-              <div className="flex gap-2" role="group" aria-label="Level">
+              <div className="flex gap-2.5" role="group" aria-label="Level">
                 {LEVEL_ORDER.map((id) => (
-                  <button
+                  <Button
                     key={id}
-                    type="button"
+                    tone={id === levelId ? 'primary' : 'secondary'}
                     onClick={() => setLevelId(id)}
                     aria-pressed={id === levelId}
                     aria-label={`Level ${id}`}
-                    className={`h-12 w-12 rounded-xl text-xl font-black active:scale-95 ${id === levelId ? 'bg-amber-400 text-slate-900' : 'bg-white/15'}`}
+                    className="!min-h-12 !w-12 !px-0"
                   >
                     {id}
-                  </button>
+                  </Button>
                 ))}
               </div>
-              <button
-                type="button"
-                disabled={!othersReady}
-                onClick={() => client?.start(levelId)}
-                aria-label="Start"
-                className="grid h-24 w-24 place-items-center rounded-full bg-amber-400 text-5xl text-slate-900 shadow-xl active:scale-95 disabled:opacity-40"
-              >
-                ▶
-              </button>
+              <IconButton icon="play" tone="primary" diameter={104} disabled={!othersReady} onClick={() => client?.start(levelId)} aria-label="Start" />
             </>
           ) : (
-            <button
-              type="button"
+            <Button
+              tone={me?.ready ? 'good' : 'secondary'}
+              size="lg"
+              icon={me?.ready ? 'check' : undefined}
+              block
+              className="max-w-xs"
               onClick={() => client?.ready(!me?.ready)}
               aria-pressed={me?.ready ?? false}
-              className={`min-h-16 w-full max-w-xs rounded-2xl text-2xl font-black active:scale-95 ${me?.ready ? 'bg-emerald-500 text-white' : 'bg-white/20'}`}
             >
-              {me?.ready ? '✓ Ready' : 'Ready?'}
-            </button>
+              {me?.ready ? 'Ready' : 'Ready?'}
+            </Button>
           )}
         </>
       )}
+      </div>
 
-      {error && (
-        <div role="alert" className="rounded-full bg-rose-600 px-4 py-2 text-lg font-bold">
-          {ERROR_TEXT[error]}
-        </div>
-      )}
+      {error && <Toast tone="alert">{ERROR_TEXT[error]}</Toast>}
     </div>
   );
 }
