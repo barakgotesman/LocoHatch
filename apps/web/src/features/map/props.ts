@@ -3,11 +3,8 @@ import { cyl, decoRandom, rbox } from '../../rendering/models/build';
 import { Baker } from './bake';
 import {
   C,
-  MURALS,
   bauhaus,
-  volleyball,
   cypress,
-  beachCafe,
   bench,
   breakwater,
   bush,
@@ -18,7 +15,6 @@ import {
   fishingBoat,
   gate,
   lamp,
-  lifeguardTower,
   lounger,
   paddles,
   palm,
@@ -32,6 +28,8 @@ import {
   tower,
   umbrella,
 } from './mapModels';
+import { COAST_LANDMARKS as COAST } from './landmarksCoast';
+import { LANDMARKS as CITY } from './landmarksCity';
 import type { PropModel } from './mapModels';
 import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
 import type { MapSlot, MapStop } from './mapLayout';
@@ -56,12 +54,28 @@ interface Spot {
   r: number;
 }
 
+/** Where a landmark may stand: paved land, sand or land, or out on the water. */
+type Zone = 'land' | 'sand' | 'water';
+
+/** How a one-of-a-kind landmark wants to be placed. */
+interface Wish {
+  x: number;
+  z: number;
+  rot?: number;
+  scale?: number;
+  zone?: Zone;
+}
+
+/** Inland edge of what a portrait phone shows. */
+const VIEW_EDGE_X = 3.55;
+
 /** Placement state of one region. */
 class Region {
   private solid = new Baker();
   private glow = new Baker();
   private placed: Spot[] = [];
   private looks: { x: number; z: number; look: number }[] = [];
+  private water: number[] = [];
   private phase = 0;
   readonly rnd: () => number;
 
@@ -224,6 +238,97 @@ class Region {
     }
   }
 
+  /**
+   * Place a one-of-a-kind landmark at the free spot nearest its wished position, keeping it clear
+   * of the road, of other props and from standing in front of a level token. Water landmarks go
+   * exactly where asked, with their inland end that far from the shore line.
+   * @param m - model
+   * @param wish - wished position; for water, x is relative to the shore
+   * @returns true if placed
+   */
+  landmark(m: PropModel, { x, z, rot = 0, scale = 1, zone = 'land' }: Wish): boolean {
+    m.solid.computeBoundingBox();
+    const turn = new THREE.Matrix4().makeRotationY(rot).multiply(new THREE.Matrix4().makeScale(scale, scale, scale));
+    const box = m.solid.boundingBox!.clone().applyMatrix4(turn);
+    if (zone === 'water') {
+      const cx = shoreX(z) + x - box.max.x;
+      this.takeBox(cx + box.min.x, cx + box.max.x, z + box.min.z, z + box.max.z);
+      this.water.push(z);
+      this.put(m, cx, WATER_Y, z, rot, scale);
+      return true;
+    }
+    for (let d = 0; d <= 3; d += 0.15) {
+      for (let k = 0; k < (d ? 20 : 1); k++) {
+        const a = (k / 20) * Math.PI * 2;
+        const cx = x + Math.cos(a) * d;
+        const cz = z + Math.sin(a) * d;
+        const [x0, x1, z0, z1] = [cx + box.min.x, cx + box.max.x, cz + box.min.z, cz + box.max.z];
+        if (!this.fits(x0, x1, z0, z1, box.max.y, cz, zone)) continue;
+        this.takeBox(x0, x1, z0, z1);
+        // The old town climbs inland, so landmarks there stand on their own stone terrace.
+        const rise = this.stop.region === REGION.festival ? Math.max(0, cx - 1.6) * 0.26 : 0;
+        const h = heightAt(this.slots, cz);
+        if (rise > 0) this.solid.add(rbox(x1 - x0, rise, z1 - z0, 0.02), C.stoneDark, { pos: [(x0 + x1) / 2, h + rise / 2, (z0 + z1) / 2] });
+        this.put(m, cx, h + rise, cz, rot, scale);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether a landmark's rectangle is a good spot.
+   * @param x0 - left
+   * @param x1 - right
+   * @param z0 - back
+   * @param z1 - front
+   * @param h - height
+   * @param z - centre z
+   * @param zone - ground allowed
+   * @returns true if it fits
+   */
+  private fits(x0: number, x1: number, z0: number, z1: number, h: number, z: number, zone: Zone): boolean {
+    if (z > this.bounds[0] - 0.1 || z < this.bounds[1] + 0.1 || x1 > VIEW_EDGE_X) return false;
+    const west = zone === 'land' ? sandEdgeX(this.slots, z) + PROMENADE_WIDTH - 0.1 : shoreX(z) + 0.15;
+    if (x0 < west) return false;
+    /** Distance from a point to the rectangle. */
+    const gap = (px: number, pz: number): number => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1));
+    if (this.roadPts.some((p) => gap(p.x, p.y) < ROAD_WIDTH / 2 + 0.14)) return false;
+    for (const s of this.slots) {
+      if (gap(s.pos.x, s.pos.z + 0.2) < 0.75) return false;
+      // Seen from the camera, something tall in front of a token would cover it.
+      if (z1 > s.pos.z && s.pos.z > z0 - h * 0.7 && s.pos.x > x0 - 0.6 && s.pos.x < x1 + 0.6) return false;
+    }
+    return !this.placed.some((p) => gap(p.x, p.z) < p.r);
+  }
+
+  /**
+   * Reserve a rectangle as a row of circles.
+   * @param x0 - left
+   * @param x1 - right
+   * @param z0 - back
+   * @param z1 - front
+   */
+  private takeBox(x0: number, x1: number, z0: number, z1: number): void {
+    const wide = x1 - x0 > z1 - z0;
+    const r = Math.min(x1 - x0, z1 - z0) / 2;
+    const length = Math.max(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.ceil(length / (r * 1.4)));
+    for (let i = 0; i < n; i++) {
+      const at = n === 1 ? length / 2 : r + ((length - 2 * r) * i) / (n - 1);
+      this.take(wide ? x0 + at : (x0 + x1) / 2, wide ? (z0 + z1) / 2 : z0 + at, r * 1.1);
+    }
+  }
+
+  /**
+   * Whether a water landmark lies near this stretch of shore.
+   * @param z - world z
+   * @returns true if the water there is taken
+   */
+  harbour(z: number): boolean {
+    return this.water.some((w) => Math.abs(w - z) < 1.8);
+  }
+
   /** Raw access for one-off parts (piers, terraces). */
   get raw(): Baker {
     return this.solid;
@@ -294,10 +399,10 @@ function seaFront(rg: Region): void {
   }
   // Breakwaters: separate runs with gaps, parallel to the shore.
   for (let z = near - 2.2, i = 0; z > far; z -= 4.3, i++) {
-    rg.put(breakwater(31 + i * 7 + Math.round(near), 9), shoreX(z) - 1.05, WATER_Y, z, i % 2 ? 0.16 : -0.14);
+    if (!rg.harbour(z)) rg.put(breakwater(31 + i * 7 + Math.round(near), 9), shoreX(z) - 1.05, WATER_Y, z, i % 2 ? 0.16 : -0.14);
   }
-  rg.put(sailboat(rg.pick([C.red, C.blue, C.navy])), shoreX(near - 4.4) - 0.85, WATER_Y, near - 4.4, 0.5 + rg.rnd(), 0.9);
-  rg.put(sailboat(rg.pick([C.orange, C.sea])), shoreX(far + 1.6) - 2.0, WATER_Y, far + 1.6, 2 + rg.rnd());
+  if (!rg.harbour(near - 4.4)) rg.put(sailboat(rg.pick([C.red, C.blue, C.navy])), shoreX(near - 4.4) - 0.85, WATER_Y, near - 4.4, 0.5 + rg.rnd(), 0.9);
+  if (!rg.harbour(far + 1.6)) rg.put(sailboat(rg.pick([C.orange, C.sea])), shoreX(far + 1.6) - 2.0, WATER_Y, far + 1.6, 2 + rg.rnd());
 }
 
 /**
@@ -329,15 +434,20 @@ function sandClusters(rg: Region, rows: number): void {
  */
 function whiteCity(rg: Region): void {
   const [near, far] = rg.bounds;
-  // Skyline: a dense cluster of slim towers. The nearest ones stand where the first screen
-  // sees them, the rest fill the inland edge for wider screens.
+  // The one-off landmarks claim their spots first; ordinary blocks fill in around them.
+  rg.landmark(CITY.towerRound(), { x: 2.9, z: -6.2, scale: 0.7 });
+  rg.landmark(CITY.towerTriangle(), { x: 2.9, z: -7.6, scale: 0.7 });
+  rg.landmark(CITY.towerSquare(), { x: 2.9, z: -4.9, scale: 0.7 });
+  rg.landmark(CITY.bauhausShip(), { x: 2.4, z: -0.8, rot: -0.25 });
+  rg.landmark(CITY.bauhausThermometer(), { x: -0.5, z: -2.6, rot: 0.2, scale: 0.95 });
+  rg.landmark(CITY.fountainSquare(), { x: 0.3, z: 1.5, scale: 0.75 });
+  rg.landmark(CITY.bauhausPergola(), { x: 2.4, z: 1.2, rot: -0.2 });
+  rg.landmark(CITY.waterTower(), { x: -0.7, z: -6.6, scale: 0.85 });
+  rg.landmark(CITY.bauhausPilotis(), { x: 2.6, z: 3.6, rot: -0.2 });
+  rg.landmark(COAST.coffeeKiosk.build(), { x: -0.6, z: -0.7 });
+  rg.landmark(COAST.bikeCluster.build(), { x: -0.6, z: 0.2, rot: 0.3 });
   const rise = highRise(rg);
-  for (const [x, z] of [[2.85, -1.7], [3.35, -2.5], [2.9, -6.3], [3.4, -7.0], [3.1, 2.0]] as const) rg.fill(rise, TOWER_GLASS.length, 0.34, x, z, 0.3);
   for (let z = near - 0.8; z > far + 0.4; z -= 1.15) rg.fill(rise, TOWER_GLASS.length, 0.36, 3.9 + rg.rnd() * 0.8, z, (rg.rnd() - 0.5) * 0.5);
-  // Hand-set around the first screen so the opening view always shows the architecture.
-  for (const [x, z] of [[2.55, 1.0], [-0.75, -2.0], [2.75, -4.4], [-0.9, -7.6], [2.6, -9.3], [2.6, 3.4]] as const) {
-    rg.fill(block(rg, [3, 6]), BLOCK_LOOKS.length, 0.42, x, z, x > 0 ? -0.22 : 0.22);
-  }
   rg.fillScatter(10, 0.5, 1.2, 3.4, block(rg, [2, 6]), BLOCK_LOOKS.length, 0.7);
   rg.fillScatter(4, 0.42, -0.9, 1.2, block(rg, [2, 3]), BLOCK_LOOKS.length, 0.6);
   rg.scatter(5, 0.3, -1.2, 3.4, [car(C.stucco), car(C.red), car(C.blue), car(C.yellow)], 0.3);
@@ -355,27 +465,22 @@ function whiteCity(rg: Region): void {
 function beach(rg: Region): void {
   const [near, far] = rg.bounds;
   const span = near - far;
-  const stations: [number, number][] = [
-    [-1.25, near - 1.2],
-    [2.5, near - span * 0.4],
-    [-1.3, near - span * 0.72],
-    [2.4, far + 0.9],
-  ];
-  stations.forEach(([x, z], i) => {
-    const m = lifeguardTower(MURALS[i % MURALS.length]!);
-    // Nudge sideways until the spot is clear of the road.
-    for (const dx of [0, -0.3, 0.3, -0.6, 0.6]) if (rg.add(m, 0.46, x + dx, z, x < 0 ? 0.3 : -0.3, 1.15)) break;
-  });
+  const marina = near - span * 0.45;
+  rg.landmark(COAST.marinaPier.build(), { x: 0.12, z: marina, scale: 0.62, zone: 'water' });
+  rg.landmark(COAST.surfersWave.build(), { x: -0.1, z: near - 2.2, scale: 0.85, zone: 'water' });
+  // Four different lifeguard stations along the sand.
+  rg.landmark(COAST.lifeguardTowerPortrait.build(), { x: -1.3, z: near - 1.2, rot: 0.3, scale: 1.1, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerStairs.build(), { x: 2.3, z: near - span * 0.35, rot: -0.2, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerMonster.build(), { x: -1.3, z: near - span * 0.72, rot: 0.3, scale: 1.1, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerPod.build(), { x: 2.3, z: far + 1.2, rot: -0.3, zone: 'sand' });
+  rg.landmark(COAST.volleyCourt.build(), { x: 2.4, z: near - 2.4, zone: 'sand' });
+  rg.landmark(COAST.matkotPlayers.build(), { x: -1.2, z: near - 3.6, zone: 'sand' });
+  rg.landmark(COAST.surfRack.build(), { x: -1.0, z: near - 5.4, rot: 0.2, zone: 'sand' });
+  rg.landmark(COAST.juiceKiosk.build(), { x: 2.3, z: near - 4.4, rot: -0.2 });
+  rg.landmark(COAST.pergola.build(), { x: -0.8, z: near - span * 0.6, rot: 0.25 });
+  rg.landmark(COAST.outdoorGym.build(), { x: 2.3, z: near - span * 0.66 });
+  rg.landmark(COAST.iceCreamCart.build(), { x: -0.9, z: near - span * 0.86, rot: -0.3 });
   seaFront(rg);
-  // Volleyball courts and beach cafes break up the sunbeds.
-  const court = volleyball();
-  const cafe = beachCafe();
-  for (const [x, z] of [[2.4, near - 2.6], [2.3, near - span * 0.66]] as const) {
-    for (const dx of [0, -0.3, 0.3, 0.6]) if (rg.add(court, 0.75, x + dx, z)) break;
-  }
-  for (const [x, z] of [[2.5, near - 4.6], [-1.2, near - span * 0.5], [2.6, far + 2.6]] as const) {
-    for (const dx of [0, -0.3, 0.3, 0.6]) if (rg.add(cafe, 0.6, x + dx, z, x < 0 ? 0.3 : -0.3)) break;
-  }
   sandClusters(rg, 9);
   // Inland side: loose groups of shade and sunbeds, palms and the hotel towers.
   const shade = umbrella(C.red);
@@ -405,6 +510,9 @@ function market(rg: Region): void {
     stall(C.coral, ['#7A3E6A', C.yellow, '#7FA83A']),
     stall(C.palm, [C.orange, C.yellow, C.red]),
   ];
+  rg.landmark(CITY.spiceStall(), { x: -0.6, z: near - 1.5, rot: 0.2 });
+  rg.landmark(CITY.juiceStall(), { x: 2.2, z: near - 3.4, rot: -0.2 });
+  rg.landmark(CITY.breadStall(), { x: -0.4, z: near - 5.2, rot: 0.2 });
   // Two short rows hug each side of the road, so it reads as a market lane.
   let k = 0;
   for (let z = near - 0.4; z > far + 0.3; z -= 0.74) {
@@ -440,6 +548,11 @@ function oldPort(rg: Region): void {
   const tw = clockTower();
   rg.put(tw, towerX, heightAt(rg.slots, pad.z - 0.8), pad.z - 0.8, 0, 1.15);
   rg.take(towerX, pad.z - 0.8, 1.15);
+  rg.landmark(CITY.stoneChurch(), { x: 2.2, z: pad.z - 2.6, rot: -0.15 });
+  rg.landmark(CITY.domedHall(), { x: 2.2, z: pad.z - 0.2, rot: -0.15 });
+  rg.landmark(CITY.stoneArchBlock(), { x: -0.5, z: pad.z - 3.2, rot: 0.15 });
+  rg.landmark(COAST.portWallGate.build(), { x: -0.4, z: pad.z - 1.6, rot: 0.2, scale: 0.9 });
+  rg.landmark(COAST.lighthouse.build(), { x: -0.35, z: pad.z - 1.2, scale: 0.9, zone: 'water' });
   const stones = [C.stone, C.stoneLight, C.stoneDark, C.stucco, '#E3B58C'];
   const green = [streetTree(C.palm), cypress(), cypress()];
   for (let z = near - 0.5; z > far + 0.4; z -= 0.8) {
@@ -466,7 +579,7 @@ function oldPort(rg: Region): void {
   for (let x = jx - 1.3; x < jx; x += 0.13) rg.raw.add(rbox(0.11, 0.04, 0.4, 0.006), Math.round(x * 8) % 2 ? C.wood : C.woodDark, { pos: [x, WATER_Y + 0.12, jz] });
   for (let x = jx - 1.25; x < jx; x += 0.55) for (const dz of [-0.2, 0.2]) rg.raw.add(cyl(0.035, 0.035, 0.34, 5), C.woodDark, { pos: [x, WATER_Y + 0.06, jz + dz] });
   const hulls = [C.blue, C.red, C.sea, C.orange, C.navy];
-  const moorings: [number, number, number][] = [[-0.85, 0.55, 0.1], [-0.8, -0.5, -0.15], [-0.6, -1.5, 1.4], [-1.7, -1.1, 0.4], [-0.65, 1.7, 1.7], [-1.6, 1.3, -0.3], [-0.7, -2.8, 1.5]];
+  const moorings: [number, number, number][] = [[-0.85, 0.55, 0.1], [-0.8, -0.3, -0.15], [-0.65, 1.7, 1.7], [-1.6, 1.3, -0.3], [-0.7, -2.8, 1.5], [-1.5, -2.4, 0.4]];
   moorings.forEach(([dx, dz, rot], i) => rg.put(fishingBoat(hulls[i % hulls.length]!), shoreX(jz + dz) + dx, WATER_Y, jz + dz, rot));
   seaFront(rg);
   rg.scatter(5, 0.42, -1.6, 3.5, [palm(1.2), palm(3.8)], 6);
@@ -496,7 +609,7 @@ function entrance(rg: Region, curve: THREE.CatmullRomCurve3): void {
   const t = curve.getTangentAt(best);
   const kind = rg.stop.region === REGION.beach ? 'beach' : rg.stop.region === REGION.market ? 'market' : 'port';
   // Turned only part of the way with the road, so the emblem keeps facing the player.
-  rg.put(gate(kind, ROAD_WIDTH / 2 + 0.3, rg.stop.accent), p.x, heightAt(rg.slots, p.z), p.z, Math.atan2(-t.x, -t.z) * 0.6);
+  rg.put(kind === 'market' ? CITY.marketEntrance() : gate(kind, ROAD_WIDTH / 2 + 0.3, rg.stop.accent), p.x, heightAt(rg.slots, p.z), p.z, Math.atan2(-t.x, -t.z) * 0.6);
   rg.take(p.x, p.z, 0.9);
 }
 

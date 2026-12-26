@@ -236,41 +236,6 @@ export function cypress(): PropModel {
 }
 
 /**
- * Beach volleyball court: rope lines, a net between two posts and the ball.
- * @returns model
- */
-export function volleyball(): PropModel {
-  return model((s) => {
-    for (const x of [-0.5, 0.5]) s.add(new THREE.BoxGeometry(0.02, 0.012, 1.3), C.blue, { pos: [x, 0.008, 0] });
-    for (const z of [-0.65, 0.65]) s.add(new THREE.BoxGeometry(1.02, 0.012, 0.02), C.blue, { pos: [0, 0.008, z] });
-    for (const x of [-0.56, 0.56]) s.add(cyl(0.018, 0.018, 0.52, 5), C.navy, { pos: [x, 0.26, 0] });
-    for (const y of [0.3, 0.38, 0.46]) s.add(new THREE.BoxGeometry(1.12, 0.012, 0.012), y > 0.4 ? C.white : C.navy, { pos: [0, y, 0] });
-    for (let i = -5; i <= 5; i++) s.add(new THREE.BoxGeometry(0.008, 0.17, 0.008), C.navy, { pos: [i * 0.095, 0.38, 0] });
-    s.add(sphere(0.06, 8, 6), C.yellow, { pos: [0.18, 0.62, 0.22] });
-  });
-}
-
-/**
- * Beach cafe: a timber deck with a striped shade, a counter and two tables.
- * @returns model
- */
-export function beachCafe(): PropModel {
-  return model((s, g) => {
-    s.add(rbox(1.1, 0.07, 0.8, 0.01), C.wood, { pos: [0, 0.035, 0] });
-    s.add(rbox(0.6, 0.34, 0.28, 0.025), C.stucco, { pos: [-0.2, 0.24, -0.22] });
-    s.add(rbox(0.64, 0.035, 0.34, 0.008), C.woodDark, { pos: [-0.2, 0.42, -0.2] });
-    for (const x of [-0.52, 0.12]) s.add(cyl(0.012, 0.012, 0.62, 4), C.navy, { pos: [x, 0.38, -0.34] });
-    s.add(new THREE.BoxGeometry(0.74, 0.025, 0.38, 8, 1, 1), bands(C.sea, C.stucco, 0.0925, 'x'), { pos: [-0.2, 0.7, -0.26], rot: [0.22, 0, 0] });
-    for (let i = 0; i < 5; i++) g.add(sphere(0.018, 5, 4), '#FFE9B0', { pos: [-0.46 + i * 0.13, 0.62, -0.08] });
-    for (const [x, z] of [[0.33, -0.12], [0.2, 0.22]] as const) {
-      s.add(cyl(0.11, 0.11, 0.02, 10), C.white, { pos: [x, 0.24, z] });
-      s.add(cyl(0.012, 0.012, 0.18, 4), C.navy, { pos: [x, 0.15, z] });
-      for (const sd of [-1, 1]) s.add(rbox(0.08, 0.1, 0.08, 0.01), C.coral, { pos: [x + sd * 0.17, 0.12, z] });
-    }
-  });
-}
-
-/**
  * Sea-front lamp post with a swan-neck head.
  * @returns model
  */
@@ -336,50 +301,6 @@ export function umbrella(canopy: string): PropModel {
     s.add(cyl(0.02, 0.32, 0.14, 12), stripes(canopy, C.stucco, 12), { pos: [0, 0.52, 0] }, { sway: 0.015 });
     s.add(cyl(0.325, 0.325, 0.035, 12), stripes(canopy, C.stucco, 12), { pos: [0, 0.435, 0] }, { sway: 0.015 });
     s.add(sphere(0.022, 5, 4), canopy, { pos: [0, 0.6, 0] });
-  });
-}
-
-/** Mural palettes of the lifeguard towers, each a different painted look. */
-export const MURALS: readonly (readonly [string, string, string, string])[] = [
-  [C.yellow, C.sea, C.red, C.navy],
-  [C.sea, C.coral, C.yellow, C.blue],
-  [C.coral, C.blue, C.stucco, C.red],
-];
-
-/**
- * A painted lifeguard station: a boxy cabin on stilts, mural walls, overhanging roof with a
- * loudspeaker mast and flag, and a white ramp down to the sand. The beach's landmark.
- * @param mural - four paints: base and three shapes
- * @returns model
- */
-export function lifeguardTower(mural: readonly [string, string, string, string]): PropModel {
-  return model((s) => {
-    const [base, a, b, c] = mural;
-    for (const x of [-0.27, 0.27]) {
-      for (const z of [-0.2, 0.2]) s.add(cyl(0.028, 0.035, 0.46, 5), C.stucco, { pos: [x, 0.23, z] });
-      s.add(rbox(0.025, 0.55, 0.025, 0.004), C.stucco, { pos: [x, 0.23, 0], rot: [0.72, 0, 0] });
-    }
-    s.add(rbox(0.74, 0.05, 0.6, 0.012), C.stucco, { pos: [0, 0.48, 0] });
-    s.add(rbox(0.6, 0.42, 0.46, 0.02), base, { pos: [0, 0.72, -0.03] });
-    // Mural: a face-like composition of blocks and discs on the front and sides.
-    const front = 0.205;
-    s.add(rbox(0.19, 0.42, 0.015, 0.004), a, { pos: [-0.2, 0.72, front] });
-    s.add(new THREE.CircleGeometry(0.13, 14), b, { pos: [0.07, 0.76, front + 0.005] });
-    s.add(new THREE.CircleGeometry(0.05, 10), c, { pos: [0.1, 0.78, front + 0.012] });
-    s.add(rbox(0.22, 0.07, 0.012, 0.003), c, { pos: [0.16, 0.57, front], rot: [0, 0, 0.35] });
-    s.add(rbox(0.09, 0.16, 0.012, 0.003), a, { pos: [0.26, 0.82, front], rot: [0, 0, -0.5] });
-    for (const sd of [-1, 1]) {
-      s.add(rbox(0.015, 0.2, 0.44, 0.004), sd > 0 ? c : a, { pos: [sd * 0.3, 0.62, -0.03] });
-      s.add(rbox(0.018, 0.11, 0.18, 0.004), C.window, { pos: [sd * 0.3, 0.82, -0.03] });
-    }
-    // Roof, mast and flag.
-    s.add(rbox(0.68, 0.04, 0.54, 0.012), C.stucco, { pos: [0, 0.95, -0.02] });
-    s.add(cyl(0.1, 0.44, 0.12, 4), C.sea, { pos: [0, 1.03, -0.02], rot: [0, Math.PI / 4, 0], scale: [1, 1, 0.8] });
-    s.add(cyl(0.01, 0.01, 0.4, 4), C.stucco, { pos: [0.18, 1.28, 0] });
-    s.add(rbox(0.18, 0.11, 0.012, 0.003), C.red, { pos: [0.28, 1.42, 0] }, { sway: 0.07 });
-    // Ramp with rails, running down toward the viewer.
-    s.add(rbox(0.22, 0.03, 0.66, 0.006), C.stucco, { pos: [-0.16, 0.24, 0.55], rot: [0.74, 0, 0] });
-    for (const x of [-0.27, -0.05]) s.add(rbox(0.015, 0.02, 0.68, 0.003), C.stuccoShade, { pos: [x, 0.36, 0.55], rot: [0.74, 0, 0] });
   });
 }
 
