@@ -29,6 +29,10 @@ const tmpS = new THREE.Vector3();
 const tmpC = new THREE.Color();
 const centroid = new THREE.Vector3();
 
+/** Occlusion baked into placed props: how high from the foot it reaches and how dark it gets. */
+const AO_REACH = 0.45;
+const AO_STRENGTH = 0.26;
+
 /**
  * Matrix from a placement.
  * @param at - placement
@@ -97,6 +101,13 @@ export class Baker {
    */
   place(model: THREE.BufferGeometry, matrix: THREE.Matrix4, phase = 0): this {
     const g = model.clone();
+    // Darken towards the foot while y is still the prop's own height; a little violet stays.
+    const local = g.attributes.position!;
+    const color = g.attributes.color!;
+    for (let i = 0; i < local.count; i++) {
+      const k = Math.min(1, Math.max(0, 1 - local.getY(i) / AO_REACH)) * AO_STRENGTH;
+      color.setXYZ(i, color.getX(i) * (1 - k), color.getY(i) * (1 - k), color.getZ(i) * (1 - k * 0.6));
+    }
     g.applyMatrix4(matrix);
     const m = g.attributes.motion!;
     // Amplitudes scale with the copy, so a big tree sways a little more than a small one.

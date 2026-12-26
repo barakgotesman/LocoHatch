@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { CookState } from '@loco/shared';
 import { foodMat, foodPerfectMat } from '../materials';
 import { FOOD } from '../theme';
@@ -40,6 +40,9 @@ function bunHeel(): FoodModel {
   const b = new ModelBuilder();
   b.add(cyl(0.27, 0.25, 0.06, 18), FOOD.bun, { pos: [0, 0.03, 0] });
   b.add(cyl(0.265, 0.27, 0.012, 18), FOOD.bunCrumb, { pos: [0, 0.066, 0] });
+  // A darker baked band and a paler middle to the crumb.
+  b.add(cyl(0.266, 0.262, 0.016, 18), FOOD.bunTop, { pos: [0, 0.018, 0] });
+  b.add(cyl(0.17, 0.17, 0.004, 14), '#FFF0C9', { pos: [0, 0.072, 0] });
   return { geometry: b.build(), height: 0.072 };
 }
 
@@ -52,7 +55,7 @@ function bunCrown(): FoodModel {
   b.add(cyl(0.27, 0.27, 0.012, 18), FOOD.bunCrumb, { pos: [0, 0.006, 0] });
   b.add(dome(0.285, 18), FOOD.bunTop, { pos: [0, 0.01, 0], scale: [1, 0.52, 1] });
   const rnd = decoRandom(42);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 16; i++) {
     const a = rnd() * Math.PI * 2;
     const r = 0.05 + rnd() * 0.17;
     // Seeds follow the dome surface: y of a squashed sphere at radius r.
@@ -143,6 +146,8 @@ function tomato(chopped: boolean): FoodModel {
   const b = new ModelBuilder();
   if (!chopped) {
     b.add(sphere(0.19, 16, 12), FOOD.tomato, { pos: [0, 0.165, 0], scale: [1, 0.85, 1] });
+  // A painted-on glint, so the skin reads as glossy.
+  b.add(sphere(0.035, 6, 4), '#FFD9CF', { pos: [-0.08, 0.29, 0.085], scale: [1.3, 0.5, 0.9] });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       b.add(rbox(0.11, 0.015, 0.035, 0.006), FOOD.stem, { pos: [Math.cos(a) * 0.05, 0.325, Math.sin(a) * 0.05], rot: [0, -a, 0.25] });
@@ -200,6 +205,8 @@ function fries(cook: CookState): FoodModel {
   if (cook === COOK.cooked) {
     // Four-sided frustum turned 45 degrees reads as a folded paper carton.
     b.add(cyl(0.2, 0.14, 0.2, 4), FOOD.friesCarton, { pos: [0, 0.1, 0], rot: [0, Math.PI / 4, 0] });
+    // A white band round the carton (a brand mark without lettering).
+    b.add(cyl(0.181, 0.169, 0.04, 4), '#FFFFFF', { pos: [0, 0.11, 0], rot: [0, Math.PI / 4, 0] });
     for (let i = 0; i < 11; i++) {
       const x = (rnd() - 0.5) * 0.2;
       const z = (rnd() - 0.5) * 0.14;
@@ -232,6 +239,8 @@ function plate(): FoodModel {
     FOOD.plate,
   );
   b.add(cyl(0.2, 0.2, 0.004, 24), FOOD.plateRim, { pos: [0, 0.031, 0] });
+  // A colored pinstripe on the rim.
+  b.add(new THREE.TorusGeometry(0.315, 0.008, 4, 32), '#3FA9D6', { pos: [0, 0.044, 0], rot: [Math.PI / 2, 0, 0] });
   return { geometry: b.build(), height: 0.03 };
 }
 

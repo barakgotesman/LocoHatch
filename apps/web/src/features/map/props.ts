@@ -34,6 +34,7 @@ import type { PropModel } from './mapModels';
 import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
 import type { MapSlot, MapStop } from './mapLayout';
 import { PROMENADE_WIDTH, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
+import { propShadow } from './mapShadows';
 
 /**
  * Dresses the coast: places the models of mapModels.ts stretch by stretch and bakes them per
@@ -45,6 +46,8 @@ import { PROMENADE_WIDTH, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
 export interface RegionBake {
   solid: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
+  /** Contact shadow decals of the region's props. */
+  shadows: THREE.Matrix4[];
 }
 
 /** A taken footprint. */
@@ -74,6 +77,7 @@ class Region {
   private solid = new Baker();
   private glow = new Baker();
   private placed: Spot[] = [];
+  private shadows: THREE.Matrix4[] = [];
   private looks: { x: number; z: number; look: number }[] = [];
   private water: number[] = [];
   private phase = 0;
@@ -124,6 +128,9 @@ class Region {
     const ph = x * 1.3 + z * 0.7 + this.phase;
     this.solid.place(m.solid, mat, ph);
     if (m.glow) this.glow.place(m.glow, mat, ph);
+    // Things afloat cast nothing on the water.
+    const shadow = y > WATER_Y ? propShadow(m.solid, x, y, z, rotY, scale) : null;
+    if (shadow) this.shadows.push(shadow);
   }
 
   /**
@@ -339,7 +346,7 @@ class Region {
    * @returns the region bake
    */
   build(): RegionBake {
-    return { solid: this.solid.build(), glow: this.glow.build() };
+    return { solid: this.solid.build(), glow: this.glow.build(), shadows: this.shadows };
   }
 }
 
