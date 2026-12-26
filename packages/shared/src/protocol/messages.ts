@@ -1,0 +1,121 @@
+import { z } from 'zod';
+import type { Command } from '../engine/types.js';
+
+/**
+ * Wire protocol between phones and the co-op server. Every message is validated with these
+ * schemas on arrival, on both sides. Clients send intents only: never positions, scores or
+ * which chef they control (the server knows each socket's seat).
+ */
+
+/** Room codes: 4 letters, without the easily confused I and O. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const ROOM_CODE_LENGTH = 4;
+export const MAX_PLAYERS = 4;
+
+/** Chef colors a player can pick. Shapes (hats) pair with color in the art pass. */
+export const CHEF_COLORS = ['red', 'blue', 'green', 'yellow'] as const;
+export type ChefColor = (typeof CHEF_COLORS)[number];
+
+export const RoomCodeSchema = z
+  .string()
+  .length(ROOM_CODE_LENGTH)
+  .transform((s) => s.toUpperCase())
+  .refine((s) => [...s].every((c) => ROOM_CODE_ALPHABET.includes(c)), 'bad room code');
+
+const ColorSchema = z.enum(CHEF_COLORS);
+
+/** A tile coordinate from a tap. Bounded so a hostile client cannot send huge numbers. */
+const TileSchema = z.object({ x: z.number().finite().min(-1).max(64), y: z.number().finite().min(-1).max(64) });
+
+/** Opaque id the client keeps to reclaim its seat after a dropped connection. */
+const PlayerTokenSchema = z.string().min(8).max(64);
+
+/** One player intent. Mirrors engine Command minus the chef index, which the server fills in. */
+export const IntentSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('tapStation'), stationId: z.string().min(1).max(40) }),
+  z.object({ type: z.literal('tapFloor'), to: TileSchema }),
+  z.object({ type: z.literal('clearQueue') }),
+  z.object({ type: z.literal('dash'), to: TileSchema }),
+]);
+export type Intent = z.infer<typeof IntentSchema>;
+
+export const EMOTES = ['needBun', 'mine', 'thanks', 'hurry'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+/** Messages a client may send, keyed by socket event name. */
+export const ClientMessages = {
+  'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema }),
+  'room:join': z.object({ code: RoomCodeSchema, color: ColorSchema, token: PlayerTokenSchema }),
+  'room:ready': z.object({ ready: z.boolean() }),
+  'room:color': z.object({ color: ColorSchema }),
+  /** Host only. */
+  'room:start': z.object({ levelId: z.string().min(1).max(16) }),
+  'room:leave': z.object({}),
+  'game:intent': IntentSchema,
+  'game:emote': z.object({ emote: z.enum(EMOTES) }),
+} as const;
+
+export type ClientEvent = keyof typeof ClientMessages;
+export type ClientPayload<E extends ClientEvent> = z.infer<(typeof ClientMessages)[E]>;
+
+/** A player as everyone in the room sees them. Tokens are never broadcast. */
+export interface PublicPlayer {
+  seat: number;
+  color: ChefColor;
+  ready: boolean;
+  connected: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  hostSeat: number;
+  phase: 'lobby' | 'playing';
+  players: PublicPlayer[];
+}
+
+export type ErrorCode =
+  | 'invalid'
+  | 'rateLimited'
+  | 'roomNotFound'
+  | 'roomFull'
+  | 'colorTaken'
+  | 'notHost'
+  | 'notReady'
+  | 'notInRoom'
+  | 'alreadyPlaying'
+  | 'unknownLevel';
+
+/**
+ * Server to client payloads, keyed by event name. Not validated with Zod on the server (it
+ * produces them), but typed here so both sides agree.
+ */
+export interface ServerMessages {
+  'room:state': RoomView;
+  /** Sent to one socket: which seat (chef index) it controls. */
+  'room:joined': { code: string; seat: number };
+  'game:start': { levelId: string; seed: number; players: number };
+  /** Full engine state, 10 times per second. */
+  'game:snapshot': { tick: number; state: unknown };
+  'game:events': { tick: number; events: unknown[] };
+  'game:emote': { seat: number; emote: Emote };
+  error: { code: ErrorCode };
+}
+
+/**
+ * Turn a validated intent into an engine command for a seat.
+ * @param intent - what the player asked for
+ * @param chef - the sender's seat, decided by the server
+ * @returns the engine command
+ */
+export function intentToCommand(intent: Intent, chef: number): Command {
+  switch (intent.type) {
+    case 'tapStation':
+      return { type: 'tapStation', chef, stationId: intent.stationId };
+    case 'tapFloor':
+      return { type: 'tapFloor', chef, to: intent.to };
+    case 'clearQueue':
+      return { type: 'clearQueue', chef };
+    case 'dash':
+      return { type: 'dash', chef, to: intent.to };
+  }
+}
