@@ -55,7 +55,7 @@ docs/             spec.md, architecture.md, protocol.md, decisions/
 - Tunables (timings, patience, power draw, scores) live in `content/` or engine config, never as magic numbers in components.
 - Storage is versioned; never silently change a persisted shape, add a migration.
 - No new dependency without a stated reason.
-- After meaningful changes run typecheck, lint, tests and build, and report anything not run. Check gameplay changes on a Playwright mobile viewport.
+- Keep testing short. While building a feature: typecheck and engine tests (`pnpm test:fast`) only. Before a merge: typecheck, lint, unit tests and build, once. Run Playwright e2e only when the user asks. Report anything not run. Check gameplay changes visually on a mobile viewport with a few screenshots, not repeated captures.
 
 ## Git
 - Never commit or push unless explicitly asked.
