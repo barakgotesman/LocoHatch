@@ -14,6 +14,7 @@ import { matteMat } from './materials';
 import { chefGeometry, customerGeometry } from './models/characters';
 import { CrateContents } from './models/food';
 import { Lighting } from './models/lighting';
+import { StationSigns } from './models/signs';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
@@ -33,55 +34,6 @@ const CUSTOMER_COATS = ['#8E7DBE', '#E07A5F', '#81B29A', '#F2CC8F', '#6D9DC5'];
 const CUSTOMER_HAIR = ['#3B2A20', '#C98B4E', '#1E1E24', '#8A4B2A'];
 /** Two floor taps on the same tile within this window make a dash. */
 const DOUBLE_TAP_MS = 320;
-
-/** Icon floating above each kind of station, so the truck reads without any text. */
-const STATION_ICON: Partial<Record<StationDef['kind'], string>> = {
-  [STATION.plateRack]: '🍽️',
-  [STATION.grill]: '🔥',
-  [STATION.board]: '🔪',
-  [STATION.fryer]: '🍟',
-  [STATION.hatch]: '🛎️',
-  [STATION.trash]: '🗑️',
-};
-
-const emojiTextures = new Map<string, THREE.CanvasTexture>();
-
-/**
- * Draw an emoji to a texture once and reuse it (sprites share one texture per emoji).
- * @param emoji - the character to draw
- * @returns a cached texture
- */
-function emojiTexture(emoji: string): THREE.CanvasTexture {
-  let tex = emojiTextures.get(emoji);
-  if (!tex) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.font = '96px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(emoji, 64, 70);
-    }
-    tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    emojiTextures.set(emoji, tex);
-  }
-  return tex;
-}
-
-/**
- * Camera-facing emoji billboard that ignores taps.
- * @param props.emoji - what to show
- * @param props.y - height above the station base
- */
-function Icon({ emoji, y }: { emoji: string; y: number }) {
-  return (
-    <sprite position={[0, y, 0]} scale={[0.62, 0.62, 1]} raycast={() => null}>
-      <spriteMaterial map={emojiTexture(emoji)} transparent depthWrite={false} toneMapped={false} />
-    </sprite>
-  );
-}
 
 /**
  * Fit the whole truck on any portrait or landscape screen, looking down at a diorama angle.
@@ -194,7 +146,6 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
         {def.kind === STATION.crate && def.ingredient && <CrateContents ingredient={def.ingredient} />}
         {st?.thing && <ThingMesh thing={st.thing} />}
       </group>
-      {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={isHeatStation(def.kind) ? 1.45 : 1.15} />}
       {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
         <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />
       )}
@@ -397,6 +348,7 @@ export function GameScene({ host }: { host: GameHost }) {
       {import.meta.env.DEV && <DevHooks host={host} />}
       <TruckDressing level={level} theme={THEME} />
       <StationModels level={level} host={host} theme={THEME} />
+      <StationSigns level={level} />
       <Stations host={host} onTap={onStation} />
       {/* Every chef is drawn; in co-op the others are teammates. Long-press clears only your own queue. */}
       {host.state.chefs.map((c) => (

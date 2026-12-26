@@ -7,6 +7,8 @@ export const FOV = 40;
 export const ELEVATION = (56 * Math.PI) / 180;
 /** Half width of the world that must fit across a portrait screen. */
 const VIEW_HALF_WIDTH = 3.6;
+/** The view leans toward the sea, so the shore is always on screen. */
+const VIEW_CENTRE_X = -0.35;
 const MIN_CAMERA_DIST = 11;
 /** A pointer that travelled further than this (px) was a drag, not a tap. */
 export const DRAG_TAP_PX = 8;
@@ -83,8 +85,8 @@ export function CameraRig({
     // Ease toward the focus so following the truck and releasing a drag both feel soft.
     shownZ.current += (focus.current.z - shownZ.current) * Math.min(1, delta * 8);
     const z = shownZ.current;
-    camera.position.set(0, Math.sin(ELEVATION) * dist, z + Math.cos(ELEVATION) * dist);
-    camera.lookAt(0, 0, z);
+    camera.position.set(VIEW_CENTRE_X, Math.sin(ELEVATION) * dist, z + Math.cos(ELEVATION) * dist);
+    camera.lookAt(VIEW_CENTRE_X, 0, z);
     const l = light?.current;
     if (l) {
       // The key light and its target slide along with the view, so one small shadow map covers

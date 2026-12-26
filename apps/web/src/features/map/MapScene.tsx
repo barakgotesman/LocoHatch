@@ -1,26 +1,28 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import type { Progress } from '../../storage/progress';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { Birds, Clouds, Tokens, Truck } from './mapActors';
 import type { RevealState } from './mapActors';
 import { CameraRig, FOV } from './mapCamera';
 import type { Focus } from './mapCamera';
-import { STOPS, WATER_Y, buildRoad, buildSlots, heightAt } from './mapLayout';
+import { WATER_Y, buildRoad, buildSlots, heightAt } from './mapLayout';
 import type { MapSlot } from './mapLayout';
-import { glowMat, groundMat, haloMat, mapTime, propMat, roadMat, signAtlas, waterMat, waterTexture } from './mapMaterials';
-import { FERRIS_X, buildFerris, buildProps, festivalFerrisZ } from './props';
-import { buildIslands, buildRoad as buildRoadMesh } from './terrain';
+import { GROUND, glowMat, groundMat, mapTime, propMat, roadMat, waterMat, waterTexture } from './mapMaterials';
+import { buildProps } from './props';
+import { buildSea } from './sea';
+import { buildCoast, buildRoad as buildRoadMesh } from './terrain';
 
 /**
- * The 3D road-trip map: a toy diorama of four island regions joined by a golden road, level
+ * The 3D road-trip map: a Tel Aviv coast in four stretches (White City, beach, market, old
+ * port) joined by one road, level
  * tokens along it, a food truck that drives between them and cloud banks over locked levels.
  * Display only: which levels are open comes in as props, and taps are reported up.
  */
 
 // --- Tunables (presentation only) ---------------------------------------------------------
-const SKY = '#8FD6F2';
+const SKY = '#BFE0EA';
 
 /** Dev-only probe, like rendering/DevHooks: draw calls and triangles of the last frame. */
 interface MapDebug {
@@ -50,58 +52,41 @@ export interface MapSceneProps {
 }
 
 /**
- * Terrain, road, props and the Ferris wheel: the static diorama (a dozen draw calls), plus the
- * water and the little animations that live in shaders (sway, bobbing) or in one mesh (wheel).
+ * Sea, coast, road and props: the static city (about a dozen draw calls), plus the little
+ * animations that live in shaders (swaying palms, bobbing boats) and the drifting ripples.
  * @param props.slots - pads
  * @param props.curve - road curve
  */
 function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.CatmullRomCurve3 }) {
   const reduced = usePrefersReducedMotion();
-  const built = useMemo(() => {
-    const islands = buildIslands(slots);
-    const road = buildRoadMesh(slots, curve);
-    const props = buildProps(slots, curve, islands);
-    const ferris = buildFerris();
-    const signMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, map: signAtlas(STOPS.map((s) => s.sign)) });
-    return { islands, road, props, ferris, signMat };
-  }, [slots, curve]);
-  const wheel = useRef<THREE.Mesh>(null);
-  const ferrisY = STOPS[3]!.height;
+  const built = useMemo(
+    () => ({ sea: buildSea(), coast: buildCoast(slots), road: buildRoadMesh(slots, curve), regions: buildProps(slots, curve) }),
+    [slots, curve],
+  );
 
   useFrame((_, delta) => {
     // One clock drives every shader animation; frozen under reduced motion.
     if (!reduced) {
       mapTime.value += delta;
       if (waterTexture) {
-        waterTexture.offset.x += delta * 0.012;
-        waterTexture.offset.y += delta * 0.006;
+        waterTexture.offset.x += delta * 0.008;
+        waterTexture.offset.y += delta * 0.012;
       }
-      if (wheel.current) wheel.current.rotation.z -= delta * 0.18;
     }
   });
 
   return (
     <>
-      {/* Sea: one big plane under everything, ripples scroll across it. */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, WATER_Y, -14]} material={waterMat} raycast={() => null}>
-        <planeGeometry args={[40, 90]} />
-      </mesh>
-      {built.islands.map((isl) => (
-        <mesh key={isl.stop} geometry={isl.geometry} material={groundMat(STOPS[isl.stop]!.ground)} raycast={() => null} />
-      ))}
+      <mesh geometry={built.sea} position={[0, WATER_Y, -14]} material={waterMat} raycast={() => null} />
+      <mesh geometry={built.coast.sand} material={groundMat(GROUND.sand)} raycast={() => null} />
+      <mesh geometry={built.coast.paving} material={groundMat(GROUND.paving)} raycast={() => null} />
       <mesh geometry={built.road} material={roadMat} raycast={() => null} />
-      {built.props.regions.map((r, i) => (
+      {built.regions.map((r, i) => (
         <group key={i}>
           <mesh geometry={r.solid} material={propMat} raycast={() => null} />
           <mesh geometry={r.glow} material={glowMat} raycast={() => null} />
-          <mesh geometry={r.halo} material={haloMat} raycast={() => null} renderOrder={3} />
         </group>
       ))}
-      <mesh geometry={built.props.signs} material={built.signMat} raycast={() => null} />
-      <group position={[FERRIS_X, ferrisY, festivalFerrisZ(slots)]} scale={1.1}>
-        <mesh geometry={built.ferris.stand} material={propMat} raycast={() => null} />
-        <mesh ref={wheel} geometry={built.ferris.wheel} material={propMat} position={[0, built.ferris.hub, 0]} raycast={() => null} />
-      </group>
     </>
   );
 }
@@ -147,9 +132,9 @@ export function MapScene({ progress, open, selected, onSelect, onArrive, revealL
       >
         <color attach="background" args={[SKY]} />
         <fog attach="fog" args={[SKY, 20, 44]} />
-        {/* Cool violet fill from below-sky and one warm key: shadows read tinted, never grey. */}
-        <hemisphereLight args={['#E4F3FF', '#9A7BD8', 1.9]} />
-        <directionalLight ref={light} color="#FFE3B0" intensity={2.3} position={[-5, 12, 6]} />
+        {/* Sky fill with sand bounce and one low warm sun: Mediterranean late afternoon. */}
+        <hemisphereLight args={['#DDEFFF', '#B59470', 1.65]} />
+        <directionalLight ref={light} color="#FFE0B5" intensity={2.3} position={[-5, 12, 6]} />
         <CameraRig focus={focus} minZ={slots[slots.length - 1]!.pos.z} maxZ={slots[0]!.pos.z} light={light} />
         <World slots={slots} curve={curve} />
         <Clouds slots={slots} covered={covered} revealIndex={revealIndex} reveal={reveal} shakes={shakes} onRevealDone={onRevealDone} />
@@ -161,7 +146,7 @@ export function MapScene({ progress, open, selected, onSelect, onArrive, revealL
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'radial-gradient(ellipse at 50% 45%, rgba(255,255,255,0) 55%, rgba(60,30,110,0.28) 100%)' }}
+        style={{ background: 'radial-gradient(ellipse at 50% 45%, rgba(255,255,255,0) 58%, rgba(29,43,79,0.24) 100%)' }}
       />
     </div>
   );

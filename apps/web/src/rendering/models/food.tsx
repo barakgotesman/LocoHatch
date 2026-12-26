@@ -441,7 +441,7 @@ export function CrateContents({ ingredient }: { ingredient: string }) {
       const s = 0.8;
       const layers = Math.max(2, Math.min(6, Math.round(CRATE_SINK / (m.height * s))));
       for (let i = 0; i < layers; i++) {
-        b.addBaked(m.geometry, { pos: [(i % 2) * 0.04 - 0.02, -CRATE_SINK + i * m.height * s * 1.05, (i % 2) * 0.03], rot: [0, i * 0.5, 0], scale: [s, s, s] });
+        b.addBaked(m.geometry, { pos: [(i % 2) * 0.04 - 0.02, -CRATE_SINK + i * m.height * s * 1.05, (i % 2) * 0.03], rot: [0, i * (ingredient === INGREDIENT.cheese ? 0.07 : 0.5), 0], scale: [s, s, s] });
       }
     }
     geometry = b.build();
