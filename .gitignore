@@ -39,3 +39,6 @@ Thumbs.db
 # Deploy tooling
 .vercel/
 .railway/
+
+# Local design reference images (copyrighted, never committed)
+design-refs/
