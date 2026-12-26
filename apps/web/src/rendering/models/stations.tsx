@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import type { LevelDef, StationDef, StationKind } from '@loco/shared';
 import { COOK, STATION, THING } from '../ids';
 import type { GameHost } from '../../features/play/host';
-import { MAT_KEYS, MATERIALS, glowMat, puffMat } from '../materials';
+import { MAT_KEYS, MATERIALS, glowMat, lampMat, puffMat } from '../materials';
 import type { MatKey } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
 import { FOOD, STATION_COLOR } from '../theme';
 import type { Theme } from '../theme';
-import { ModelBuilder, cyl, lathe, rbox, ring, sphere } from './build';
+import { ModelBuilder, cyl, lathe, rbox, ring, shade, sphere } from './build';
 
 /**
  * Station models, one builder per `StationDef['kind']`. All stations of one kind are drawn as an
@@ -50,6 +50,7 @@ type HeatKind = (typeof HEAT)[keyof typeof HEAT];
 interface StationModel {
   parts: Partial<Record<MatKey, THREE.BufferGeometry>>;
   heat?: { geometry: THREE.BufferGeometry; kind: HeatKind };
+  lamp?: THREE.BufferGeometry;
 }
 
 /** One builder per material slot, so a model can mix steel, wood and paint. */
@@ -57,11 +58,24 @@ interface Builders {
   matte: ModelBuilder;
   steel: ModelBuilder;
   wood: ModelBuilder;
+  /** Unlit accents (pilot lights), merged across the whole level into one draw call. */
+  lamp: ModelBuilder;
 }
 
 /** Brass for knobs and hinges, and the pale panel tone drawn on cabinet fronts. */
 const BRASS = '#F2C14E';
 const PANEL = '#FFFFFF';
+
+/**
+ * A row of rivet heads along x.
+ * @param b - steel builder
+ * @param y - height
+ * @param z - face the rivets sit on
+ * @param xs - rivet positions
+ */
+function rivets(b: ModelBuilder, y: number, z: number, xs: readonly number[]): void {
+  for (const x of xs) b.add(sphere(0.018, 6, 4), '#EEF1F6', { pos: [x, y, z], scale: [1, 1, 0.6] });
+}
 
 /**
  * Shared base for counter-like stations: a chunky painted cabinet with two drawers, brass knobs
@@ -81,7 +95,15 @@ function cabinet(b: Builders, t: Theme, top: number): void {
   for (const y of [body - 0.15, body - 0.3]) {
     b.matte.add(rbox(0.72, 0.12, 0.03, 0.02), '#FFFFFF', { pos: [0, y, 0.455] });
     b.matte.add(rbox(0.66, 0.085, 0.032, 0.015), t.cabinet, { pos: [0, y, 0.462] });
-    b.steel.add(sphere(0.025, 8, 6), BRASS, { pos: [0, y, 0.485] });
+    // A bar handle on two posts.
+    for (const x of [-0.09, 0.09]) b.steel.add(sphere(0.022, 6, 5), BRASS, { pos: [x, y, 0.48] });
+    b.steel.add(cyl(0.012, 0.012, 0.2, 6), BRASS, { pos: [0, y, 0.497], rot: [0, 0, Math.PI / 2] });
+  }
+  // Brass corner guards and the screws that hold them.
+  for (const x of [-0.43, 0.43]) {
+    b.steel.add(rbox(0.05, body - 0.05, 0.05, 0.015), BRASS, { pos: [x, body / 2, 0.435] });
+    rivets(b.steel, body - 0.07, 0.465, [x]);
+    rivets(b.steel, 0.1, 0.465, [x]);
   }
   // Laminate top: a deep-colored rim slab with a pale cream inset, so every counter is outlined
   // against the floor and food sits on a bright, plain surface.
@@ -93,6 +115,9 @@ function cabinet(b: Builders, t: Theme, top: number): void {
 const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
   [STATION.counter]: (b, t) => {
     cabinet(b, t, TOPS[STATION.counter]);
+    // A striped cloth folded over the front edge; the top stays clear for food.
+    b.matte.add(rbox(0.2, 0.24, 0.02, 0.008), '#FFFFFF', { pos: [0.24, 0.36, 0.508] });
+    for (const y of [0.29, 0.33]) b.matte.add(rbox(0.2, 0.018, 0.024, 0.006), t.accent, { pos: [0.24, y, 0.509] });
   },
 
   [STATION.board]: (b, t) => {
@@ -128,6 +153,15 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
       b.matte.add(cyl(0.06, 0.06, 0.02, 10), '#FFFFFF', { pos: [i * 0.22, 0.3, 0.48], rot: [Math.PI / 2, 0, 0] });
       b.matte.add(cyl(0.045, 0.05, 0.06, 10), STATION_COLOR.knob, { pos: [i * 0.22, 0.3, 0.5], rot: [Math.PI / 2, 0, 0] });
     }
+    // Rivets along the hazard band, a grease tray, and a spatula hooked on the right side.
+    rivets(b.steel, 0.42, 0.475, [-0.4, -0.24, -0.08, 0.08, 0.24, 0.4]);
+    b.steel.add(rbox(0.56, 0.07, 0.05, 0.015), '#AEB6C4', { pos: [0, 0.13, 0.475] });
+    b.matte.add(rbox(0.16, 0.025, 0.03, 0.01), '#22252C', { pos: [0, 0.15, 0.51] });
+    b.steel.add(rbox(0.02, 0.2, 0.025, 0.008), '#D8DEE8', { pos: [0.5, 0.34, 0.22] });
+    b.steel.add(rbox(0.015, 0.11, 0.11, 0.005), '#D8DEE8', { pos: [0.505, 0.19, 0.22] });
+    b.wood.add(rbox(0.035, 0.11, 0.04, 0.012), t.woodDark, { pos: [0.505, 0.47, 0.22] });
+    // Indicator lights beside the knobs.
+    for (const x of [-0.37, 0.37]) b.lamp.add(sphere(0.025, 8, 6), '#FFB02E', { pos: [x, 0.3, 0.485] });
     const heat = new ModelBuilder().add(rbox(0.78, 0.02, 0.74, 0.008), '#FFFFFF', { pos: [0, 0.578, 0] }).build();
     return { geometry: heat, kind: HEAT.grill };
   },
@@ -156,7 +190,14 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     }
     // Front panel: thermostat knob and a pilot light.
     b.matte.add(cyl(0.05, 0.055, 0.05, 10), STATION_COLOR.knob, { pos: [-0.22, 0.32, 0.49], rot: [Math.PI / 2, 0, 0] });
-    b.matte.add(sphere(0.03, 8, 6), '#FFFFFF', { pos: [0.22, 0.32, 0.5] });
+    b.lamp.add(sphere(0.032, 8, 6), '#7CFF8A', { pos: [0.22, 0.32, 0.49] });
+    b.lamp.add(sphere(0.022, 8, 6), '#FFB02E', { pos: [0.12, 0.32, 0.49] });
+    // Basket mesh seen in the oil, a drain tap and rivets on the steel.
+    for (const x of [-0.15, 0, 0.15]) b.steel.add(rbox(0.012, 0.008, 0.56, 0.003), '#8E96A6', { pos: [x, 0.578, 0] });
+    for (const z of [-0.15, 0, 0.15]) b.steel.add(rbox(0.56, 0.008, 0.012, 0.003), '#8E96A6', { pos: [0, 0.578, z] });
+    b.steel.add(cyl(0.03, 0.03, 0.08, 8), '#C9CFDA', { pos: [0, 0.14, 0.49], rot: [Math.PI / 2, 0, 0] });
+    b.matte.add(rbox(0.03, 0.09, 0.03, 0.01), STATION_COLOR.knob, { pos: [0, 0.17, 0.53] });
+    rivets(b.steel, 0.485, 0.465, [-0.4, -0.2, 0, 0.2, 0.4]);
     const heat = new ModelBuilder().add(rbox(0.66, 0.02, 0.66, 0.008), '#FFFFFF', { pos: [0, 0.565, 0] }).build();
     return { geometry: heat, kind: HEAT.oil };
   },
@@ -178,6 +219,15 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     for (const s of [-1, 1]) b.matte.add(rbox(0.03, 0.04, 0.22, 0.012), '#F4E3B5', { pos: [s * 0.46, 0.36, 0] });
     b.matte.add(rbox(0.34, 0.14, 0.03, 0.02), '#FFFFFF', { pos: [0, 0.33, 0.45] });
     b.matte.add(rbox(0.3, 0.04, 0.032, 0.01), t.accent, { pos: [0, 0.37, 0.463] });
+    // A picture label (stamped dots, no lettering) and nail heads on every slat.
+    for (const x of [-0.07, 0, 0.07]) b.matte.add(cyl(0.022, 0.022, 0.012, 8), t.cabinet, { pos: [x, 0.3, 0.468], rot: [Math.PI / 2, 0, 0] });
+    for (const y of [0.22, 0.48]) rivets(b.steel, y, 0.458, [-0.35, 0.35]);
+    // Straw poking over the rim.
+    for (let i = 0; i < 10; i++) {
+      const x = -0.33 + (i % 5) * 0.165;
+      const z = i < 5 ? -0.34 : 0.34;
+      b.matte.add(rbox(0.13, 0.012, 0.022, 0.004), i % 2 ? '#F4DC8A' : '#E5C25E', { pos: [x, 0.575, z], rot: [0, (i * 1.3) % 3, 0.2] });
+    }
   },
 
   [STATION.plateRack]: (b, t) => {
@@ -203,6 +253,11 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     // Ticket rail along the back with two order slips hanging from it.
     b.steel.add(rbox(0.9, 0.025, 0.025, 0.01), t.steel, { pos: [0, 0.9, -0.42] });
     for (const x of [-0.25, 0.2]) b.matte.add(rbox(0.12, 0.14, 0.012, 0.006), '#FFFFFF', { pos: [x, 0.82, -0.41] });
+    // Service bell and rivets along the front band.
+    b.steel.add(cyl(0.08, 0.085, 0.015, 12), t.steelDark, { pos: [0.36, 0.628, 0.3] });
+    b.steel.add(sphere(0.065, 12, 6), BRASS, { pos: [0.36, 0.635, 0.3], scale: [1, 0.75, 1] });
+    b.steel.add(sphere(0.018, 6, 5), BRASS, { pos: [0.36, 0.695, 0.3] });
+    rivets(b.steel, 0.48, 0.485, [-0.4, -0.2, 0, 0.2, 0.4]);
     // Chunky tip jar on the ledge corner.
     b.matte.add(cyl(0.06, 0.06, 0.1, 8), '#CDEFFF', { pos: [-0.36, 0.67, -0.34] });
     b.matte.add(cyl(0.062, 0.062, 0.02, 8), t.accent, { pos: [-0.36, 0.73, -0.34] });
@@ -220,6 +275,11 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     b.matte.add(sphere(0.2, 10, 8), '#F4F1E8', { pos: [0.02, 0.68, 0.02], scale: [1, 0.55, 1] });
     b.matte.add(sphere(0.07, 8, 6), '#F4F1E8', { pos: [0.06, 0.8, 0.0] });
     b.matte.add(rbox(0.5, 0.05, 0.04, 0.02), '#FFD23F', { pos: [0, 0.3, 0.33] });
+    // Pressed ribs around the bin.
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      b.matte.add(rbox(0.03, 0.4, 0.03, 0.01), '#2E6A49', { pos: [Math.sin(a) * 0.325, 0.3, Math.cos(a) * 0.325], rot: [0, a, 0] });
+    }
   },
 };
 
@@ -249,14 +309,15 @@ export function stationModel(kind: string, theme: Theme): StationModel {
   }
   let model = byKind.get(kind);
   if (!model) {
-    const b: Builders = { matte: new ModelBuilder(), steel: new ModelBuilder(), wood: new ModelBuilder() };
+    const b: Builders = { matte: new ModelBuilder(), steel: new ModelBuilder(), wood: new ModelBuilder(), lamp: new ModelBuilder() };
     const builder = Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind as StationKind] : undefined;
     let heat: StationModel['heat'];
     if (builder) heat = builder(b, theme);
     else fallback(b, theme);
     const parts: StationModel['parts'] = {};
-    for (const key of MAT_KEYS) if (!b[key].empty) parts[key] = b[key].build();
-    model = { parts, heat };
+    const ao = { floor: 0, reach: stationTop(kind), strength: 0.34, tint: theme.shadowTint };
+    for (const key of MAT_KEYS) if (!b[key].empty) parts[key] = shade(b[key].build(), ao);
+    model = { parts, heat, lamp: b.lamp.empty ? undefined : b.lamp.build() };
     byKind.set(kind, model);
   }
   return model;
@@ -403,8 +464,18 @@ export function StationModels({ level, host, theme }: { level: LevelDef; host: G
     return [...byKind.entries()];
   }, [level]);
   const heatDefs = useMemo(() => level.stations.filter((s) => stationModel(s.kind, theme).heat), [level, theme]);
+  // Every station's unlit accents in one mesh.
+  const lamps = useMemo(() => {
+    const b = new ModelBuilder();
+    for (const s of level.stations) {
+      const lamp = stationModel(s.kind, theme).lamp;
+      if (lamp) b.addBaked(lamp, { pos: [s.pos.x, 0, s.pos.y] });
+    }
+    return b.empty ? null : b.build();
+  }, [level, theme]);
   return (
     <group>
+      {lamps && <mesh geometry={lamps} material={lampMat} raycast={() => null} />}
       {groups.map(([kind, defs]) => {
         const model = stationModel(kind, theme);
         return (

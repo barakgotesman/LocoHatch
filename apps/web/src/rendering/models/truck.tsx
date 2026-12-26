@@ -5,7 +5,7 @@ import { awningTexture, floorTexture, lampMat, matteMat, rugTexture, sidewalkTex
 import { STATION } from '../ids';
 import type { Theme } from '../theme';
 import { FOOD } from '../theme';
-import { ModelBuilder, cyl, cylZ, decoRandom, dome, flag, rbox, ring, sphere } from './build';
+import { ModelBuilder, cyl, cylZ, decoRandom, dome, flag, rbox, ring, shade, sphere } from './build';
 
 /**
  * The truck shell and the street around it. Everything static is merged per material (matte,
@@ -219,6 +219,58 @@ function jarRow(m: ModelBuilder, x: number, y: number, z: number, n: number, gap
     m.add(cyl(0.05, 0.05, tall, 8), colors[i % colors.length]!, { pos: [x + i * gap, y + tall / 2, z] });
     m.add(cyl(0.052, 0.052, 0.035, 8), PROP.jarLid, { pos: [x + i * gap, y + tall + 0.015, z] });
   }
+}
+
+/**
+ * Fine detail on the truck shell: a tiled splashback on the back wall, rivets along the wall
+ * caps, a rope of little lamps down each side wall, and utensils and crockery on the cab-end wall.
+ * @param m - matte builder
+ * @param s - steel builder
+ * @param w - wood builder
+ * @param l - lamp builder
+ * @param t - theme
+ * @param level - level grid
+ */
+function truckDetails(m: ModelBuilder, s: ModelBuilder, w: ModelBuilder, l: ModelBuilder, t: Theme, level: LevelDef): void {
+  const { x0, x1, z0, z1 } = bounds(level);
+  const [hx0, hx1] = hatchSpan(level, (x0 + x1) / 2);
+
+  // Tiles in running bond above the wainscot, either side of the hatch window.
+  const tile = 0.17;
+  for (const [a, b] of [[x0, hx0 - 0.08], [hx1 + 0.08, x1]] as const) {
+    for (let row = 0; row < 5; row++) {
+      for (let x = a + tile / 2 + (row % 2) * (tile / 2), i = 0; x + tile / 2 <= b; x += tile, i++) {
+        const color = (i + row * 2) % 7 === 0 ? t.wainscot : (i + row) % 2 ? '#FFFFFF' : '#F1F5F8';
+        m.add(rbox(tile - 0.018, tile - 0.018, 0.016, 0.004), color, { pos: [x, 0.55 + row * tile, z0 + 0.008] });
+      }
+    }
+  }
+
+  // Rivets on the trim caps: the caps face the camera, so these read from above.
+  for (const x of [x0 - WALL / 2, x1 + WALL / 2]) {
+    for (let z = z0 + 0.2; z < z1; z += 0.55) s.add(cyl(0.035, 0.04, 0.02, 8), '#FFF4DA', { pos: [x, SIDE_WALL_H + 0.065, z] });
+  }
+  for (let x = x0 + 0.3; x < x1; x += 0.55) s.add(cyl(0.03, 0.035, 0.02, 8), '#FFF4DA', { pos: [x, LOW_WALL_H + 0.065, z1 + WALL - 0.05] });
+
+  // Rope lamps along the inside of each side wall, on a thin cord.
+  for (const x of [x0 + 0.035, x1 - 0.035]) {
+    m.add(rbox(0.012, 0.012, z1 - z0 - 0.4, 0.003), '#2B2D36', { pos: [x, 0.9, (z0 + z1) / 2] });
+    for (let z = z0 + 0.4; z < z1 - 0.2; z += 0.42) l.add(sphere(0.04, 6, 5), PROP.bulb, { pos: [x, 0.87, z] });
+  }
+
+  // Cab-end wall top: a board with a knife and a crock of utensils, and a stack of bowls.
+  const y = LOW_WALL_H + 0.06;
+  const z = z1 + WALL / 2;
+  w.add(rbox(0.42, 0.025, 0.2, 0.008), t.wood, { pos: [x0 + 1.85, y + 0.012, z] });
+  s.add(rbox(0.22, 0.01, 0.045, 0.003), '#E6EAF0', { pos: [x0 + 1.82, y + 0.03, z], rot: [0, 0.3, 0] });
+  m.add(rbox(0.1, 0.025, 0.035, 0.008), '#2B2D36', { pos: [x0 + 1.97, y + 0.035, z - 0.045], rot: [0, 0.3, 0] });
+  const ux = x1 - 1.85;
+  m.add(cyl(0.085, 0.07, 0.17, 10), t.wainscot, { pos: [ux, y + 0.085, z] });
+  for (const [dx, lean, color] of [[-0.04, 0.35, t.wood], [0.01, -0.05, '#D8DEE8'], [0.05, -0.4, t.wood]] as const) {
+    w.add(rbox(0.022, 0.22, 0.022, 0.007), t.woodDark, { pos: [ux + dx, y + 0.24, z], rot: [0, 0, lean] });
+    m.add(sphere(0.04, 7, 5), color, { pos: [ux + dx - lean * 0.12, y + 0.36, z], scale: [1, 1.2, 0.45] });
+  }
+  for (let i = 0; i < 3; i++) m.add(dome(0.09, 12), i % 2 ? '#FFFFFF' : t.trim, { pos: [x1 - 2.25, y + 0.09 + i * 0.045, z], rot: [Math.PI, 0, 0] });
 }
 
 /**
@@ -596,7 +648,10 @@ export function TruckDressing({ level, theme }: { level: LevelDef; theme: Theme 
     truckBody(m, s, w, l, theme, level);
     street(m, s, w, l, theme, level);
     bunting(m, theme, level);
-    return { matte: m.build(), steel: s.build(), wood: w.build(), lamp: l.build(), floor: floorGeometry(level, theme), rug: rugGeometry(level, theme), awning: awningGeometry(level) };
+    truckDetails(m, s, w, l, theme, level);
+    // Darken everything towards the ground it stands on.
+    const ao = { floor: 0, reach: 0.75, strength: 0.3, tint: theme.shadowTint };
+    return { matte: shade(m.build(), ao), steel: shade(s.build(), ao), wood: shade(w.build(), ao), lamp: l.build(), floor: floorGeometry(level, theme), rug: rugGeometry(level, theme), awning: awningGeometry(level) };
   }, [level, theme]);
 
   const floorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: floorTexture(theme), vertexColors: true, roughness: 0.8 }), [theme]);

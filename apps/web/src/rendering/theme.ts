@@ -47,6 +47,9 @@ export interface Theme {
     hemiSky: string;
     hemiGround: string;
     hemiIntensity: number;
+    /** Cool back light that separates chefs and stations from the floor. */
+    rim: string;
+    rimIntensity: number;
     bulb: string;
     bulbIntensity: number;
     /** Strength of the soft environment reflections on steel. */
@@ -82,6 +85,8 @@ export const NIGHT: Theme = {
     hemiSky: '#8C86C9',
     hemiGround: '#2A2548',
     hemiIntensity: 0.9,
+    rim: '#7FD0FF',
+    rimIntensity: 0.9,
     bulb: '#FFB36B',
     bulbIntensity: 8,
     envIntensity: 0.35,
@@ -115,11 +120,13 @@ export const OFFICE_PARK: Theme = {
   wood: '#F2C486',
   woodDark: '#A86F3A',
   light: {
-    sun: '#FFF1DC',
-    sunIntensity: 2.2,
+    sun: '#FFE6C2',
+    sunIntensity: 2.35,
     hemiSky: '#D8E8FF',
     hemiGround: '#B3A0D8',
-    hemiIntensity: 1.0,
+    hemiIntensity: 0.88,
+    rim: '#A9CCFF',
+    rimIntensity: 0.55,
     bulb: '#FFC98A',
     // Bulbs are invisible at noon; skipping them saves two per-pixel lights on every surface.
     bulbIntensity: 0,

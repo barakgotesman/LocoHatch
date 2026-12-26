@@ -10,6 +10,7 @@ import type { Focus } from './mapCamera';
 import { WATER_Y, buildRoad, buildSlots, heightAt } from './mapLayout';
 import type { MapSlot } from './mapLayout';
 import { GROUND, glowMat, groundMat, mapTime, propMat, roadMat, waterMat, waterTexture } from './mapMaterials';
+import { SUN_OFFSET, shadowMesh } from './mapShadows';
 import { buildProps } from './props';
 import { buildSea } from './sea';
 import { buildCoast, buildRoad as buildRoadMesh } from './terrain';
@@ -23,6 +24,8 @@ import { buildCoast, buildRoad as buildRoadMesh } from './terrain';
 
 // --- Tunables (presentation only) ---------------------------------------------------------
 const SKY = '#BFE0EA';
+/** Cool back light from over the sea, to lift roof edges off the ground. */
+const RIM = { color: '#9CC4FF', intensity: 0.7, position: [7, 5, -8] as [number, number, number] };
 
 /** Dev-only probe, like rendering/DevHooks: draw calls and triangles of the last frame. */
 interface MapDebug {
@@ -63,6 +66,7 @@ function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.Catmu
     () => ({ sea: buildSea(), coast: buildCoast(slots), road: buildRoadMesh(slots, curve), regions: buildProps(slots, curve) }),
     [slots, curve],
   );
+  const shadows = useMemo(() => shadowMesh(built.regions.flatMap((r) => r.shadows)), [built]);
 
   useFrame((_, delta) => {
     // One clock drives every shader animation; frozen under reduced motion.
@@ -81,6 +85,7 @@ function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.Catmu
       <mesh geometry={built.coast.sand} material={groundMat(GROUND.sand)} raycast={() => null} />
       <mesh geometry={built.coast.paving} material={groundMat(GROUND.paving)} raycast={() => null} />
       <mesh geometry={built.road} material={roadMat} raycast={() => null} />
+      <primitive object={shadows} />
       {built.regions.map((r, i) => (
         <group key={i}>
           <mesh geometry={r.solid} material={propMat} raycast={() => null} />
@@ -133,8 +138,9 @@ export function MapScene({ progress, open, selected, onSelect, onArrive, revealL
         <color attach="background" args={[SKY]} />
         <fog attach="fog" args={[SKY, 20, 44]} />
         {/* Sky fill with sand bounce and one low warm sun: Mediterranean late afternoon. */}
-        <hemisphereLight args={['#DDEFFF', '#B59470', 1.65]} />
-        <directionalLight ref={light} color="#FFE0B5" intensity={2.3} position={[-5, 12, 6]} />
+        <hemisphereLight args={['#DDEFFF', '#B59470', 1.45]} />
+        <directionalLight ref={light} color="#FFE0B5" intensity={2.3} position={SUN_OFFSET} />
+        <directionalLight color={RIM.color} intensity={RIM.intensity} position={RIM.position} />
         <CameraRig focus={focus} minZ={slots[slots.length - 1]!.pos.z} maxZ={slots[0]!.pos.z} light={light} />
         <World slots={slots} curve={curve} />
         <Clouds slots={slots} covered={covered} revealIndex={revealIndex} reveal={reveal} shakes={shakes} onRevealDone={onRevealDone} />

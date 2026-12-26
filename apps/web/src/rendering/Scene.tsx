@@ -11,6 +11,7 @@ import { ACTIVE_THEME as THEME } from './theme';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
 import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
 import { DevHooks } from './DevHooks';
+import { HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
 import { chefGeometry, customerGeometry } from './models/characters';
@@ -20,6 +21,7 @@ import { StationSigns } from './models/signs';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
+import { QUALITY, deviceQuality } from './quality';
 import { ChopBar, CookBar } from './Things';
 
 const HOLD_MS = 450;
@@ -301,6 +303,8 @@ export function GameScene({ host }: { host: GameHost }) {
   const nextId = useRef(0);
   const lastFloorTap = useRef<{ x: number; y: number; at: number } | null>(null);
 
+  const quality = QUALITY[deviceQuality()];
+
   const addMarker = useCallback((x: number, z: number) => {
     const id = nextId.current++;
     setMarkers((m) => [...m.slice(-3), { id, x, z }]);
@@ -339,7 +343,7 @@ export function GameScene({ host }: { host: GameHost }) {
   );
 
   return (
-    <Canvas flat shadows dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[THEME.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[THEME.sky, 34, 70]} />
@@ -358,6 +362,10 @@ export function GameScene({ host }: { host: GameHost }) {
       <ChefLongPress host={host} id={host.seat} />
       <Customers host={host} />
       <AnimationLayer host={host} customerModel={customerModel} slotX={(slot) => slotX(level, slot)} />
+      <PeopleShadows host={host} customerSpot={(slot) => slotX(level, slot)} customerZ={CUSTOMER_Z} tint={THEME.shadowTint} />
+      <LightPools level={level} theme={THEME} />
+      <HeatGlow level={level} host={host} />
+      {quality.sparks && <Sizzle level={level} host={host} />}
       {markers.map((m) => (
         <Marker key={m.id} x={m.x} z={m.z} onDone={() => setMarkers((all) => all.filter((o) => o.id !== m.id))} />
       ))}

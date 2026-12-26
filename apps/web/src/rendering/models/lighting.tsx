@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { lampMat, steelMat } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
+import { QUALITY, deviceQuality } from '../quality';
 import type { Theme } from '../theme';
 
 /** Distance in front of the camera where the vignette plane sits (any value inside near/far). */
@@ -88,18 +89,22 @@ export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [n
   });
   const [cx, cy, cz] = center;
   const [hx, hz] = halfSize;
+  const quality = QUALITY[deviceQuality()];
   return (
     <>
       <Vignette tint={theme.shadowTint} />
       <hemisphereLight args={[l.hemiSky, l.hemiGround, l.hemiIntensity]} />
       <primitive object={target} position={center} />
       <directionalLight
-        position={[cx - 1.6, cy + 11, cz + 4.5]}
+        // Low and to the front-left: long enough shadows to give stations and chefs volume.
+        position={[cx - 4.5, cy + 9, cz + 3.5]}
         target={target}
         intensity={l.sunIntensity}
         color={l.sun}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[quality.shadowMapSize, quality.shadowMapSize]}
+        // Softens the edge (PCF filter radius, in shadow map texels).
+        shadow-radius={3}
         shadow-camera-left={-hx}
         shadow-camera-right={hx}
         shadow-camera-top={hz}
@@ -109,6 +114,8 @@ export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [n
         shadow-bias={-0.0005}
         shadow-normalBias={0.02}
       />
+      {/* Rim light from behind, no shadow: cool edges against the warm key. */}
+      {quality.rimLight && <directionalLight position={[cx + 6, cy + 4, cz - 8]} target={target} intensity={l.rimIntensity} color={l.rim} />}
       {l.bulbIntensity > 0 && (
         <>
           <pointLight position={[cx, 2.2, cz - 2]} intensity={l.bulbIntensity} color={l.bulb} distance={9} />
