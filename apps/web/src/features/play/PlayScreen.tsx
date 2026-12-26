@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { gapToNextStar, starsFor } from '@loco/shared';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { gapToNextStar, introCards, starsFor } from '@loco/shared';
 import type { GameEvent, GameState } from '@loco/shared';
 import { GameScene } from '../../rendering/Scene';
 import {
@@ -13,16 +13,28 @@ import {
   stopAllLoops,
   stopMusic,
 } from '../../services/feedback';
-import { loadProgress, recordResult, saveSoundSetting } from '../../storage/progress';
+import { hasSeenIntro, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
+import { IntroModal } from '../tutorial/IntroModal';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
 import { useHud } from './hudStore';
 
 /** Big round button used in menus. */
-function MenuButton({ children, onClick, primary = false }: { children: React.ReactNode; onClick: () => void; primary?: boolean }) {
+function MenuButton({
+  children,
+  onClick,
+  primary = false,
+  label,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  primary?: boolean;
+  label?: string;
+}) {
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={onClick}
       className={`min-h-14 min-w-14 rounded-2xl px-6 py-3 text-xl font-bold active:scale-95 ${primary ? 'bg-amber-400 text-slate-900' : 'bg-white/15 text-white'}`}
     >
@@ -45,6 +57,26 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
   const [sound, setSound] = useState(() => loadProgress().settings.sound);
   const [result, setResult] = useState<{ score: number; stars: number; gap: number | null; best: boolean } | null>(null);
   const saved = useRef(false);
+  const introCardList = useMemo(() => introCards(levelId), [levelId]);
+  // 'first': shown before the countdown, once per level. 'rewatch': opened from the pause menu.
+  const [intro, setIntro] = useState<'first' | 'rewatch' | null>(() =>
+    introCardList.length > 0 && !hasSeenIntro(levelId) ? 'first' : null,
+  );
+
+  // Hold the countdown while the first intro is open. A layout effect runs before the render
+  // loop's first frame, so not a single countdown millisecond slips through.
+  useLayoutEffect(() => {
+    if (intro === 'first') host.paused = true;
+  }, [host, intro]);
+
+  const closeIntro = () => {
+    if (intro === 'first') {
+      markIntroSeen(levelId);
+      host.paused = false;
+    }
+    // A rewatch returns to the pause menu, which is still open underneath.
+    setIntro(null);
+  };
 
   useEffect(() => {
     const hud = useHud.getState();
@@ -91,11 +123,16 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
       <GameScene host={host} />
       <Hud onPause={() => setPaused(true)} />
 
-      {paused && !finished && (
+      {paused && !finished && !intro && (
         <div className="absolute inset-0 z-10 grid place-items-center bg-black/65 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-4">
             <MenuButton primary onClick={() => setPaused(false)}>▶ Resume</MenuButton>
             <MenuButton onClick={onRetry}>↻ Restart</MenuButton>
+            {introCardList.length > 0 && (
+              <MenuButton label="How to play" onClick={() => setIntro('rewatch')}>
+                ?
+              </MenuButton>
+            )}
             <MenuButton
               onClick={() => {
                 const next = !sound;
@@ -109,6 +146,16 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
             <MenuButton onClick={onExit}>⌂ Home</MenuButton>
           </div>
         </div>
+      )}
+
+      {intro && (
+        <IntroModal
+          cards={introCardList}
+          onClose={closeIntro}
+          closeLabel={intro === 'first' ? 'Start level' : 'Done'}
+          // U+FE0E asks for the text glyph, not the blue emoji tile some phones draw.
+          closeIcon={intro === 'first' ? '▶︎' : '✓︎'}
+        />
       )}
 
       {result && (
