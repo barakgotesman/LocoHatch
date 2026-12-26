@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { RECONNECT_WINDOW_MS, RoomService } from './rooms.js';
+
+/** A service with a controllable clock and a fixed random sequence. */
+function setup(randoms: number[] = [0.1, 0.2, 0.3, 0.4]) {
+  const clock = { t: 1_000 };
+  let i = 0;
+  const svc = new RoomService({ now: () => clock.t, random: () => randoms[i++ % randoms.length]! });
+  return { svc, clock };
+}
+
+/** Create a room as socket "a" and return its code. */
+function hosted(svc: RoomService): string {
+  const r = svc.create('a', 'token-aaaa', 'red');
+  if (!r.ok) throw new Error(r.code);
+  return r.room.code;
+}
+
+describe('rooms', () => {
+  it('creates a 4-letter code from the safe alphabet with the creator as host', () => {
+    const { svc } = setup();
+    const r = svc.create('a', 'token-aaaa', 'red');
+    expect(r.ok && r.room.code).toMatch(/^[A-HJ-NP-Z]{4}$/);
+    expect(r.ok && svc.view(r.room)).toMatchObject({ hostSeat: 0, phase: 'lobby', players: [{ seat: 0, color: 'red', connected: true }] });
+  });
+
+  it('draws again when a code is taken', () => {
+    const { svc } = setup([0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5]);
+    const first = svc.create('a', 'token-aaaa', 'red');
+    const second = svc.create('b', 'token-bbbb', 'red');
+    expect(first.ok && second.ok && first.room.code !== second.room.code).toBe(true);
+  });
+
+  it('joins by code, refuses taken colors, full rooms and unknown codes', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    expect(svc.join('ZZZZ', 'b', 'token-bbbb', 'blue')).toEqual({ ok: false, code: 'roomNotFound' });
+    expect(svc.join(code, 'b', 'token-bbbb', 'red')).toEqual({ ok: false, code: 'colorTaken' });
+    expect(svc.join(code, 'b', 'token-bbbb', 'blue')).toMatchObject({ ok: true, seat: 1 });
+    svc.join(code, 'c', 'token-cccc', 'green');
+    svc.join(code, 'd', 'token-dddd', 'yellow');
+    expect(svc.join(code, 'e', 'token-eeee', 'yellow')).toMatchObject({ ok: false });
+  });
+
+  it('only the host starts, and only when everyone else is ready', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    expect(svc.start('b')).toEqual({ ok: false, code: 'notHost' });
+    expect(svc.start('a')).toEqual({ ok: false, code: 'notReady' });
+    svc.setReady('b', true);
+    expect(svc.start('a')).toMatchObject({ ok: true });
+    expect(svc.join(code, 'c', 'token-cccc', 'green')).toEqual({ ok: false, code: 'alreadyPlaying' });
+  });
+
+  it('keeps seats compact and passes host on when the host leaves the lobby', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.join(code, 'c', 'token-cccc', 'green');
+    svc.leave('a');
+    const room = svc.store.get(code)!;
+    expect(room.players.map((p) => [p.seat, p.color])).toEqual([
+      [0, 'blue'],
+      [1, 'green'],
+    ]);
+    expect(room.hostSeat).toBe(0);
+  });
+
+  it('holds a dropped seat for 30 s; the same token reclaims it mid-game', () => {
+    const { svc, clock } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.setReady('b', true);
+    svc.start('a');
+    svc.disconnect('b');
+    expect(svc.view(svc.store.get(code)!).players[1]!.connected).toBe(false);
+    clock.t += RECONNECT_WINDOW_MS - 1;
+    expect(svc.join(code, 'b2', 'token-bbbb', 'blue')).toMatchObject({ ok: true, seat: 1 });
+    expect(svc.find('b2')?.player.seat).toBe(1);
+  });
+
+  it('frees expired lobby seats and deletes rooms nobody returns to', () => {
+    const { svc, clock } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.disconnect('b');
+    clock.t += RECONNECT_WINDOW_MS;
+    expect(svc.sweep()).toEqual({ changed: [code], deleted: [] });
+    expect(svc.store.get(code)!.players).toHaveLength(1);
+
+    svc.disconnect('a');
+    clock.t += RECONNECT_WINDOW_MS;
+    expect(svc.sweep().deleted).toEqual([code]);
+    expect(svc.store.size).toBe(0);
+  });
+
+  it('never exposes tokens or socket ids in the public view', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    expect(JSON.stringify(svc.view(svc.store.get(code)!))).not.toMatch(/token|socket/);
+  });
+});
