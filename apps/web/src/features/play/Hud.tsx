@@ -94,8 +94,8 @@ function PopText({ text }: { text: string }) {
 }
 
 /**
- * Heads-up display over the 3D kitchen: ticket rail on top, score / combo / timer plates under it,
- * pop-ups and the countdown in the middle, and Pause in the thumb zone at the bottom right. Every
+ * Heads-up display over the 3D kitchen: ticket rail on top, score and combo bottom-left, timer and
+ * Pause bottom-right (thumb zone), pop-ups and the countdown in the middle. Every
  * element sits on a solid outlined plate or ink-stroked type so it stays legible over any scene.
  * The layer ignores pointer events, except the pause button, so taps reach the kitchen.
  * @param props.onPause - opens the pause menu
@@ -113,23 +113,6 @@ export function Hud({ onPause }: { onPause: () => void }) {
           <TicketCard key={t.id} ticket={t} oldest={i === 0} />
         ))}
       </ul>
-
-      <div className="mt-3.5 flex items-center gap-2">
-        <Pill label={`Score ${score}`}>
-          <Icon name="star" className="size-6 text-primary" />
-          <span className="min-w-[2ch] text-center">{score}</span>
-        </Pill>
-        {/* Keyed by the multiplier so every change remounts the number and replays the bump. */}
-        <Pill tone={multiplier > 1 ? 'primary' : 'night'} label={`Combo times ${multiplier}`}>
-          <Icon name="flame" className={`size-6 ${multiplier > 1 ? 'text-accent-edge' : 'text-paper/60'}`} />
-          <span key={multiplier} className={multiplier > 1 ? 'inline-block animate-bump' : 'inline-block'}>x{multiplier}</span>
-        </Pill>
-        {/* Rush changes the plate's colour AND its shape: bolt icon in place of the clock, and a throb. */}
-        <Pill tone={rush ? 'alert' : 'night'} label={rush ? `Rush, ${clock(remainingSec)} left` : `${clock(remainingSec)} left`} className={rush ? 'animate-throb' : ''}>
-          <Icon name={rush ? 'bolt' : 'clock'} className="size-6" />
-          <span>{clock(remainingSec)}</span>
-        </Pill>
-      </div>
 
       <div className="relative w-full flex-1">
         {pops.map((p) => (
@@ -149,8 +132,29 @@ export function Hud({ onPause }: { onPause: () => void }) {
         )}
       </div>
 
-      <div className="flex w-full justify-end">
-        <IconButton icon="pause" aria-label="Pause" diameter={64} onClick={onPause} className="pointer-events-auto" />
+      {/* Bottom corners, like the tickets' compact top rail: score and combo bottom-left, timer
+          above Pause bottom-right. Keeps the middle of the screen (the kitchen) clear, and Pause
+          stays under the thumb. */}
+      <div className="flex w-full items-end justify-between">
+        <div className="flex flex-col items-start gap-2.5">
+          {/* Keyed by the multiplier so every change remounts the number and replays the bump. */}
+          <Pill tone={multiplier > 1 ? 'primary' : 'night'} label={`Combo times ${multiplier}`}>
+            <Icon name="flame" className={`size-6 ${multiplier > 1 ? 'text-accent-edge' : 'text-paper/60'}`} />
+            <span key={multiplier} className={multiplier > 1 ? 'inline-block animate-bump' : 'inline-block'}>x{multiplier}</span>
+          </Pill>
+          <Pill label={`Score ${score}`}>
+            <Icon name="star" className="size-6 text-primary" />
+            <span className="min-w-[2ch] text-center">{score}</span>
+          </Pill>
+        </div>
+        <div className="flex flex-col items-end gap-3">
+          {/* Rush changes the plate's colour AND its shape: bolt icon in place of the clock, and a throb. */}
+          <Pill tone={rush ? 'alert' : 'night'} label={rush ? `Rush, ${clock(remainingSec)} left` : `${clock(remainingSec)} left`} className={rush ? 'animate-throb' : ''}>
+            <Icon name={rush ? 'bolt' : 'clock'} className="size-6" />
+            <span>{clock(remainingSec)}</span>
+          </Pill>
+          <IconButton icon="pause" aria-label="Pause" diameter={64} onClick={onPause} className="pointer-events-auto" />
+        </div>
       </div>
     </div>
   );
