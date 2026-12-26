@@ -1,28 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
+import { Card, IconButton, Stars } from '../../components';
 import { playMusic, tapFeedback, unlockAudio } from '../../services/feedback';
 import { MapScene } from './MapScene';
 import { currentLevel, levelNumber, unlockedLevels } from './mapLayout';
-
-/** Maximum stars per level, for the card's star row. */
-const MAX_STARS = 3;
-
-/**
- * Row of 0-3 stars; earned ones are filled, so the count reads without color too.
- * @param props.stars - stars earned
- */
-function Stars({ stars }: { stars: number }) {
-  return (
-    <div className="text-3xl tracking-widest" aria-label={`${stars} of ${MAX_STARS} stars`}>
-      {Array.from({ length: MAX_STARS }, (_, i) => (
-        <span key={i} className={i < stars ? 'text-amber-300' : 'text-white/25'}>
-          {i < stars ? '★' : '☆'}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /** What the map screen needs from the app shell. */
 export interface MapScreenProps {
@@ -85,15 +67,9 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
         onRevealDone={finishReveal}
       />
 
-      <button
-        type="button"
-        onClick={onHome}
-        aria-label="Home"
-        className="absolute left-3 grid h-12 w-12 place-items-center rounded-full bg-slate-900/70 text-2xl text-white active:scale-95"
-        style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
-      >
-        ⌂
-      </button>
+      <div className="absolute left-3" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>
+        <IconButton icon="home" aria-label="Home" diameter={56} onClick={onHome} />
+      </div>
 
       {/* Screen readers and E2E tests pick levels here; sighted players tap the pads. */}
       <ul className="sr-only">
@@ -107,26 +83,29 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
       {showCard && (
         <div
           className="absolute inset-x-0 bottom-0 flex justify-center px-4"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}
         >
-          <div className="flex w-full max-w-sm items-center gap-4 rounded-3xl bg-slate-900/85 p-4 text-white shadow-2xl">
-            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-amber-400 text-3xl font-black text-slate-900">
+          <Card tone="paper" className="flex w-full max-w-sm animate-sheet-up items-center gap-4 p-4">
+            <div className="ink-stroke grid size-16 shrink-0 place-items-center rounded-2xl bg-primary text-[2.25rem] leading-none text-paper">
               {levelNumber(selected)}
             </div>
-            <Stars stars={stars} />
-            <button
-              type="button"
-              aria-label="Start level"
-              onClick={() => {
-                // Audio may only start from a user gesture on mobile.
-                unlockAudio();
-                onStart(selected);
-              }}
-              className="ml-auto grid h-16 w-16 shrink-0 place-items-center rounded-full bg-amber-400 text-3xl text-slate-900 active:scale-95"
-            >
-              ▶
-            </button>
-          </div>
+            <div role="img" aria-label={`${stars} of 3 stars`}>
+              <Stars earned={stars} size={34} />
+            </div>
+            <div className="ml-auto">
+              <IconButton
+                icon="play"
+                tone="primary"
+                diameter={72}
+                aria-label="Start level"
+                onClick={() => {
+                  // Audio may only start from a user gesture on mobile.
+                  unlockAudio();
+                  onStart(selected);
+                }}
+              />
+            </div>
+          </Card>
         </div>
       )}
     </div>
