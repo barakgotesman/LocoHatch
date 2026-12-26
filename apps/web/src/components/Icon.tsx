@@ -5,7 +5,7 @@ export const STAR_PATH = 'M16 3 L19.9 11.7 L29.3 12.7 L22.3 19 L24.2 28.3 L16 23
 
 /**
  * Interface glyphs, drawn for this game rather than taken from emoji, so they render the same on
- * every phone and match the chunky outlined look. All use currentColor, so a button's label colour
+ * every phone and match the flat poster look. All use currentColor, so a button's label colour
  * colours its icon too. Drawn on a 32 x 32 grid with round joins and thick strokes.
  */
 const GLYPHS = {
@@ -52,13 +52,12 @@ const GLYPHS = {
   plus: <path d="M16 6v20M6 16h20" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />,
   check: <path d="m6 16.5 6.5 6.5L26 9" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />,
   star: <path d={STAR_PATH} fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+  // A tongue of flame with a hollow core, so it cannot be read as a water drop.
   flame: (
     <path
-      d="M16 3c1 5 7 7.5 7 15a7 7 0 0 1-14 0c0-3.5 1.6-5.6 3.3-7.2.3 2.4 1.3 3.8 2.7 4.4C14.6 11 14 7 16 3Z"
+      fillRule="evenodd"
+      d="M17 2c0 6 9 9 9 18a10 10 0 0 1-20 0c0-4.5 2-7.5 4.5-10 0 3 1 5 3 6C13 10 14 5 17 2Zm-1 17c-2.5 2.5-4 4.2-4 6.5a4 4 0 0 0 8 0c0-2.3-1.5-4-4-6.5Z"
       fill="currentColor"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
     />
   ),
   clock: (
@@ -85,6 +84,58 @@ const GLYPHS = {
       <path d="M10.5 22c3-3 8-3 11 0" fill="none" strokeWidth="3" />
     </g>
   ),
+  // A torn order slip, crossed out: a customer left.
+  lost: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M7 4h18v24l-3-2-3 2-3-2-3 2-3-2-3 2Z" />
+      <path d="m12 11 8 8M20 11l-8 8" />
+    </g>
+  ),
+  help: (
+    <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.5 11a5.5 5.5 0 1 1 8 5c-1.8 1-2.5 2-2.5 4.5" />
+      <path d="M16 27h.01" strokeWidth="4.5" />
+    </g>
+  ),
+  chevron: <path d="m12 6 10 10-10 10" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />,
+  // Order receipt.
+  receipt: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M7 4h18v24l-3-2-3 2-3-2-3 2-3-2-3 2Z" />
+      <path d="M12 11h8M12 17h8" />
+    </g>
+  ),
+  // Service bell.
+  bell: (
+    <g fill="currentColor">
+      <path d="M5 23c0-7 4.5-12 11-12s11 5 11 12Z" />
+      <rect x="3" y="25" width="26" height="4" rx="2" />
+      <rect x="14.5" y="6" width="3" height="5" />
+      <rect x="11.5" y="4" width="9" height="3.5" rx="1.75" />
+    </g>
+  ),
+  knife: <path d="M4 22 22 4c4 4 5 10 1 15l-5 4Zm12 1 4-4 8 8a2.8 2.8 0 0 1-4 4Z" fill="currentColor" />,
+  hourglass: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M8 4h16M8 28h16M10 4c0 7 6 8 6 12s-6 5-6 12M22 4c0 7-6 8-6 12s6 5 6 12" />
+      <path d="M12.5 27c.5-3 3.5-4 3.5-4s3 1 3.5 4Z" fill="currentColor" />
+    </g>
+  ),
+  // Pointing hand for the tap demonstration: stucco with a navy edge, whatever it sits on.
+  hand: (
+    <path
+      d="M12 4.5a2.5 2.5 0 0 1 5 0V14l1-.2c.3-2.6 4.5-2.4 4.6.2l.9.2c.6-2 4.5-1.8 4.5 1v5.3c0 5.5-3.6 9.500-9 9.500h-2.5c-3 0-4.6-1.2-6.2-3.6l-4.9-7.4c-1.6-2.6 1.8-5.1 3.9-2.7L12 19Z"
+      fill="#f6f1e6"
+      stroke="#1d2b4f"
+      strokeWidth="2.2"
+      strokeLinejoin="round"
+    />
+  ),
+  // Chef shapes: the second signal beside chef colour in the lobby.
+  chefCircle: <circle cx="16" cy="16" r="11" fill="currentColor" />,
+  chefSquare: <rect x="6" y="6" width="20" height="20" rx="2" fill="currentColor" />,
+  chefTriangle: <path d="M16 4 29 27H3Z" fill="currentColor" />,
+  chefDiamond: <path d="M16 2 30 16 16 30 2 16Z" fill="currentColor" />,
   sparkle: (
     <path
       d="M16 3c.9 6.4 3.6 9.1 10 10-6.4.9-9.1 3.6-10 10-.9-6.4-3.6-9.1-10-10 6.4-.9 9.1-3.6 10-10ZM25 20c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4Z"

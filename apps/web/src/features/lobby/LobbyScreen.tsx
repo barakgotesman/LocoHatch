@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CHEF_COLORS, LEVEL_ORDER, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ErrorCode, RoomView } from '@loco/shared';
 import { CoopClient } from '../../api-client/coopClient';
-import { Button, Card, Icon, IconButton, Pill, Toast } from '../../components';
+import { Button, Icon, IconButton, Pill, Toast, useMotion } from '../../components';
+import type { IconName } from '../../components';
 import { RemoteHost } from '../play/remoteHost';
 
 /** Each chef color also gets its own shape, so players never tell chefs apart by color alone. */
-const CHEF_LOOK: Record<ChefColor, { face: string; shape: string; name: string }> = {
-  red: { face: 'var(--color-chef-red)', shape: '●', name: 'Red' },
-  blue: { face: 'var(--color-chef-blue)', shape: '■', name: 'Blue' },
-  green: { face: 'var(--color-chef-green)', shape: '▲', name: 'Green' },
-  yellow: { face: 'var(--color-chef-yellow)', shape: '◆', name: 'Yellow' },
+const CHEF_LOOK: Record<ChefColor, { face: string; icon: IconName; name: string }> = {
+  red: { face: 'var(--color-chef-red)', icon: 'chefCircle', name: 'Red' },
+  blue: { face: 'var(--color-chef-blue)', icon: 'chefSquare', name: 'Blue' },
+  green: { face: 'var(--color-chef-green)', icon: 'chefTriangle', name: 'Green' },
+  yellow: { face: 'var(--color-chef-yellow)', icon: 'chefDiamond', name: 'Yellow' },
 };
 
 /** The few words the lobby is allowed (spec text budget): one short line per error. */
@@ -47,8 +48,8 @@ function cleanCode(raw: string): string {
 }
 
 /**
- * A chef color swatch with its shape: a chunky enamel disc in the chef's colour. The selected one
- * wears a paper ring, so selection is a shape change and not only a colour change.
+ * A chef color swatch with its shape: an arched tile in the chef's colour. The selected one lifts
+ * and gets a bar under it, so selection is a shape change and not only a colour change.
  * @param props.color - chef color
  * @param props.selected - highlight it
  * @param props.disabled - someone else has it
@@ -57,16 +58,45 @@ function cleanCode(raw: string): string {
 function Swatch({ color, selected, disabled, onPick }: { color: ChefColor; selected: boolean; disabled: boolean; onPick: () => void }) {
   const look = CHEF_LOOK[color];
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      disabled={disabled}
-      aria-label={look.name}
-      aria-pressed={selected}
-      className={`toy grid size-14 place-items-center rounded-full text-2xl ${selected ? 'ring-[5px] ring-paper ring-offset-[3px] ring-offset-night' : ''}`}
-      style={{ '--face': look.face, '--edge': 'rgb(0 0 0 / 0.3)', '--label': 'var(--color-ink)', '--depth': '5px' } as CSSProperties}
-    >
-      {look.shape}
+    <div className="flex flex-col items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onPick}
+        disabled={disabled}
+        aria-label={look.name}
+        aria-pressed={selected}
+        className={`press grid h-16 w-14 place-items-center rounded-t-full rounded-b-[6px] text-navy-deep transition-[translate] disabled:opacity-25 ${selected ? '-translate-y-1.5' : ''}`}
+        style={{ background: look.face }}
+      >
+        <Icon name={look.icon} className="size-7" />
+      </button>
+      <span className={`h-1.5 w-10 ${selected ? 'bg-navy' : ''}`} aria-hidden />
+    </div>
+  );
+}
+
+/**
+ * The room code on enamel street plates, one per letter; tapping them shares the link.
+ * @param props.code - the room code
+ * @param props.onShare - share or copy the link
+ */
+function RoomCode({ code, onShare }: { code: string; onShare: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useMotion(ref, (gsap) => {
+    gsap.from('[data-tile]', { rotationX: -100, transformOrigin: '50% 0', opacity: 0, duration: 0.5, ease: 'back.out(1.8)', stagger: 0.09 });
+  });
+  return (
+    <button ref={ref} type="button" onClick={onShare} aria-label={`Room ${code}, share`} className="press flex flex-col items-center gap-3">
+      <span className="flex gap-2" aria-hidden>
+        {[...code].map((letter, i) => (
+          <span key={i} data-tile className="enamel grid h-[88px] w-16 place-items-center text-[3.5rem] font-black leading-none">
+            {letter}
+          </span>
+        ))}
+      </span>
+      <Pill tone="coral">
+        <Icon name="share" className="size-5" />
+      </Pill>
     </button>
   );
 }
@@ -86,6 +116,16 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
   const [code, setCode] = useState(codeFromLink);
   const [levelId, setLevelId] = useState(LEVEL_ORDER[0] ?? '1');
   const [error, setError] = useState<ErrorCode | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  // Replays when the screen swaps between "find a room" and "in a room".
+  useMotion(
+    root,
+    (gsap) => {
+      gsap.from('[data-rise]', { y: 36, opacity: 0, duration: 0.45, ease: 'back.out(1.4)', stagger: 0.07 });
+    },
+    [room === null],
+  );
 
   useEffect(() => {
     // Created inside the effect so React's dev double-mount gets a fresh connection each time.
@@ -132,138 +172,128 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
   };
 
   return (
-    <div
-      className="flex h-full flex-col items-center gap-6 overflow-y-auto bg-night px-4"
-      style={{ paddingTop: 'max(16px, env(safe-area-inset-top))', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-    >
-      <div className="flex min-h-14 w-full items-center justify-between">
-        <IconButton
-          icon="back"
-          aria-label="Back"
-          diameter={52}
-          onClick={() => {
-            client?.leave();
-            onExit();
-          }}
-        />
-        {!connected && (
-          <Pill tone="alert" label="Connecting" className="animate-throb">
-            <Icon name="alert" className="size-5" />
-            <span>Connecting…</span>
-          </Pill>
+    <div ref={root} className="flex h-full flex-col items-center overflow-y-auto bg-stucco text-navy" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+      {/* Header: a sea-blue band with the awning hanging off it. */}
+      <header className="w-full shrink-0">
+        <div className="flex w-full items-center justify-between bg-sea px-4 pb-2" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+          <IconButton
+            icon="back"
+            tone="navy"
+            aria-label="Back"
+            diameter={52}
+            onClick={() => {
+              client?.leave();
+              onExit();
+            }}
+          />
+          {!connected && (
+            <Pill tone="red" label="Connecting">
+              <Icon name="alert" className="size-5" />
+              <span>Connecting…</span>
+            </Pill>
+          )}
+          <Icon name="together" className="size-11 text-stucco" />
+        </div>
+        <div className="awning [--stripe:var(--color-sea)]" aria-hidden />
+      </header>
+
+      {/* Centre the controls in the spare height so tall phones are not left with a dead lower half. */}
+      <div className="flex w-full flex-1 flex-col items-center justify-center gap-6 px-4 py-4">
+        {!room ? (
+          <>
+            <div data-rise className="flex gap-3.5" role="group" aria-label="Chef color">
+              {CHEF_COLORS.map((c) => (
+                <Swatch key={c} color={c} selected={c === color} disabled={false} onPick={() => setColor(c)} />
+              ))}
+            </div>
+            <div data-rise className="w-full max-w-xs">
+              <Button tone="primary" size="xl" icon="plus" block disabled={!connected} onClick={() => client?.create(color)}>
+                Create
+              </Button>
+            </div>
+            <div data-rise className="waves w-full max-w-xs text-sea" aria-hidden />
+            <div data-rise className="flex w-full max-w-xs items-center gap-3">
+              <input
+                value={code}
+                onChange={(e) => setCode(cleanCode(e.target.value))}
+                inputMode="text"
+                autoCapitalize="characters"
+                autoComplete="off"
+                aria-label="Room code"
+                placeholder="ABCD"
+                // 16px+ text so iOS Safari does not zoom the page on focus. Selection is re-enabled
+                // here because the app-wide user-select:none would stop typing on iOS.
+                style={{ userSelect: 'text', WebkitUserSelect: 'text' } as CSSProperties}
+                className="min-h-16 w-0 flex-1 border-b-4 border-navy bg-stucco-shade text-center text-[2.25rem] font-black uppercase tracking-[0.3em] placeholder:text-navy/30"
+              />
+              <IconButton icon="next" tone="sea" diameter={64} disabled={!connected || code.length !== ROOM_CODE_LENGTH} onClick={() => client?.join(code, color)} aria-label="Join" />
+            </div>
+          </>
+        ) : (
+          <>
+            <div data-rise>
+              <RoomCode code={room.code} onShare={() => void share()} />
+            </div>
+
+            {/* Four windows of the truck, one per seat. */}
+            <ul data-rise className="grid w-full max-w-xs grid-cols-4 gap-2" aria-label="Players">
+              {Array.from({ length: 4 }, (_, i) => {
+                const p = room.players[i];
+                if (!p) return <li key={i} className="h-24 rounded-t-full rounded-b-[6px] border-2 border-dashed border-navy/30" aria-label="Empty seat" />;
+                const look = CHEF_LOOK[p.color];
+                return (
+                  <li
+                    key={i}
+                    aria-label={`${look.name}${p.seat === room.hostSeat ? ', host' : ''}${p.ready ? ', ready' : ''}${p.connected ? '' : ', away'}`}
+                    className={`relative flex h-24 flex-col items-center justify-end gap-1 rounded-t-full rounded-b-[6px] pb-1.5 text-navy-deep ${p.connected ? '' : 'opacity-40'} ${p.seat === seat ? 'outline-4 outline-offset-2 outline-navy' : ''}`}
+                    style={{ background: look.face }}
+                  >
+                    {p.seat === room.hostSeat && <Icon name="crown" className="absolute top-2 size-5" />}
+                    <Icon name={look.icon} className="size-8" />
+                    <span className="grid h-6 place-items-center">{p.ready && <Icon name="check" className="size-6" />}</span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div data-rise className="flex gap-3.5" role="group" aria-label="Chef color">
+              {CHEF_COLORS.map((c) => (
+                <Swatch key={c} color={c} selected={me?.color === c} disabled={taken.has(c)} onPick={() => client?.color(c)} />
+              ))}
+            </div>
+
+            {isHost ? (
+              <>
+                <div data-rise className="flex gap-2.5" role="group" aria-label="Level">
+                  {LEVEL_ORDER.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setLevelId(id)}
+                      aria-pressed={id === levelId}
+                      aria-label={`Level ${id}`}
+                      className={`press grid size-13 place-items-center text-stat font-black ${id === levelId ? 'enamel' : 'rounded-[10px] bg-stucco-shade'}`}
+                    >
+                      {id}
+                    </button>
+                  ))}
+                </div>
+                <div data-rise>
+                  <IconButton icon="play" tone="primary" diameter={96} disabled={!othersReady} onClick={() => client?.start(levelId)} aria-label="Start" />
+                </div>
+              </>
+            ) : (
+              <div data-rise className="w-full max-w-xs">
+                <Button tone={me?.ready ? 'sea' : 'primary'} size="xl" icon={me?.ready ? 'check' : undefined} block onClick={() => client?.ready(!me?.ready)} aria-pressed={me?.ready ?? false}>
+                  {me?.ready ? 'Ready' : 'Ready?'}
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Centre the controls in the spare height so tall phones are not left with a dead lower half. */}
-      <div className="flex w-full flex-1 flex-col items-center justify-center gap-6 pb-10">
-      {!room ? (
-        <>
-          <div className="flex gap-3.5" role="group" aria-label="Chef color">
-            {CHEF_COLORS.map((c) => (
-              <Swatch key={c} color={c} selected={c === color} disabled={false} onPick={() => setColor(c)} />
-            ))}
-          </div>
-          <Button tone="primary" size="xl" icon="plus" block className="max-w-xs" disabled={!connected} onClick={() => client?.create(color)}>
-            Create
-          </Button>
-          <div className="flex w-full max-w-xs items-center gap-3">
-            <input
-              value={code}
-              onChange={(e) => setCode(cleanCode(e.target.value))}
-              inputMode="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              aria-label="Room code"
-              placeholder="ABCD"
-              // 16px+ text so iOS Safari does not zoom the page on focus. Selection is re-enabled
-              // here because the app-wide user-select:none would stop typing on iOS.
-              style={{ userSelect: 'text', WebkitUserSelect: 'text' }}
-              className="min-h-16 w-0 flex-1 rounded-toy border-[3px] border-ink bg-paper text-center text-[2rem] uppercase tracking-[0.3em] text-ink shadow-[inset_0_4px_0_0_var(--color-paper-shade)] placeholder:text-ink-soft/40"
-            />
-            <IconButton
-              icon="next"
-              tone="truck"
-              diameter={64}
-              disabled={!connected || code.length !== ROOM_CODE_LENGTH}
-              onClick={() => client?.join(code, color)}
-              aria-label="Join"
-            />
-          </div>
-        </>
-      ) : (
-        <>
-          {/* The room code on a paper ticket; tapping it shares the link. */}
-          <button type="button" onClick={() => void share()} aria-label={`Room ${room.code}, share`} className="flex flex-col items-center gap-2 active:scale-95">
-            <Card tone="paper" className="px-6 py-3">
-              <span className="ink-stroke-sm block text-[4.25rem] leading-none tracking-[0.18em] text-primary">{room.code}</span>
-            </Card>
-            <Pill tone="night">
-              <Icon name="share" className="size-5" />
-            </Pill>
-          </button>
-
-          <ul className="grid w-full max-w-xs grid-cols-2 gap-3" aria-label="Players">
-            {Array.from({ length: 4 }, (_, i) => {
-              const p = room.players[i];
-              if (!p) return <li key={i} className="h-20 rounded-toy border-[3px] border-dashed border-paper/25" aria-label="Empty seat" />;
-              const look = CHEF_LOOK[p.color];
-              return (
-                <li
-                  key={i}
-                  aria-label={`${look.name}${p.seat === room.hostSeat ? ', host' : ''}${p.ready ? ', ready' : ''}${p.connected ? '' : ', away'}`}
-                  className={`relative flex h-20 items-center justify-center rounded-toy border-[3px] border-ink text-4xl text-ink shadow-[0_5px_0_0_var(--color-ink)] ${p.connected ? '' : 'opacity-40'} ${p.seat === seat ? 'ring-[5px] ring-paper ring-offset-[3px] ring-offset-night' : ''}`}
-                  style={{ background: look.face }}
-                >
-                  {look.shape}
-                  {p.seat === room.hostSeat && <Icon name="crown" className="absolute left-2 top-1.5 size-6 text-ink" />}
-                  {p.ready && <Icon name="check" className="absolute bottom-1.5 right-2 size-6 text-ink" />}
-                </li>
-              );
-            })}
-          </ul>
-
-          <div className="flex gap-3.5" role="group" aria-label="Chef color">
-            {CHEF_COLORS.map((c) => (
-              <Swatch key={c} color={c} selected={me?.color === c} disabled={taken.has(c)} onPick={() => client?.color(c)} />
-            ))}
-          </div>
-
-          {isHost ? (
-            <>
-              <div className="flex gap-2.5" role="group" aria-label="Level">
-                {LEVEL_ORDER.map((id) => (
-                  <Button
-                    key={id}
-                    tone={id === levelId ? 'primary' : 'secondary'}
-                    onClick={() => setLevelId(id)}
-                    aria-pressed={id === levelId}
-                    aria-label={`Level ${id}`}
-                    className="!min-h-12 !w-12 !px-0"
-                  >
-                    {id}
-                  </Button>
-                ))}
-              </div>
-              <IconButton icon="play" tone="primary" diameter={104} disabled={!othersReady} onClick={() => client?.start(levelId)} aria-label="Start" />
-            </>
-          ) : (
-            <Button
-              tone={me?.ready ? 'good' : 'secondary'}
-              size="lg"
-              icon={me?.ready ? 'check' : undefined}
-              block
-              className="max-w-xs"
-              onClick={() => client?.ready(!me?.ready)}
-              aria-pressed={me?.ready ?? false}
-            >
-              {me?.ready ? 'Ready' : 'Ready?'}
-            </Button>
-          )}
-        </>
-      )}
-      </div>
-
-      {error && <Toast tone="alert">{ERROR_TEXT[error]}</Toast>}
+      {error && <Toast tone="red">{ERROR_TEXT[error]}</Toast>}
     </div>
   );
 }

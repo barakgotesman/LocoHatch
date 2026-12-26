@@ -1,31 +1,33 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { useMotion } from './motion';
 
-/** Colour roles for non-pressable plates (HUD stats, badges). */
-export type PlateTone = 'night' | 'primary' | 'alert' | 'paper' | 'accent';
+/** Colour roles for non-pressable tags (HUD stats, badges). */
+export type PlateTone = 'navy' | 'coral' | 'red' | 'stucco' | 'sea' | 'gold';
 
 const PLATE_VARS: Record<PlateTone, CSSProperties> = {
-  night: { '--face': 'var(--color-night-raised)', '--label': 'var(--color-paper)' } as CSSProperties,
-  primary: { '--face': 'var(--color-primary)', '--label': 'var(--color-ink)' } as CSSProperties,
-  alert: { '--face': 'var(--color-alert)', '--label': '#fff' } as CSSProperties,
-  paper: { '--face': 'var(--color-paper)', '--label': 'var(--color-ink)' } as CSSProperties,
-  accent: { '--face': 'var(--color-accent)', '--label': '#fff' } as CSSProperties,
+  navy: { '--face': 'var(--color-navy)', '--label': 'var(--color-stucco)' } as CSSProperties,
+  coral: { '--face': 'var(--color-coral)', '--label': 'var(--color-navy-deep)' } as CSSProperties,
+  red: { '--face': 'var(--color-red)', '--label': '#fff' } as CSSProperties,
+  stucco: { '--face': 'var(--color-stucco)', '--label': 'var(--color-navy)' } as CSSProperties,
+  sea: { '--face': 'var(--color-sea)', '--label': '#fff' } as CSSProperties,
+  gold: { '--face': 'var(--color-gold)', '--label': 'var(--color-navy-deep)' } as CSSProperties,
 };
 
 /**
- * A pill-shaped stat plate: icon plus a short value. Solid face and ink outline so it stays
- * legible over the busy 3D kitchen (no translucency, no blur).
+ * A stat tag: icon plus a short value on a solid balcony-shaped plate, so it stays legible over
+ * the busy 3D kitchen (no translucency, no blur).
  * @param props.tone - colour role
  * @param props.className - extra layout classes
- * @param props.label - accessible name for the whole plate (the value alone is meaningless)
+ * @param props.label - accessible name for the whole tag (the value alone is meaningless)
  * @param props.children - icon and value
  */
-export function Pill({ tone = 'night', className = '', label, children }: { tone?: PlateTone; className?: string; label?: string; children: ReactNode }) {
+export function Pill({ tone = 'navy', className = '', label, children }: { tone?: PlateTone; className?: string; label?: string; children: ReactNode }) {
   return (
     <div
       role={label ? 'status' : undefined}
       aria-label={label}
-      className={`plate inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-stat tabular ${className}`}
+      className={`tag inline-flex h-11 items-center gap-2 pl-3 pr-5 text-stat font-black tabular ${className}`}
       style={PLATE_VARS[tone]}
     >
       {children}
@@ -34,20 +36,21 @@ export function Pill({ tone = 'night', className = '', label, children }: { tone
 }
 
 /**
- * A raised panel: paper (tickets, receipts) or night (menus). Outlined and edged like the buttons.
- * @param props.tone - 'paper' or 'night'
+ * A raised panel: stucco (the default) or navy. One corner is rounded far more than the others,
+ * like the corner of a White City block.
+ * @param props.tone - 'stucco' or 'navy'
  * @param props.className - layout classes
  * @param props.children - content
  */
-export function Card({ tone = 'night', className = '', children }: { tone?: 'paper' | 'night'; className?: string; children: ReactNode }) {
-  const face = tone === 'paper' ? 'bg-paper text-ink' : 'bg-night-raised text-paper';
-  return <div className={`rounded-sheet border-[3px] border-ink shadow-[0_8px_0_0_var(--color-ink)] ${face} ${className}`}>{children}</div>;
+export function Card({ tone = 'stucco', className = '', children }: { tone?: 'stucco' | 'navy'; className?: string; children: ReactNode }) {
+  const face = tone === 'stucco' ? 'bg-stucco text-navy' : 'bg-navy text-stucco';
+  return <div className={`rounded-[14px] rounded-tr-[64px] shadow-[0_24px_40px_-16px_rgb(17_26_51/0.7)] ${face} ${className}`}>{children}</div>;
 }
 
 /**
- * Modal shell: dims the scene, traps nothing fancy but moves focus into the dialog on open so
- * keyboard and screen-reader users land on its first control, and closes on Escape.
- * `placement="bottom"` slides a sheet up from the thumb zone; `center` pops a panel in.
+ * Modal shell: dims the scene, moves focus into the dialog on open so keyboard and screen-reader
+ * users land on its first control, and closes on Escape.
+ * `placement="bottom"` slides a sheet up from the thumb zone; `center` lifts a panel in.
  * @param props.label - accessible name of the dialog
  * @param props.onClose - Escape / backdrop handler; omit for dialogs that must be answered
  * @param props.placement - where the panel sits
@@ -64,11 +67,12 @@ export function Modal({
   placement?: 'center' | 'bottom';
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Focus the first control so a keyboard or switch user can act without hunting for it.
-    ref.current?.querySelector<HTMLElement>('button, [href], input')?.focus({ preventScroll: true });
+    panel.current?.querySelector<HTMLElement>('button, [href], input')?.focus({ preventScroll: true });
     if (!onClose) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose();
@@ -77,21 +81,25 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  useMotion(root, (gsap) => {
+    gsap.from(root.current, { backgroundColor: 'rgb(17 26 51 / 0)', duration: 0.25 });
+    gsap.from(panel.current, {
+      ...(placement === 'bottom' ? { yPercent: 105 } : { y: 60, scale: 0.94, opacity: 0 }),
+      duration: 0.5,
+      ease: 'expo.out',
+    });
+  });
+
   return (
     <div
-      className={`absolute inset-0 z-20 flex animate-fade-in justify-center bg-night/75 px-4 ${placement === 'bottom' ? 'items-end' : 'items-center'}`}
+      ref={root}
+      className={`absolute inset-0 z-20 flex justify-center bg-[rgb(17_26_51/0.72)] px-4 ${placement === 'bottom' ? 'items-end' : 'items-center'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       onClick={(e) => {
         if (onClose && e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        className={`w-full max-w-sm ${placement === 'bottom' ? 'animate-sheet-up' : 'animate-pop-in'}`}
-      >
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} className="w-full max-w-sm">
         {children}
       </div>
     </div>
@@ -99,15 +107,18 @@ export function Modal({
 }
 
 /**
- * A short one-line notice (errors, "copied"). Pops in at the top of its container.
- * @param props.tone - 'alert' for errors (announced assertively), 'night' for info
+ * A short one-line notice (errors, "copied").
+ * @param props.tone - 'red' for errors (announced assertively), 'navy' for info
  * @param props.children - icon and a few words
  */
-export function Toast({ tone = 'night', children }: { tone?: 'alert' | 'night'; children: ReactNode }) {
+export function Toast({ tone = 'navy', children }: { tone?: 'red' | 'navy'; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMotion(ref, (gsap) => gsap.from(ref.current, { y: 40, opacity: 0, duration: 0.4, ease: 'back.out(1.6)' }));
   return (
     <div
-      role={tone === 'alert' ? 'alert' : 'status'}
-      className="plate inline-flex min-h-11 animate-pop-in items-center gap-2 rounded-full px-4 text-label"
+      ref={ref}
+      role={tone === 'red' ? 'alert' : 'status'}
+      className="tag inline-flex min-h-12 items-center gap-2 pl-4 pr-7 text-label font-black"
       style={PLATE_VARS[tone]}
     >
       {children}

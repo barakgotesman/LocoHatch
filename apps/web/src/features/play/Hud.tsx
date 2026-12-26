@@ -1,7 +1,9 @@
+import { useCallback, useRef, useState } from 'react';
 import { getRecipe } from '@loco/shared';
 import type { Ticket } from '@loco/shared';
-import { Icon, IconButton, IngredientIcon, Pill } from '../../components';
+import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
 import { useHud } from './hudStore';
+import type { Pop } from './hudStore';
 
 /** Fraction of patience left under which a ticket counts as urgent. Presentation threshold only. */
 const URGENT_FRAC = 0.25;
@@ -16,146 +18,282 @@ function clock(sec: number): string {
 }
 
 /**
- * One order card: a paper ticket with an icon strip of the recipe and a patience bar.
- * Status is never colour alone:
- *  - patience is a bar LENGTH that shrinks, split into notches so progress reads by count;
- *  - urgent tickets swing on their clip, swap the bar for a hazard-striped one and show an alert
- *    triangle (shape change);
- *  - the oldest ticket (serving it keeps the streak) is larger, has a thick yellow frame and a
- *    pennant tab pinned on top.
+ * One order: a slip hanging from the pass, with a coloured head band, an icon strip of the recipe
+ * and a patience bar. Status is never colour alone:
+ *  - patience is a bar LENGTH that shrinks, notched at thirds so it can be counted;
+ *  - urgent slips swing, swap the bar for a hazard-striped one and show an alert mark;
+ *  - the oldest slip (serving it keeps the streak) is larger and carries a crown on its band.
  * @param props.ticket - the order
  * @param props.oldest - whether it is the oldest open order
+ * @param props.leaving - the order is gone from the game and this is only its exit animation
+ * @param props.onGone - the exit animation finished
  */
-function TicketCard({ ticket, oldest }: { ticket: Ticket; oldest: boolean }) {
+function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldest: boolean; leaving: boolean; onGone: (id: number) => void }) {
   const recipe = getRecipe(ticket.recipeId);
   const frac = Math.max(0, Math.min(1, ticket.remainingTicks / ticket.patienceTicks));
-  const urgent = frac < URGENT_FRAC;
+  const urgent = frac < URGENT_FRAC && !leaving;
   const low = frac < 0.5;
   const iconSize = recipe.items.length > 3 ? 'size-6' : recipe.items.length > 2 ? 'size-7' : 'size-8';
-  const fill = urgent ? 'var(--color-alert)' : low ? 'var(--color-warn)' : 'var(--color-good)';
+  const fill = low ? 'var(--color-gold)' : 'var(--color-palm)';
+  const outer = useRef<HTMLLIElement>(null);
+  const slip = useRef<HTMLDivElement>(null);
+
+  useMotion(outer, (gsap) => {
+    gsap.from(outer.current, { y: -90, rotation: -10, transformOrigin: '50% 0', duration: 0.55, ease: 'back.out(1.5)' });
+  });
+
+  useMotion(
+    slip,
+    (gsap) => {
+      if (!urgent) return;
+      gsap.fromTo(slip.current, { rotation: -3.5 }, { rotation: 3.5, transformOrigin: '50% 0', duration: 0.22, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    },
+    [urgent],
+    { late: true },
+  );
+
+  // Served slips are whisked up through the hatch; lost ones shake and drop off the rail.
+  useMotion(
+    outer,
+    (gsap) => {
+      if (!leaving) return;
+      const lost = useHud.getState().pops.some((p) => p.kind === 'lost' && p.ticketId === ticket.id);
+      const done = { onComplete: () => onGone(ticket.id) };
+      if (lost) {
+        gsap
+          .timeline(done)
+          .to(outer.current, { x: 6, duration: 0.05, yoyo: true, repeat: 5 })
+          .to(outer.current, { y: 130, rotation: 24, opacity: 0, duration: 0.45, ease: 'power2.in' });
+      } else {
+        gsap
+          .timeline(done)
+          .fromTo('[data-stamp]', { opacity: 0, scale: 2.4 }, { opacity: 1, scale: 1, duration: 0.18, ease: 'power3.in' })
+          .to(outer.current, { y: -130, rotation: 8, opacity: 0, duration: 0.35, ease: 'back.in(1.6)' }, '+=0.12');
+      }
+    },
+    [leaving],
+  );
+
   return (
-    // Outer wrapper owns the drop-in, inner one owns the urgent swing: two animations on one
-    // element would fight over `transform`.
-    <li className="animate-ticket-in" aria-label={`${recipe.name}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}>
-      <div className={`relative origin-top ${urgent ? 'animate-wobble' : ''} ${oldest ? 'scale-[1.08]' : ''}`}>
-        {oldest && (
-          // Pennant pinned to the top edge: a shape cue for "serve this one first".
-          <svg viewBox="0 0 28 18" className="absolute -top-3.5 left-1/2 z-10 h-4 w-7 -translate-x-1/2" aria-hidden>
-            <path d="M2 2h24L14 16Z" fill="var(--color-primary)" stroke="var(--color-ink)" strokeWidth="3" strokeLinejoin="round" />
-          </svg>
-        )}
-        <div
-          className={`rounded-chip border-[3px] bg-paper px-2 pb-1.5 pt-1.5 text-ink shadow-[0_4px_0_0_var(--color-ink)] ${oldest ? 'border-ink ring-[3px] ring-primary' : 'border-ink'}`}
-        >
-          <div className="flex min-w-[72px] items-center justify-center gap-0.5">
-            {recipe.items.map((id, i) => (
-              <IngredientIcon key={i} id={id} className={iconSize} />
-            ))}
+    <li
+      ref={outer}
+      aria-hidden={leaving || undefined}
+      aria-label={leaving ? undefined : `${recipe.name}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
+    >
+      <div ref={slip} className={`relative origin-top ${oldest ? 'scale-[1.08]' : ''}`}>
+        <div className="overflow-hidden rounded-[6px] rounded-br-[22px] bg-stucco text-navy shadow-[0_10px_16px_-8px_rgb(17_26_51/0.75)]">
+          {/* Head band: coral with a crown for the order to serve first. */}
+          <div className={`flex h-4 items-center justify-center ${oldest ? 'bg-coral text-navy-deep' : 'bg-navy text-stucco'}`}>
+            {oldest ? <Icon name="crown" className="size-4" /> : <span className="size-1.5 rounded-full bg-stucco" />}
           </div>
-          <div className="mt-1.5 flex items-center gap-1">
-            {/* The bar: its width is the patience left. Urgent swaps to a hazard stripe. */}
-            <div className="relative h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-paper-shade">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${frac * 100}%`,
-                  background: urgent
-                    ? 'repeating-linear-gradient(135deg, var(--color-alert) 0 5px, var(--color-ink) 5px 9px)'
-                    : fill,
-                }}
-              />
-              {/* Notches at thirds so the remaining length can be counted, not just judged. */}
-              <span className="absolute inset-y-0 left-1/3 w-0.5 bg-ink/50" />
-              <span className="absolute inset-y-0 left-2/3 w-0.5 bg-ink/50" />
+          <div className="px-1.5 pb-2 pt-1">
+            <div className="flex min-w-[68px] items-center justify-center gap-0.5">
+              {recipe.items.map((id, i) => (
+                <IngredientIcon key={i} id={id} className={iconSize} />
+              ))}
             </div>
-            {urgent && <Icon name="alert" className="size-4 shrink-0 text-alert-edge" />}
+            <div className="mt-1.5 flex items-center gap-1">
+              <div className="relative h-2.5 flex-1 overflow-hidden bg-stucco-shade">
+                <div
+                  className="h-full"
+                  style={{
+                    width: `${frac * 100}%`,
+                    background: urgent ? 'repeating-linear-gradient(135deg, var(--color-red) 0 4px, var(--color-navy) 4px 7px)' : fill,
+                  }}
+                />
+                <span className="absolute inset-y-0 left-1/3 w-0.5 bg-stucco" />
+                <span className="absolute inset-y-0 left-2/3 w-0.5 bg-stucco" />
+              </div>
+              {urgent && <Icon name="alert" className="size-4 shrink-0 text-red" />}
+            </div>
           </div>
         </div>
+        {leaving && (
+          <span data-stamp className="absolute inset-0 grid place-items-center opacity-0" aria-hidden>
+            <span className="grid size-11 place-items-center rounded-full bg-palm text-stucco">
+              <Icon name="check" className="size-7" />
+            </span>
+          </span>
+        )}
       </div>
     </li>
   );
 }
 
 /**
- * Render a score pop-up's text, swapping the emoji the game sends for kit icons.
- * @param text - raw pop text such as "+120 x3 ✨" or the sad-face emoji
- * @returns icon-aware content
+ * The order rail. Orders that leave the game stay mounted just long enough to animate out; under
+ * reduced motion (or before GSAP has loaded) they are removed at once.
  */
-function PopText({ text }: { text: string }) {
-  if (text.includes('😞')) return <Icon name="sad" className="size-14" />;
-  const sparkle = text.includes('✨');
-  const label = text.replace('✨', '').trim();
+function TicketRail() {
+  const tickets = useHud((s) => s.tickets);
+  const [seen, setSeen] = useState(tickets);
+  const [leaving, setLeaving] = useState<Ticket[]>([]);
+  // Adjusting state during render (not in an effect) so a departing slip never unmounts for a frame.
+  if (seen !== tickets) {
+    setSeen(tickets);
+    const gone = seen.filter((old) => !tickets.some((t) => t.id === old.id));
+    if (gone.length > 0 && motion()) setLeaving((l) => [...l, ...gone.filter((g) => !l.some((x) => x.id === g.id))]);
+  }
+  const onGone = useCallback((id: number) => setLeaving((l) => l.filter((t) => t.id !== id)), []);
+  const ghosts = leaving.filter((g) => !tickets.some((t) => t.id === g.id));
+  const rail = [...tickets, ...ghosts].sort((a, b) => a.id - b.id);
   return (
-    <>
-      {label}
-      {sparkle && <Icon name="sparkle" className="ml-1 inline size-8 align-[-0.1em] text-paper" />}
-    </>
+    <ul className="flex min-h-[86px] items-start justify-center gap-2.5 pt-1" aria-label="Orders">
+      {rail.map((t) => (
+        <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} />
+      ))}
+    </ul>
   );
 }
 
 /**
- * Heads-up display over the 3D kitchen: ticket rail on top, score and combo bottom-left, timer and
- * Pause bottom-right (thumb zone), pop-ups and the countdown in the middle. Every
- * element sits on a solid outlined plate or ink-stroked type so it stays legible over any scene.
- * The layer ignores pointer events, except the pause button, so taps reach the kitchen.
+ * A short-lived pop-up over the kitchen: points for a served order, or a torn slip for a customer
+ * who gave up.
+ * @param props.pop - what happened
+ */
+function PopUp({ pop }: { pop: Pop }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMotion(ref, (gsap) => {
+    gsap
+      .timeline()
+      .from(ref.current, { scale: 0.3, opacity: 0, duration: 0.25, ease: 'back.out(2.4)' })
+      .to(ref.current, { y: -90, duration: 0.85, ease: 'power1.in' }, 0.2)
+      .to(ref.current, { opacity: 0, duration: 0.3 }, 0.75);
+  });
+  return (
+    <div ref={ref} className="absolute inset-x-0 top-1/4 flex flex-col items-center gap-1">
+      {pop.kind === 'served' ? (
+        <>
+          <span className="outlined text-[4.5rem] font-black leading-none text-stucco tabular">+{pop.points}</span>
+          {(pop.multiplier > 1 || pop.perfect) && (
+            <span className="tag flex h-10 items-center gap-1.5 pl-3 pr-5 text-stat font-black" style={{ background: 'var(--color-coral)', color: 'var(--color-navy-deep)' }}>
+              {pop.multiplier > 1 && `x${pop.multiplier}`}
+              {pop.perfect && <Icon name="sparkle" className="size-7" />}
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="grid size-20 place-items-center rounded-full bg-red text-white shadow-[0_10px_18px_-8px_rgb(17_26_51/0.8)]">
+          <Icon name="lost" className="size-12" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The 3-2-1 before a level: a numeral set in a coral sun.
+ * @param props.value - whole seconds left
+ */
+function Countdown({ value }: { value: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMotion(ref, (gsap) => {
+    gsap.from(ref.current, { scale: 1.7, opacity: 0, duration: 0.35, ease: 'expo.out' });
+  });
+  return (
+    <div className="absolute inset-0 grid place-items-center">
+      <div ref={ref} className="grid size-48 place-items-center rounded-full bg-coral shadow-[0_20px_40px_-12px_rgb(17_26_51/0.7)]">
+        <span className="-translate-y-2 text-giant font-black text-stucco" role="status" aria-label={`${value}`}>
+          {value}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Score, combo and clock. Each re-animates when its value changes.
  * @param props.onPause - opens the pause menu
  */
-export function Hud({ onPause }: { onPause: () => void }) {
-  const { tickets, score, streak, remainingSec, rush, countdown, pops } = useHud();
+function Corners({ onPause }: { onPause: () => void }) {
+  const score = useHud((s) => s.score);
+  const streak = useHud((s) => s.streak);
+  const remainingSec = useHud((s) => s.remainingSec);
+  const rush = useHud((s) => s.rush);
   const multiplier = Math.min(4, 1 + streak);
+  const comboRef = useRef<HTMLSpanElement>(null);
+  const scoreRef = useRef<HTMLSpanElement>(null);
+  const clockRef = useRef<HTMLDivElement>(null);
+
+  useMotion(
+    comboRef,
+    (gsap) => {
+      if (multiplier > 1) gsap.from(comboRef.current, { scale: 2.2, duration: 0.4, ease: 'back.out(2)' });
+    },
+    [multiplier],
+  );
+  useMotion(
+    scoreRef,
+    (gsap) => {
+      if (score > 0) gsap.from(scoreRef.current, { scale: 1.5, duration: 0.35, ease: 'back.out(2)' });
+    },
+    [score],
+  );
+  // Rush throbs; the tag's colour and its bolt icon change too, so motion is not the only cue.
+  useMotion(
+    clockRef,
+    (gsap) => {
+      if (rush) gsap.to(clockRef.current, { scale: 1.1, duration: 0.45, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    },
+    [rush],
+    { late: true },
+  );
+
   return (
-    <div
-      className="pointer-events-none absolute inset-0 flex flex-col items-center px-3"
-      style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
-    >
-      <ul className="flex min-h-[78px] items-start justify-center gap-2.5 pt-3" aria-label="Orders">
-        {tickets.map((t, i) => (
-          <TicketCard key={t.id} ticket={t} oldest={i === 0} />
-        ))}
-      </ul>
-
-      <div className="relative w-full flex-1">
-        {pops.map((p) => (
-          <div
-            key={p.id}
-            className="pop-float ink-stroke absolute left-1/2 top-1/3 whitespace-nowrap text-[2.5rem] leading-none text-primary"
-          >
-            <PopText text={p.text} />
-          </div>
-        ))}
-        {countdown > 0 && (
-          <div key={countdown} className="absolute inset-0 grid animate-count place-items-center">
-            <span className="ink-stroke text-giant text-primary" role="status" aria-label={`${countdown}`}>
-              {countdown}
-            </span>
-          </div>
-        )}
+    <div className="flex w-full items-end justify-between">
+      <div className="flex flex-col items-start gap-2.5">
+        <Pill tone={multiplier > 1 ? 'coral' : 'stucco'} label={`Combo times ${multiplier}`}>
+          <Icon name="flame" className={`size-6 ${multiplier > 1 ? '' : 'opacity-40'}`} />
+          <span ref={comboRef} className="inline-block">
+            x{multiplier}
+          </span>
+        </Pill>
+        <Pill label={`Score ${score}`} className="!h-14 !text-[2.25rem]">
+          <Icon name="star" className="size-6 text-gold" />
+          <span ref={scoreRef} className="inline-block min-w-[2ch] text-center">
+            {score}
+          </span>
+        </Pill>
       </div>
-
-      {/* Bottom corners, like the tickets' compact top rail: score and combo bottom-left, timer
-          above Pause bottom-right. Keeps the middle of the screen (the kitchen) clear, and Pause
-          stays under the thumb. */}
-      <div className="flex w-full items-end justify-between">
-        <div className="flex flex-col items-start gap-2.5">
-          {/* Keyed by the multiplier so every change remounts the number and replays the bump. */}
-          <Pill tone={multiplier > 1 ? 'primary' : 'night'} label={`Combo times ${multiplier}`}>
-            <Icon name="flame" className={`size-6 ${multiplier > 1 ? 'text-accent-edge' : 'text-paper/60'}`} />
-            <span key={multiplier} className={multiplier > 1 ? 'inline-block animate-bump' : 'inline-block'}>x{multiplier}</span>
-          </Pill>
-          <Pill label={`Score ${score}`}>
-            <Icon name="star" className="size-6 text-primary" />
-            <span className="min-w-[2ch] text-center">{score}</span>
-          </Pill>
-        </div>
-        <div className="flex flex-col items-end gap-3">
-          {/* Rush changes the plate's colour AND its shape: bolt icon in place of the clock, and a throb. */}
-          <Pill tone={rush ? 'alert' : 'night'} label={rush ? `Rush, ${clock(remainingSec)} left` : `${clock(remainingSec)} left`} className={rush ? 'animate-throb' : ''}>
+      <div className="flex flex-col items-end gap-3">
+        <div ref={clockRef}>
+          <Pill tone={rush ? 'red' : 'navy'} label={rush ? `Rush, ${clock(remainingSec)} left` : `${clock(remainingSec)} left`}>
             <Icon name={rush ? 'bolt' : 'clock'} className="size-6" />
             <span>{clock(remainingSec)}</span>
           </Pill>
-          <IconButton icon="pause" aria-label="Pause" diameter={64} onClick={onPause} className="pointer-events-auto" />
         </div>
+        <IconButton icon="pause" aria-label="Pause" diameter={64} onClick={onPause} className="pointer-events-auto" />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Heads-up display over the 3D kitchen: order rail on top, score and combo bottom-left, timer and
+ * Pause bottom-right (thumb zone), pop-ups and the countdown in the middle. Everything sits on a
+ * solid plate or edged type so it stays legible over any scene. The layer ignores pointer events,
+ * except the pause button, so taps reach the kitchen.
+ * @param props.onPause - opens the pause menu
+ */
+export function Hud({ onPause }: { onPause: () => void }) {
+  const countdown = useHud((s) => s.countdown);
+  const pops = useHud((s) => s.pops);
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 flex flex-col items-center px-3"
+      style={{ paddingTop: 'max(10px, env(safe-area-inset-top))', paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}
+    >
+      <TicketRail />
+
+      <div className="relative w-full flex-1">
+        {pops.map((p) => (
+          <PopUp key={p.id} pop={p} />
+        ))}
+        {countdown > 0 && <Countdown key={countdown} value={countdown} />}
+      </div>
+
+      {/* Bottom corners keep the middle of the screen (the kitchen) clear, Pause under the thumb. */}
+      <Corners onPause={onPause} />
     </div>
   );
 }

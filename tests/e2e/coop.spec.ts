@@ -3,7 +3,7 @@ import { tapStation } from './helpers';
 
 test('co-op: two phones create, join, start and each drive their own chef', async ({ browser }) => {
   // Two separate contexts, so each phone has its own saved player token.
-  const phone = { ...devices['Pixel 7'], baseURL: 'http://localhost:5173', reducedMotion: 'reduce' as const };
+  const phone = { ...devices['Pixel 7'], baseURL: process.env.E2E_WEB_URL ?? 'http://localhost:5173', reducedMotion: 'reduce' as const };
   const a = await (await browser.newContext(phone)).newPage();
   const b = await (await browser.newContext(phone)).newPage();
   const errors: string[] = [];
