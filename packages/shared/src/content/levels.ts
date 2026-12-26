@@ -89,8 +89,51 @@ export const LEVEL_2: LevelDef = {
   starScores: [600, 2400, 5000],
 };
 
+/**
+ * Level 3, Office Park: cheeseburger variants. Four dishes that share a base and differ by one
+ * topping, so the skill is reading the ticket, not new equipment.
+ */
+export const LEVEL_3: LevelDef = {
+  id: '3',
+  name: 'Office Park: Say Cheese',
+  cols: 7,
+  rows: 9,
+  stations: [
+    ...hatches([2, 3, 4]),
+    { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 1 }, ingredient: 'bun' },
+    { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'patty' },
+    { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'cheese' },
+    { id: 'crate-lettuce', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'lettuce' },
+    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 7 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 4 } },
+    { id: 'board-0', kind: 'board', pos: { x: 2, y: 8 } },
+    { id: 'board-1', kind: 'board', pos: { x: 4, y: 8 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 4 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 4 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 4 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 6, y: 7 } },
+  ],
+  chefSpawns: [
+    { x: 3, y: 6 },
+    { x: 2, y: 6 },
+    { x: 4, y: 6 },
+    { x: 1, y: 6 },
+  ],
+  durationSec: 150,
+  recipes: ['burger', 'cheeseburger', 'lettuceBurger', 'deluxe'],
+  patienceSec: 75,
+  firstTicketSec: 3,
+  spawnIntervalSec: 16,
+  rushSec: 30,
+  rushSpawnIntervalSec: 10,
+  maxOpenTickets: 3,
+  starScores: [700, 2600, 5400],
+};
+
 /** Campaign order. The home screen and "continue" walk this list. */
-export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1, LEVEL_2];
+export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1, LEVEL_2, LEVEL_3];
 
 export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));
 

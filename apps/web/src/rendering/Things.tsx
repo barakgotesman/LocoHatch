@@ -17,6 +17,14 @@ export function IngredientMesh({ item, y }: { item: IngredientItem; y: number })
           <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
         </mesh>
       );
+    case 'cheese':
+      // A square slice: the only square food, so it reads apart from the round toppings.
+      return (
+        <mesh position={[0, y + 0.025, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+          <boxGeometry args={[0.44, 0.05, 0.44]} />
+          <meshStandardMaterial color={FOOD.cheese} roughness={0.5} />
+        </mesh>
+      );
     case 'lettuce':
     case 'tomato': {
       const color = item.id === 'lettuce' ? FOOD.lettuce : FOOD.tomato;
@@ -59,6 +67,8 @@ export function itemHeight(item: IngredientItem): number {
   switch (item.id) {
     case 'bun':
       return 0.16;
+    case 'cheese':
+      return 0.05;
     case 'lettuce':
     case 'tomato':
       return item.chopped ? 0.06 : 0.4;

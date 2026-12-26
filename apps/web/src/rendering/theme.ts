@@ -28,6 +28,7 @@ export const FOOD = {
   plate: '#FFFFFF',
   lettuce: '#5FCB4E',
   tomato: '#E63B2E',
+  cheese: '#FFD23F',
 } as const;
 
 /** Per-kind station colors (steel, crate wood, etc.). */

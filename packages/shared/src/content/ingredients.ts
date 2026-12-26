@@ -5,6 +5,7 @@ export const INGREDIENTS: Record<string, IngredientDef> = {
   patty: { id: 'patty', name: 'Patty', cook: { cookSec: 5, burnSec: 11, perfectSec: 1.5 } },
   lettuce: { id: 'lettuce', name: 'Lettuce', chop: { chopSec: 2 } },
   tomato: { id: 'tomato', name: 'Tomato', chop: { chopSec: 2.5 } },
+  cheese: { id: 'cheese', name: 'Cheese' },
 };
 
 /**

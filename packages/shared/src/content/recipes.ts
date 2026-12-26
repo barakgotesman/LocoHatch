@@ -5,6 +5,9 @@ export const RECIPES: Record<string, RecipeDef> = {
   // Every extra prepared topping is worth more, since it costs a trip and some knife time.
   lettuceBurger: { id: 'lettuceBurger', name: 'Lettuce burger', items: ['bun', 'patty', 'lettuce'], value: 140 },
   tomatoBurger: { id: 'tomatoBurger', name: 'Tomato burger', items: ['bun', 'patty', 'tomato'], value: 140 },
+  // Cheese needs no prep, so it adds less than a chopped topping.
+  cheeseburger: { id: 'cheeseburger', name: 'Cheeseburger', items: ['bun', 'patty', 'cheese'], value: 120 },
+  deluxe: { id: 'deluxe', name: 'Deluxe', items: ['bun', 'patty', 'cheese', 'lettuce'], value: 170 },
 };
 
 /**
