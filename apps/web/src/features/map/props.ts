@@ -878,9 +878,13 @@ export function buildProps(slots: readonly MapSlot[], curve: THREE.CatmullRomCur
     // Bridge to the next region and the arch announcing this one.
     const next = spans[isl.stop + 1];
     if (next) bridge(rb.raw, slots, curve, bounds[1], next[0]);
-    const archZ = isl.stop === 0 ? padsHere[0]!.pos.z + 1.6 : bounds[0] - 0.35;
-    arch(rb.raw, signs, curve, slots, archZ, isl.stop);
-    ctx.placed.push({ x: 0, z: archZ, r: 0 });
+    // The first region has no arch: the road starts on its first token, so there is no stretch
+    // of road before it to span (sampling past the road's end would land the arch on the token).
+    if (isl.stop > 0) {
+      const archZ = bounds[0] - 0.35;
+      arch(rb.raw, signs, curve, slots, archZ, isl.stop);
+      ctx.placed.push({ x: 0, z: archZ, r: 0 });
+    }
 
     switch (stop.region) {
       case REGION.office: {

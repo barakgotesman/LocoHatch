@@ -39,7 +39,9 @@ export interface MapScreenProps {
  * with the level's stars and a big start button slides up.
  * @param props - see MapScreenProps
  */
-export function MapScreen({ onStart, onHome, revealLevelId = null }: MapScreenProps) {
+export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }: MapScreenProps) {
+  // Dev only: ?reveal=level-id previews the cloud reveal without having to earn the unlock.
+  const revealLevelId = revealProp ?? (import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reveal') : null);
   const progress = useMemo(loadProgress, []);
   const open = useMemo(() => unlockedLevels(progress), [progress]);
   const [revealing, setRevealing] = useState(() => revealLevelId !== null && open.has(revealLevelId));

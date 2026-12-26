@@ -253,7 +253,6 @@ export function Tokens({
     if (p.instanceColor) p.instanceColor.needsUpdate = true;
     if (st.instanceColor) st.instanceColor.needsUpdate = true;
     // isOpen and starsOf only read `open` and `progress`, which are listed here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots, open, progress, faceGeo]);
 
   useFrame(({ clock }) => {
@@ -569,7 +568,7 @@ export function Truck({
       onArrive(targetIndex);
     }
   });
-  return <mesh ref={ref} geometry={geometry} material={glossMat} scale={1.0} rotation-order="YXZ" raycast={() => null} />;
+  return <mesh ref={ref} geometry={geometry} material={glossMat} scale={0.88} rotation-order="YXZ" raycast={() => null} />;
 }
 
 /**
