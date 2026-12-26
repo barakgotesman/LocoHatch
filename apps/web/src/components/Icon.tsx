@@ -1,0 +1,120 @@
+import type { ReactNode } from 'react';
+
+/** Star outline shared by the Icon set and the Stars component (32 x 32 box). */
+export const STAR_PATH = 'M16 3 L19.9 11.7 L29.3 12.7 L22.3 19 L24.2 28.3 L16 23.6 L7.8 28.3 L9.7 19 L2.7 12.7 L12.1 11.7Z';
+
+/**
+ * Interface glyphs, drawn for this game rather than taken from emoji, so they render the same on
+ * every phone and match the chunky outlined look. All use currentColor, so a button's label colour
+ * colours its icon too. Drawn on a 32 x 32 grid with round joins and thick strokes.
+ */
+const GLYPHS = {
+  play: <path d="M11 7.5v17a1.5 1.5 0 0 0 2.3 1.3l12.6-8.5a1.6 1.6 0 0 0 0-2.6L13.3 6.2A1.5 1.5 0 0 0 11 7.5Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+  pause: (
+    <g fill="currentColor">
+      <rect x="7.5" y="6" width="6.5" height="20" rx="2.5" />
+      <rect x="18" y="6" width="6.5" height="20" rx="2.5" />
+    </g>
+  ),
+  restart: (
+    <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M25 16a9 9 0 1 1-3.2-6.9" />
+      <path d="M23.5 4.5v5.5h-5.5" />
+    </g>
+  ),
+  home: <path d="M5 15.5 16 6l11 9.5V26a1.5 1.5 0 0 1-1.5 1.5H20V20h-8v7.5H6.5A1.5 1.5 0 0 1 5 26Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+  map: (
+    <g stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
+      <path d="M4 8.5 11 6l10 3 7-2.5v17L21 26l-10-3-7 2.5Z" fill="currentColor" fillOpacity="0.25" />
+      <path d="M11 6v17M21 9v17" fill="none" />
+    </g>
+  ),
+  soundOn: (
+    <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 12.5h5l7-6v19l-7-6h-5Z" fill="currentColor" strokeWidth="2" />
+      <path d="M21 11.5a6 6 0 0 1 0 9M24.5 8a11 11 0 0 1 0 16" fill="none" strokeWidth="3" />
+    </g>
+  ),
+  soundOff: (
+    <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 12.5h5l7-6v19l-7-6h-5Z" fill="currentColor" strokeWidth="2" />
+      <path d="m21 12 7 8M28 12l-7 8" fill="none" strokeWidth="3.5" />
+    </g>
+  ),
+  share: (
+    <g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 4v15M10 9.5 16 4l6 5.5" />
+      <path d="M8 15H6.5v11.5h19V15H24" />
+    </g>
+  ),
+  back: <path d="M19 6 9 16l10 10M10 16h16" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />,
+  next: <path d="M13 6l10 10-10 10M22 16H6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />,
+  plus: <path d="M16 6v20M6 16h20" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />,
+  check: <path d="m6 16.5 6.5 6.5L26 9" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />,
+  star: <path d={STAR_PATH} fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+  flame: (
+    <path
+      d="M16 3c1 5 7 7.5 7 15a7 7 0 0 1-14 0c0-3.5 1.6-5.6 3.3-7.2.3 2.4 1.3 3.8 2.7 4.4C14.6 11 14 7 16 3Z"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+  ),
+  clock: (
+    <g stroke="currentColor" strokeLinecap="round">
+      <circle cx="16" cy="17" r="11" fill="none" strokeWidth="3.5" />
+      <path d="M16 11v6l4 3M12.5 3.5h7" fill="none" strokeWidth="3.5" strokeLinejoin="round" />
+    </g>
+  ),
+  bolt: <path d="M18.5 3 7 18h7.5L12.5 29 25 13h-7.5Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />,
+  crown: <path d="m4 11 6 5 6-9 6 9 6-5-2.5 14h-19Z" fill="currentColor" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />,
+  together: (
+    <g fill="currentColor">
+      <circle cx="11" cy="10" r="4.5" />
+      <circle cx="22" cy="11.5" r="3.8" />
+      <path d="M3 26c0-5 3.5-8.5 8-8.5s8 3.5 8 8.5Z" />
+      <path d="M17.5 18.5c1.2-.9 2.8-1.5 4.5-1.5 4 0 7 3 7 7.5v1.5h-8.4c0-3-1.1-5.6-3.1-7.5Z" />
+    </g>
+  ),
+  sad: (
+    <g stroke="currentColor" strokeLinecap="round">
+      <circle cx="16" cy="16" r="12" fill="none" strokeWidth="3.5" />
+      <circle cx="11.5" cy="13" r="1" fill="currentColor" strokeWidth="2.5" />
+      <circle cx="20.5" cy="13" r="1" fill="currentColor" strokeWidth="2.5" />
+      <path d="M10.5 22c3-3 8-3 11 0" fill="none" strokeWidth="3" />
+    </g>
+  ),
+  sparkle: (
+    <path
+      d="M16 3c.9 6.4 3.6 9.1 10 10-6.4.9-9.1 3.6-10 10-.9-6.4-3.6-9.1-10-10 6.4-.9 9.1-3.6 10-10ZM25 20c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4Z"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+  ),
+  alert: (
+    <g fill="currentColor">
+      <rect x="13" y="4" width="6" height="16" rx="3" />
+      <circle cx="16" cy="25.5" r="3.2" />
+    </g>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof GLYPHS;
+
+/**
+ * One interface glyph. Decorative by default (hidden from screen readers), because the control
+ * around it carries the accessible name.
+ * @param props.name - which glyph
+ * @param props.className - size and colour classes (defaults to 1em square)
+ * @param props.label - give the icon its own accessible name when it stands alone
+ */
+export function Icon({ name, className = 'size-[1em]', label }: { name: IconName; className?: string; label?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={`shrink-0 ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {GLYPHS[name]}
+    </svg>
+  );
+}
