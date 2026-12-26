@@ -2,7 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { gapToNextStar, starsFor } from '@loco/shared';
 import type { GameEvent, GameState } from '@loco/shared';
 import { GameScene } from '../../rendering/Scene';
-import { eventFeedback, setSoundOn } from '../../services/feedback';
+import {
+  countdownFeedback,
+  duckMusic,
+  eventFeedback,
+  playMusic,
+  setLoopsMuted,
+  setMusicRush,
+  setSoundOn,
+  stopAllLoops,
+  stopMusic,
+} from '../../services/feedback';
 import { loadProgress, recordResult, saveSoundSetting } from '../../storage/progress';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
@@ -40,8 +50,12 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
     const hud = useHud.getState();
     hud.reset();
     setSoundOn(sound);
+    playMusic('play');
     host.onTick = (state: GameState, events: GameEvent[]) => {
       hud.sync(state, host.level, host.countdownMs);
+      const synced = useHud.getState();
+      setMusicRush(synced.rush);
+      countdownFeedback(synced.countdown);
       for (const e of events) {
         eventFeedback(e);
         if (e.type === 'served') hud.addPop(`+${e.points}${e.multiplier > 1 ? ` x${e.multiplier}` : ''}${e.perfect ? ' ✨' : ''}`);
@@ -67,6 +81,8 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
 
   const setPaused = (value: boolean) => {
     host.paused = value;
+    duckMusic(value);
+    setLoopsMuted(value);
     useHud.getState().setPaused(value);
   };
 
@@ -124,5 +140,13 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
  */
 export function PlayScreen({ levelId, onExit }: { levelId: string; onExit: () => void }) {
   const [run, setRun] = useState(0);
+  // Leaving play silences the level: its music and any grill or fryer loops still running.
+  useEffect(
+    () => () => {
+      stopMusic();
+      stopAllLoops();
+    },
+    [],
+  );
   return <PlayRun key={run} levelId={levelId} onRetry={() => setRun((r) => r + 1)} onExit={onExit} />;
 }

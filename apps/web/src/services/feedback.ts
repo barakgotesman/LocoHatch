@@ -167,12 +167,8 @@ export function eventFeedback(event: GameEvent): void {
     case 'levelEnd':
       playStinger(event.stars);
       return;
-    default: {
-      // Events the engine does not emit yet (e.g. the chef dash) are matched by name, so they
-      // sound as soon as the engine adds them without another change here.
-      const type = (event as { type: string }).type;
-      if (type === 'dashed') sfx('dash');
+    case 'dashed':
+      sfx('dash');
       return;
-    }
   }
 }
