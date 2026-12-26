@@ -8,6 +8,8 @@ import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
 import { ACTIVE_THEME as THEME } from './theme';
+import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
+import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
 import { DevHooks } from './DevHooks';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
@@ -18,7 +20,7 @@ import { StationSigns } from './models/signs';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
-import { ChopBar, CookBar, ThingMesh } from './Things';
+import { ChopBar, CookBar } from './Things';
 
 const HOLD_MS = 450;
 /**
@@ -144,7 +146,7 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
       />
       <group position={[0, height + 0.03, 0]} raycast={() => null}>
         {def.kind === STATION.crate && def.ingredient && <CrateContents ingredient={def.ingredient} />}
-        {st?.thing && <ThingMesh thing={st.thing} />}
+        {st?.thing && <StationItem host={host} def={def} thing={st.thing} />}
       </group>
       {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
         <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />
@@ -173,7 +175,7 @@ function Stations({ host, onTap }: { host: GameHost; onTap: (def: StationDef) =>
 }
 
 /**
- * The player's chef: smooth movement, walking bob, held item, queue dots, long-press to clear.
+ * The player's chef: movement and body motion (see animations), held item, queue dots.
  * @param props.host - running game
  * @param props.id - chef index
  */
@@ -181,24 +183,9 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
   useHud((s) => s.tick);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const last = useRef({ x: 0, y: 0 });
-  const heading = useRef(0);
+  const carry = useRef<THREE.Group>(null);
   const chef = host.state.chefs[id];
-
-  useFrame(({ clock }) => {
-    const g = group.current;
-    if (!g) return;
-    const p = host.chefPos(id);
-    const dx = p.x - last.current.x;
-    const dy = p.y - last.current.y;
-    const moving = Math.hypot(dx, dy) > 0.002;
-    if (moving) heading.current = Math.atan2(dx, dy);
-    last.current = p;
-    g.position.set(p.x, 0, p.y);
-    // Ease the turn so the chef does not snap between headings.
-    g.rotation.y += Math.atan2(Math.sin(heading.current - g.rotation.y), Math.cos(heading.current - g.rotation.y)) * 0.25;
-    if (body.current) body.current.position.y = moving ? Math.abs(Math.sin(clock.elapsedTime * 14)) * 0.07 : 0;
-  });
+  useChefMotion(host, id, group, body, carry);
 
   if (!chef) return null;
   return (
@@ -208,8 +195,8 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
         <mesh geometry={chefGeometry(CHEF_COLORS[id % CHEF_COLORS.length]!)} material={matteMat} castShadow raycast={() => null} />
       </group>
       {chef.held && (
-        <group position={[0, 1.6, 0]} raycast={() => null}>
-          <ThingMesh thing={chef.held} />
+        <group ref={carry} position={[0, 1.6, 0]} raycast={() => null}>
+          <HeldItem host={host} chefId={id} thing={chef.held} />
         </group>
       )}
       {/* In co-op, a ring under your own chef (a shape cue, not only colour) shows which one you drive. */}
@@ -231,38 +218,52 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
 
 /**
  * Customers lined up outside the hatch, one per open ticket, so waiting has a face.
- * @param props.level - level (for hatch x positions)
+ * @param props.host - running game (for arrivals and hatch positions)
  */
-function Customers({ level }: { level: LevelDef }) {
+function Customers({ host }: { host: GameHost }) {
   const tickets = useHud((s) => s.tickets);
-  const hatchXs = level.stations.filter((s) => s.kind === STATION.hatch).map((s) => s.pos.x);
   const refs = useRef<(THREE.Group | null)[]>([]);
   const reduced = usePrefersReducedMotion();
   useFrame(({ clock }) => {
     // Idle shifting in line; held still for players who prefer reduced motion.
     refs.current.forEach((g, i) => {
-      if (g) g.position.y = reduced ? 0 : Math.abs(Math.sin(clock.elapsedTime * 2 + i * 1.7)) * 0.04;
+      if (!g) return;
+      g.position.y = reduced ? 0 : Math.abs(Math.sin(clock.elapsedTime * 2 + i * 1.7)) * 0.04;
+      const ticket = tickets[i];
+      if (ticket) g.position.z = arrivalOffset(host, ticket.id, reduced);
     });
   });
   return (
     <>
-      {tickets.map((t, i) => {
-        const x = hatchXs[i % hatchXs.length] ?? 3;
-        return (
-          <group key={t.id} position={[x, 0, -2.3]}>
-            <group ref={(el) => (refs.current[i] = el)}>
-              <mesh
-                geometry={customerGeometry(CUSTOMER_COATS[t.id % CUSTOMER_COATS.length]!, CUSTOMER_HAIR[t.id % CUSTOMER_HAIR.length]!)}
-                material={matteMat}
-                castShadow
-                raycast={() => null}
-              />
-            </group>
+      {tickets.map((t, i) => (
+        <group key={t.id} position={[slotX(host.level, i), 0, CUSTOMER_Z]}>
+          <group ref={(el) => (refs.current[i] = el)}>
+            <mesh geometry={customerModel(t.id)} material={matteMat} castShadow raycast={() => null} />
           </group>
-        );
-      })}
+        </group>
+      ))}
     </>
   );
+}
+
+/**
+ * The model of the customer who placed a ticket.
+ * @param ticketId - its order
+ * @returns the shared geometry
+ */
+function customerModel(ticketId: number) {
+  return customerGeometry(CUSTOMER_COATS[ticketId % CUSTOMER_COATS.length]!, CUSTOMER_HAIR[ticketId % CUSTOMER_HAIR.length]!);
+}
+
+/**
+ * Where a place in the queue is: one per hatch tile.
+ * @param level - level layout
+ * @param slot - ticket index
+ * @returns x in tiles
+ */
+function slotX(level: LevelDef, slot: number): number {
+  const xs = level.stations.filter((s) => s.kind === STATION.hatch).map((s) => s.pos.x);
+  return xs[slot % xs.length] ?? 3;
 }
 
 /**
@@ -355,7 +356,8 @@ export function GameScene({ host }: { host: GameHost }) {
         <Chef key={c.id} host={host} id={c.id} />
       ))}
       <ChefLongPress host={host} id={host.seat} />
-      <Customers level={level} />
+      <Customers host={host} />
+      <AnimationLayer host={host} customerModel={customerModel} slotX={(slot) => slotX(level, slot)} />
       {markers.map((m) => (
         <Marker key={m.id} x={m.x} z={m.z} onDone={() => setMarkers((all) => all.filter((o) => o.id !== m.id))} />
       ))}
