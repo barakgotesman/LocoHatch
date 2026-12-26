@@ -2,6 +2,30 @@ import { TICK_MS, createGame, getLevel, step } from '@loco/shared';
 import type { Command, GameEvent, GameState, LevelDef, Vec } from '@loco/shared';
 
 const COUNTDOWN_MS = 3000;
+
+/**
+ * What the play screen, HUD and 3D scene need from a running game, whether the engine runs in
+ * this browser (solo) or on the co-op server. Renderers depend on this, never on a concrete host.
+ */
+export interface GameHost {
+  readonly level: LevelDef;
+  /** Latest known engine state. */
+  readonly state: GameState;
+  countdownMs: number;
+  /** Solo pauses the game; co-op only pauses this phone's input (the server keeps running). */
+  paused: boolean;
+  /** Called after every state change with the events that came with it. */
+  onTick: (state: GameState, events: GameEvent[]) => void;
+  /** Intents not yet handed to the engine or server. */
+  readonly pendingCount: number;
+  /** True while the player can act. */
+  readonly running: boolean;
+  /** Which chef this phone drives. */
+  readonly seat: number;
+  send(command: Command): void;
+  update(dtMs: number): void;
+  chefPos(chefId: number): Vec;
+}
 /** Longest real time we will catch up in one frame, so a backgrounded tab does not fast-forward. */
 const MAX_FRAME_MS = 250;
 
@@ -9,7 +33,9 @@ const MAX_FRAME_MS = 250;
  * Runs the engine in the browser (solo play). It owns the clock: real time is accumulated and
  * the engine is stepped in fixed TICK_MS slices, so solo behaves exactly like the future server.
  */
-export class LocalHost {
+export class LocalHost implements GameHost {
+  /** Solo always drives chef 0. */
+  readonly seat = 0;
   readonly level: LevelDef;
   state: GameState;
   /** State one tick ago, kept so the renderer can interpolate between ticks. */
