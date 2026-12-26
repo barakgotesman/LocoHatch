@@ -1,27 +1,33 @@
 import * as THREE from 'three';
 import { LEVEL_ORDER } from '@loco/shared';
+import { GROUND } from './mapMaterials';
+import type { GroundKind } from './mapMaterials';
 
-/** Roadside prop kinds, one per stop of the road trip. */
-export const MAP_PROP = {
-  tree: 'tree',
-  umbrella: 'umbrella',
-  lantern: 'lantern',
-  flag: 'flag',
-} as const;
-export type MapPropKind = (typeof MAP_PROP)[keyof typeof MAP_PROP];
+/** Region identities; each one has its own props in props.ts. */
+export const REGION = { office: 'office', beach: 'beach', market: 'market', festival: 'festival' } as const;
+export type RegionKind = (typeof REGION)[keyof typeof REGION];
 
 /** One stop of the road trip (spec section 4). Presentation only: rules never read this. */
 export interface MapStop {
-  /** Roadside sign, drawn as an emoji sprite (no text). */
+  region: RegionKind;
+  /** Arch sign over the road at the region entrance, drawn as an emoji (no text). */
   sign: string;
   /** Number of level slots in this stop. */
   levels: number;
-  /** Ground color of this stretch of road. */
-  ground: string;
-  /** Pad color for the stop's levels. */
+  /** Ground pattern (see mapMaterials). */
+  ground: GroundKind;
+  /** Ground top color. */
+  top: string;
+  /** Lighter bevel lip around the top edge. */
+  lip: string;
+  /** Cliff strata from top to bottom. */
+  strata: readonly [string, string, string];
+  /** Height of the region's plateau; steps between regions make the diorama read as terrain. */
+  height: number;
+  /** Token body color for the stop's levels. */
   pad: string;
-  /** Instanced decoration along the road. */
-  prop: MapPropKind;
+  /** Accent for arches, bunting and trims. */
+  accent: string;
 }
 
 /**
@@ -29,10 +35,10 @@ export interface MapStop {
  * "coming soon" and always stay under clouds.
  */
 export const STOPS: readonly MapStop[] = [
-  { sign: '🏢', levels: 4, ground: '#86C66B', pad: '#FFC857', prop: MAP_PROP.tree },
-  { sign: '🏖️', levels: 4, ground: '#F2D59B', pad: '#4DC3D9', prop: MAP_PROP.umbrella },
-  { sign: '🏮', levels: 3, ground: '#4A3F7A', pad: '#FF7A59', prop: MAP_PROP.lantern },
-  { sign: '🎡', levels: 1, ground: '#E99BC0', pad: '#B57BFF', prop: MAP_PROP.flag },
+  { region: REGION.office, sign: '🏢', levels: 4, ground: GROUND.lawn, top: '#7DD957', lip: '#A6EC6E', strata: ['#C98A4B', '#A8693A', '#8A5A3C'], height: 0, pad: '#FFB72B', accent: '#2F7BFF' },
+  { region: REGION.beach, sign: '🏖️', levels: 4, ground: GROUND.sand, top: '#FFE19A', lip: '#FFF0C4', strata: ['#F2BE6E', '#E09A55', '#C77C48'], height: -0.28, pad: '#2EC5E6', accent: '#FF5E7E' },
+  { region: REGION.market, sign: '🏮', levels: 3, ground: GROUND.cobble, top: '#8A73E0', lip: '#AE9BF5', strata: ['#6A54C2', '#55409F', '#433284'], height: 0.22, pad: '#FF7A45', accent: '#FFCB3D' },
+  { region: REGION.festival, sign: '🎡', levels: 1, ground: GROUND.meadow, top: '#62E0B0', lip: '#9BF2CF', strata: ['#3FBF95', '#2E9E86', '#2A7F7A'], height: 0.46, pad: '#C66BFF', accent: '#FF4FA0' },
 ];
 
 /** Total pads on the map. */
@@ -40,7 +46,52 @@ export const SLOT_COUNT = STOPS.reduce((n, s) => n + s.levels, 0);
 /** Distance between consecutive pads along -z. */
 export const PAD_SPACING = 2.7;
 /** How far the road swings left and right. */
-const ROAD_SWING = 2.1;
+const ROAD_SWING = 1.9;
+/** Level of the sea around the islands. */
+export const WATER_Y = -0.8;
+/** Ground extends this far before the first pad and after the last. */
+export const GROUND_MARGIN = 7;
+/** Width of the water channel between two regions (the road crosses it on a bridge). */
+export const CHANNEL = 0.9;
+
+/**
+ * Near and far z of each region's island, split halfway between the regions' outer pads.
+ * @param slots - pads
+ * @returns one [zNear, zFar] pair per stop (zNear > zFar, the road climbs toward -z)
+ */
+export function regionSpans(slots: readonly MapSlot[]): [number, number][] {
+  const spans: [number, number][] = [];
+  let first = 0;
+  STOPS.forEach((stop, si) => {
+    const last = first + stop.levels - 1;
+    const near = si === 0 ? slots[first]!.pos.z + GROUND_MARGIN : (slots[first - 1]!.pos.z + slots[first]!.pos.z) / 2 - CHANNEL / 2;
+    const far = si === STOPS.length - 1 ? slots[last]!.pos.z - GROUND_MARGIN : (slots[last]!.pos.z + slots[last + 1]!.pos.z) / 2 + CHANNEL / 2;
+    spans.push([near, far]);
+    first = last + 1;
+  });
+  return spans;
+}
+
+/**
+ * Ground height under a point of the road: the region plateau, easing across a channel's bridge.
+ * @param slots - pads
+ * @param z - world z
+ * @returns height
+ */
+export function heightAt(slots: readonly MapSlot[], z: number): number {
+  const spans = regionSpans(slots);
+  for (let i = 0; i < spans.length; i++) {
+    const [near, far] = spans[i]!;
+    if (z <= near && z >= far) return STOPS[i]!.height;
+    const next = spans[i + 1];
+    if (next && z < far && z > next[0]) {
+      // Over the water: a smooth ramp from one plateau to the next.
+      const t = THREE.MathUtils.smoothstep((far - z) / (far - next[0]), 0, 1);
+      return THREE.MathUtils.lerp(STOPS[i]!.height, STOPS[i + 1]!.height, t);
+    }
+  }
+  return z > spans[0]![0] ? STOPS[0]!.height : STOPS.at(-1)!.height;
+}
 
 /** One pad on the map. */
 export interface MapSlot {
@@ -64,7 +115,7 @@ export function buildSlots(): MapSlot[] {
   STOPS.forEach((stop, stopIndex) => {
     for (let i = 0; i < stop.levels; i++, index++) {
       const x = Math.sin(index * 0.95 + 0.3) * ROAD_SWING;
-      slots.push({ index, levelId: LEVEL_ORDER[index] ?? null, stop: stopIndex, pos: new THREE.Vector3(x, 0, -index * PAD_SPACING) });
+      slots.push({ index, levelId: LEVEL_ORDER[index] ?? null, stop: stopIndex, pos: new THREE.Vector3(x, stop.height, -index * PAD_SPACING) });
     }
   });
   return slots;
