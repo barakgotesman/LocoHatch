@@ -5,15 +5,15 @@ Mobile-first, browser-based co-op cooking game set inside a food truck. Portrait
 **Full game design: [docs/spec.md](docs/spec.md).** Read the relevant section before building any gameplay, screen or visual. Settled and open decisions are in spec section 10 and `docs/decisions/`.
 
 ## Status
-- **Current milestone: M0** (repo, tooling, empty deploys). No code yet. Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
+- **Current milestone: M1** (grey-box solo). M0 scaffold is done and runs locally; the Vercel and Railway deploys are not set up yet (ask the user before deploying). Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
 - Next: M1 grey-box solo level 1. It is the go/no-go for tap-to-queue controls, so feel on a real phone matters more than features.
 - Update this section when a milestone is done.
 
 ## Stack
-React + TypeScript + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). pnpm workspaces monorepo.
+React + TypeScript (pinned to 6.x until typescript-eslint supports 7) + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). pnpm workspaces monorepo.
 
 ## Commands
-_Fill in at M0 once scaffolded: install, dev (web + api), typecheck, lint, test, test:fast, e2e, build._
+`pnpm dev` (web, LAN-reachable for phone testing) · `pnpm dev:api` · `pnpm typecheck` · `pnpm lint` · `pnpm test` / `pnpm test:fast` (engine only) · `pnpm e2e` · `pnpm build`. Details in README.
 
 ## Layout
 ```
