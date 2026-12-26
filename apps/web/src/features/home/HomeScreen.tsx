@@ -35,6 +35,21 @@ function StringLights() {
 }
 
 /**
+ * A crescent moon and a few stars in the sky above the logo, so the night is not an empty field.
+ * Stars twinkle (off under reduced motion).
+ */
+function Moon() {
+  return (
+    <svg viewBox="0 0 120 80" className="pointer-events-none absolute right-1 top-2 w-24" aria-hidden>
+      <path d="M78 10a30 30 0 1 0 24 42A25 25 0 0 1 78 10Z" fill="#ffe7a8" stroke="#1b1433" strokeWidth="4" strokeLinejoin="round" />
+      {[[16, 22], [40, 8], [24, 56]].map(([x, y], i) => (
+        <path key={i} className="animate-twinkle" style={{ animationDelay: `${i * 500}ms` }} d={`M${x} ${y - 6}l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z`} fill="#fff8ea" />
+      ))}
+    </svg>
+  );
+}
+
+/**
  * Title screen: the sign-painted logo, the truck with Play sitting in its open hatch, total stars,
  * a sound toggle, and the co-op entry. Levels are picked on the map after Play.
  * @param props.onPlay - open the road-trip map
@@ -73,8 +88,12 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
         <IconButton icon={sound ? 'soundOn' : 'soundOff'} aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
       </div>
 
+      {/* Logo and truck share one vertically centred group, so no empty band opens between them
+          on tall phones: the spare height goes above and below the group instead. */}
+      <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center gap-2 pt-16">
+      <Moon />
       {/* Logo: LOCO in trim-yellow letters, HATCH on a tilted pink sign board. */}
-      <h1 className="relative z-10 mt-6 flex animate-pop-in flex-col items-center" aria-label="Loco Hatch">
+      <h1 className="relative flex animate-pop-in flex-col items-center" aria-label="Loco Hatch">
         <span className="ink-stroke text-[6.5rem] leading-[0.85] tracking-[-0.02em] text-primary" aria-hidden>
           LOCO
         </span>
@@ -87,7 +106,7 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
       </h1>
 
       {/* The truck, with Play set into its open hatch. */}
-      <div className="relative z-10 mt-auto w-full max-w-[360px]">
+      <div className="relative w-full max-w-[400px]">
         <TruckArt className="w-full animate-rise-in" />
         {/* The entrance animates this wrapper, not the button: a held animation transform would
             override the button's own press-down transform. */}
@@ -105,14 +124,17 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
           />
         </div>
       </div>
+      </div>
 
-      <div className="relative z-10 mt-6 w-full max-w-[300px] animate-rise-in [animation-delay:220ms]">
+      <div className="relative z-10 mt-4 w-full max-w-[300px] animate-rise-in [animation-delay:220ms]">
         <Button
           tone="truck"
           size="lg"
           icon="together"
           block
-          disabled={!onCoop}
+          // Inviting even before co-op is wired: aria-disabled keeps the bright toy face (a native
+          // disabled attribute would grey it out) while screen readers still hear it is unavailable.
+          aria-disabled={!onCoop}
           onClick={() => {
             unlockAudio();
             onCoop?.();
