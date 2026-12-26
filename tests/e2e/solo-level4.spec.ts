@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { tapStation } from './helpers';
+import { openLevel, tapStation } from './helpers';
 
 test('solo level 4: fries and a patty cook side by side', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Level 4' }).click();
+  await openLevel(page, 4);
   await page.waitForFunction(() => window.__loco?.host.running === true, null, { timeout: 15_000 });
 
   await tapStation(page, 'crate-fries');

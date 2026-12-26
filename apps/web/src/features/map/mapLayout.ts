@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { LEVEL_ORDER } from '@loco/shared';
-import type { Progress } from '../../storage/progress';
 
 /** Roadside prop kinds, one per stop of the road trip. */
 export const MAP_PROP = {
@@ -42,10 +41,6 @@ export const SLOT_COUNT = STOPS.reduce((n, s) => n + s.levels, 0);
 export const PAD_SPACING = 2.7;
 /** How far the road swings left and right. */
 const ROAD_SWING = 2.1;
-
-/** Dev-only URL switch that opens every level, for phone testing. */
-export const UNLOCK_PARAM = 'unlock';
-export const UNLOCK_ALL = 'all';
 
 /** One pad on the map. */
 export interface MapSlot {
@@ -95,45 +90,6 @@ export function padT(index: number): number {
   return SLOT_COUNT > 1 ? index / (SLOT_COUNT - 1) : 0;
 }
 
-/**
- * Whether the dev-only "open everything" switch is on.
- * @returns true only in dev builds with ?unlock=all
- */
-function unlockAllRequested(): boolean {
-  return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get(UNLOCK_PARAM) === UNLOCK_ALL;
-}
-
-/**
- * Open levels: the first is always open; each next one opens once the previous has a star.
- * @param progress - saved progress
- * @returns ids of open levels
- */
-export function unlockedLevels(progress: Progress): Set<string> {
-  const open = new Set<string>();
-  const all = unlockAllRequested();
-  LEVEL_ORDER.forEach((id, i) => {
-    const prev = LEVEL_ORDER[i - 1];
-    if (i === 0 || all || (prev !== undefined && (progress.levels[prev]?.stars ?? 0) > 0)) open.add(id);
-  });
-  return open;
-}
-
-/**
- * Where the truck parks: the furthest open level without a star, else the furthest open level.
- * @param progress - saved progress
- * @param open - open level ids
- * @returns a level id
- */
-export function currentLevel(progress: Progress, open: Set<string>): string {
-  const openInOrder = LEVEL_ORDER.filter((id) => open.has(id));
-  return openInOrder.find((id) => (progress.levels[id]?.stars ?? 0) === 0) ?? openInOrder.at(-1) ?? LEVEL_ORDER[0]!;
-}
-
-/**
- * 1-based level number shown to the player, from campaign order.
- * @param levelId - level id
- * @returns the number, or 0 if unknown
- */
-export function levelNumber(levelId: string): number {
-  return LEVEL_ORDER.indexOf(levelId) + 1;
-}
+// Unlock rules live in a Three.js-free module so the app shell can use them without pulling the
+// 3D chunk into the first download; re-exported here for the map's own files.
+export { UNLOCK_ALL, UNLOCK_PARAM, currentLevel, levelNumber, unlockedLevels } from './unlocks';

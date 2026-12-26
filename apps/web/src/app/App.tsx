@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { HomeScreen } from '../features/home/HomeScreen';
+import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
 import { setSoundOn } from '../services/feedback';
 import { loadProgress } from '../storage/progress';
 
@@ -7,13 +8,15 @@ import { loadProgress } from '../storage/progress';
 setSoundOn(loadProgress().settings.sound);
 
 /**
- * The play screen pulls in Three.js and the whole 3D scene, by far the biggest part of the app.
- * Loading it on demand keeps the first screen small (spec: playable in about 3 s on 4G).
+ * The map and the play screen both pull in Three.js, by far the biggest part of the app.
+ * Loading them on demand keeps the first screen small (spec: playable in about 3 s on 4G).
  */
 const loadPlay = () => import('../features/play/PlayScreen');
+const loadMap = () => import('../features/map/MapScreen');
 const PlayScreen = lazy(async () => ({ default: (await loadPlay()).PlayScreen }));
+const MapScreen = lazy(async () => ({ default: (await loadMap()).MapScreen }));
 
-/** Shown for the moment between tapping Play and the 3D chunk arriving. */
+/** Shown for the moment between a tap and a 3D chunk arriving. */
 function Loading() {
   return (
     <div className="grid h-full place-items-center" role="status" aria-label="Loading">
@@ -22,20 +25,42 @@ function Loading() {
   );
 }
 
-/** App shell: switches between home and play. A router arrives with the level map. */
+type Screen =
+  | { kind: 'home' }
+  /** reveal: a level the last run opened; the map blows its clouds away. */
+  | { kind: 'map'; reveal: string | null }
+  /** openBefore: open levels when the run started, to spot a new unlock afterwards. */
+  | { kind: 'play'; levelId: string; openBefore: ReadonlySet<string> };
+
+/** App shell: Home, then the road-trip map, then a level, then back to the map. */
 export function App() {
-  const [levelId, setLevelId] = useState<string | null>(null);
+  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
 
   useEffect(() => {
-    // Warm the 3D chunk once the home screen is up, so tapping Play is usually instant.
-    const id = setTimeout(() => void loadPlay(), 300);
+    // Warm the 3D chunks once the home screen is up, so the next taps are usually instant.
+    const id = setTimeout(() => {
+      void loadMap();
+      void loadPlay();
+    }, 300);
     return () => clearTimeout(id);
   }, []);
 
-  if (!levelId) return <HomeScreen onPlay={setLevelId} />;
+  if (screen.kind === 'home') return <HomeScreen onPlay={() => setScreen({ kind: 'map', reveal: null })} />;
+
   return (
     <Suspense fallback={<Loading />}>
-      <PlayScreen levelId={levelId} onExit={() => setLevelId(null)} />
+      {screen.kind === 'map' ? (
+        <MapScreen
+          revealLevelId={screen.reveal}
+          onHome={() => setScreen({ kind: 'home' })}
+          onStart={(levelId) => setScreen({ kind: 'play', levelId, openBefore: unlockedLevels(loadProgress()) })}
+        />
+      ) : (
+        <PlayScreen
+          levelId={screen.levelId}
+          onExit={() => setScreen({ kind: 'map', reveal: newlyUnlocked(screen.openBefore, unlockedLevels(loadProgress())) })}
+        />
+      )}
     </Suspense>
   );
 }

@@ -15,3 +15,21 @@ export async function tapStation(page: Page, stationId: string): Promise<void> {
   }, stationId);
   await page.mouse.click(p.x, p.y);
 }
+
+/**
+ * From a fresh page load, go Home → map → level card → start, the way a player does. Opens every
+ * level with the dev-only ?unlock=all switch so specs can start any level directly.
+ * @param page - Playwright page
+ * @param level - 1-based level number
+ */
+export async function openLevel(page: Page, level: number): Promise<void> {
+  await page.goto('/?unlock=all');
+  await page.getByRole('button', { name: 'Play' }).click();
+  // The map is a lazy 3D chunk; its level buttons appear once it has loaded. They are visually
+  // hidden (screen-reader list), so Playwright's click refuses them: fire the click directly.
+  const pad = page.getByRole('button', { name: `Level ${level}`, exact: true });
+  await pad.waitFor({ state: 'attached', timeout: 30_000 });
+  await pad.dispatchEvent('click');
+  // The start card appears when the truck reaches the pad (it snaps under reduced motion).
+  await page.getByRole('button', { name: 'Start level' }).click({ timeout: 30_000 });
+}

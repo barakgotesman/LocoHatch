@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
-import { tapFeedback, unlockAudio } from '../../services/feedback';
+import { playMusic, tapFeedback, unlockAudio } from '../../services/feedback';
 import { MapScene } from './MapScene';
 import { currentLevel, levelNumber, unlockedLevels } from './mapLayout';
 
@@ -51,6 +51,11 @@ export function MapScreen({ onStart, onHome, revealLevelId = null }: MapScreenPr
     return currentLevel(progress, open);
   });
   const [arrived, setArrived] = useState<string | null>(null);
+
+  // The menu loop carries on from Home, and comes back here after a level.
+  useEffect(() => {
+    playMusic('menu');
+  }, []);
 
   const select = (levelId: string): void => {
     if (!open.has(levelId) || revealing) return;

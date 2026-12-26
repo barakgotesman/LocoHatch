@@ -5,10 +5,14 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
   reporter: 'list',
+  // One at a time: every spec renders 3D in software GL, and parallel runs starve the CPU into timeouts.
+  workers: 1,
   use: {
     ...devices['Pixel 7'],
     channel: 'chrome',
     baseURL: 'http://localhost:5173',
+    // The map truck snaps instead of driving, so slow software-GL runs do not wait on animation.
+    reducedMotion: 'reduce',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   webServer: {

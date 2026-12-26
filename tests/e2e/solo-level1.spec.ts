@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { tapStation } from './helpers';
+import { openLevel, tapStation } from './helpers';
 
 test('solo level 1: play a burger from tap to serve', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Play' }).click();
+  await openLevel(page, 1);
   await expect(page.locator('canvas')).toBeVisible();
   await page.waitForFunction(() => window.__loco?.host.running === true, null, { timeout: 15_000 });
   await page.screenshot({ path: 'test-results/01-start.png' });
