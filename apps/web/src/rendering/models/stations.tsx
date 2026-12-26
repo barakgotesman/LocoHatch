@@ -59,20 +59,34 @@ interface Builders {
   wood: ModelBuilder;
 }
 
+/** Brass for knobs and hinges, and the pale panel tone drawn on cabinet fronts. */
+const BRASS = '#F2C14E';
+const PANEL = '#FFFFFF';
+
 /**
- * Shared base for counter-like stations: a steel cabinet with a kick plate, a door seam and a
- * handle on the front (+z faces the camera), topped by a slightly overhanging slab.
+ * Shared base for counter-like stations: a chunky painted cabinet with two drawers, brass knobs
+ * and a dark kick plate, topped by an overhanging butcher-block slab with a darker edge band.
+ * +z faces the camera. The slab top is the surface food sits on, so it stays plain and bright.
  * @param b - builders
  * @param t - theme
  * @param top - height of the slab top
  */
 function cabinet(b: Builders, t: Theme, top: number): void {
-  const body = top - 0.05;
-  b.steel.add(rbox(0.9, body, 0.9, 0.04), t.steel, { pos: [0, body / 2, 0] });
-  b.steel.add(rbox(0.98, 0.06, 0.98, 0.025), t.steel, { pos: [0, top - 0.03, 0] });
-  b.matte.add(rbox(0.86, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.045, 0.44] });
-  b.matte.add(rbox(0.012, body - 0.16, 0.01, 0.004), t.steelDark, { pos: [0, body / 2 + 0.04, 0.452] });
-  b.steel.add(rbox(0.26, 0.03, 0.04, 0.012), t.steelDark, { pos: [0, body - 0.08, 0.47] });
+  const body = top - 0.075;
+  b.matte.add(rbox(0.9, body, 0.9, 0.05), t.cabinet, { pos: [0, body / 2, 0] });
+  // Kick plate and a pale bead along the cabinet top, so the painted box has a trim line.
+  b.matte.add(rbox(0.88, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.04, 0.45] });
+  b.matte.add(rbox(0.93, 0.025, 0.93, 0.01), PANEL, { pos: [0, body - 0.01, 0] });
+  // Two drawer fronts with brass knobs.
+  for (const y of [body - 0.15, body - 0.3]) {
+    b.matte.add(rbox(0.72, 0.12, 0.03, 0.02), '#FFFFFF', { pos: [0, y, 0.455] });
+    b.matte.add(rbox(0.66, 0.085, 0.032, 0.015), t.cabinet, { pos: [0, y, 0.462] });
+    b.steel.add(sphere(0.025, 8, 6), BRASS, { pos: [0, y, 0.485] });
+  }
+  // Laminate top: a deep-colored rim slab with a pale cream inset, so every counter is outlined
+  // against the floor and food sits on a bright, plain surface.
+  b.matte.add(rbox(0.98, 0.075, 0.98, 0.03), t.cabinet, { pos: [0, top - 0.0375, 0] });
+  b.matte.add(rbox(0.88, 0.02, 0.88, 0.01), '#FFF6E2', { pos: [0, top - 0.008, 0] });
 }
 
 /** Builders keyed by station kind. */
@@ -87,22 +101,32 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     b.wood.add(rbox(0.8, 0.045, 0.62, 0.02), t.wood, { pos: [0, 0.5725, 0] });
     b.wood.add(rbox(0.7, 0.004, 0.52, 0.002), t.woodDark, { pos: [0, 0.596, 0] });
     b.wood.add(rbox(0.66, 0.006, 0.48, 0.002), t.wood, { pos: [0, 0.598, 0] });
-    // Knife resting along the front edge: blade and handle.
+    // Handle nub, a knife resting along the front edge and a little bowl with scraps.
+    b.wood.add(rbox(0.12, 0.045, 0.1, 0.02), t.wood, { pos: [-0.4, 0.5725, 0.0] });
     b.steel.add(rbox(0.3, 0.012, 0.06, 0.005), '#E6EAF0', { pos: [0.06, 0.61, 0.25], rot: [0, -0.12, 0] });
-    b.matte.add(rbox(0.14, 0.03, 0.045, 0.012), '#2B2B33', { pos: [-0.17, 0.615, 0.28], rot: [0, -0.12, 0] });
+    b.matte.add(rbox(0.14, 0.03, 0.045, 0.012), '#E8432E', { pos: [-0.17, 0.615, 0.28], rot: [0, -0.12, 0] });
+    b.matte.add(cyl(0.07, 0.05, 0.05, 10), t.accent, { pos: [0.33, 0.62, -0.27] });
+    b.matte.add(sphere(0.04, 6, 5), FOOD.lettuce, { pos: [0.33, 0.655, -0.27] });
   },
 
   [STATION.grill]: (b, t) => {
     b.matte.add(rbox(0.92, 0.5, 0.92, 0.05), t.steelDark, { pos: [0, 0.25, 0] });
-    b.steel.add(rbox(0.96, 0.07, 0.96, 0.025), t.steel, { pos: [0, 0.535, 0] });
-    b.steel.add(rbox(0.8, 0.14, 0.03, 0.01), t.steel, { pos: [0, 0.36, 0.465] });
+    // Red hazard band around the middle and a chrome rim so the grill reads as a hot appliance.
+    b.matte.add(rbox(0.94, 0.07, 0.94, 0.03), STATION_COLOR.knob, { pos: [0, 0.42, 0] });
+    b.steel.add(rbox(0.98, 0.07, 0.98, 0.025), t.steel, { pos: [0, 0.535, 0] });
+    b.steel.add(rbox(0.8, 0.14, 0.03, 0.01), t.steel, { pos: [0, 0.3, 0.465] });
+    // Backsplash with vents, and side handles.
+    b.steel.add(rbox(0.96, 0.24, 0.07, 0.025), t.steel, { pos: [0, 0.72, -0.43] });
+    for (let i = 0; i < 4; i++) b.matte.add(rbox(0.14, 0.02, 0.02, 0.006), t.steelDark, { pos: [-0.3 + i * 0.2, 0.74, -0.39] });
+    for (const x of [-0.5, 0.5]) b.steel.add(rbox(0.04, 0.04, 0.5, 0.015), '#D8DEE8', { pos: [x, 0.4, 0] });
     // Grate bars over the glowing plate.
     for (let i = 0; i < 7; i++) b.matte.add(rbox(0.05, 0.035, 0.8, 0.012), '#22252C', { pos: [(i - 3) * 0.115, 0.6, 0] });
     b.matte.add(rbox(0.82, 0.035, 0.05, 0.012), '#22252C', { pos: [0, 0.6, 0.38] });
     b.matte.add(rbox(0.82, 0.035, 0.05, 0.012), '#22252C', { pos: [0, 0.6, -0.38] });
-    // Control knobs face the camera.
+    // Control knobs face the camera, with a pale ring each.
     for (let i = -1; i <= 1; i++) {
-      b.matte.add(cyl(0.045, 0.05, 0.05, 10), STATION_COLOR.knob, { pos: [i * 0.22, 0.36, 0.5], rot: [Math.PI / 2, 0, 0] });
+      b.matte.add(cyl(0.06, 0.06, 0.02, 10), '#FFFFFF', { pos: [i * 0.22, 0.3, 0.48], rot: [Math.PI / 2, 0, 0] });
+      b.matte.add(cyl(0.045, 0.05, 0.06, 10), STATION_COLOR.knob, { pos: [i * 0.22, 0.3, 0.5], rot: [Math.PI / 2, 0, 0] });
     }
     const heat = new ModelBuilder().add(rbox(0.78, 0.02, 0.74, 0.008), '#FFFFFF', { pos: [0, 0.578, 0] }).build();
     return { geometry: heat, kind: HEAT.grill };
@@ -110,6 +134,10 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
 
   [STATION.fryer]: (b, t) => {
     b.steel.add(rbox(0.92, 0.52, 0.92, 0.05), t.steel, { pos: [0, 0.26, 0] });
+    // Golden front panel with a dark kick and a splash guard at the back.
+    b.matte.add(rbox(0.8, 0.3, 0.04, 0.02), '#F2B630', { pos: [0, 0.3, 0.46] });
+    b.steel.add(rbox(0.96, 0.26, 0.07, 0.025), t.steel, { pos: [0, 0.74, -0.43] });
+    b.matte.add(rbox(0.86, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.045, 0.45] });
     // Raised rim around a sunken oil well.
     b.steel.add(rbox(0.96, 0.1, 0.16, 0.03), t.steel, { pos: [0, 0.57, 0.4] });
     b.steel.add(rbox(0.96, 0.1, 0.16, 0.03), t.steel, { pos: [0, 0.57, -0.4] });
@@ -121,11 +149,14 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     b.steel.add(rbox(0.02, 0.02, 0.6, 0.008), '#D8DEE8', { pos: [0.3, 0.6, 0] });
     b.steel.add(rbox(0.02, 0.02, 0.6, 0.008), '#D8DEE8', { pos: [-0.3, 0.6, 0] });
     b.steel.add(rbox(0.03, 0.03, 0.22, 0.01), '#D8DEE8', { pos: [0, 0.64, 0.4], rot: [0.35, 0, 0] });
-    b.matte.add(rbox(0.07, 0.06, 0.2, 0.025), '#2B2B33', { pos: [0, 0.69, 0.56], rot: [0.35, 0, 0] });
-    // Front panel: thermostat knob and an amber pilot light.
-    b.matte.add(cyl(0.05, 0.055, 0.05, 10), STATION_COLOR.knob, { pos: [-0.22, 0.34, 0.47], rot: [Math.PI / 2, 0, 0] });
-    b.matte.add(sphere(0.03, 8, 6), '#FFB000', { pos: [0.22, 0.34, 0.46] });
-    b.matte.add(rbox(0.86, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.045, 0.45] });
+    b.matte.add(rbox(0.07, 0.06, 0.2, 0.025), '#E8432E', { pos: [0, 0.69, 0.56], rot: [0.35, 0, 0] });
+    // Bubbles frozen on the oil surface: pale gold beads that make the oil look alive.
+    for (const [x, z, r] of [[-0.2, -0.1, 0.035], [0.15, 0.12, 0.03], [0.22, -0.2, 0.028], [-0.12, 0.2, 0.026]] as const) {
+      b.matte.add(sphere(r, 6, 5), '#FFF1B8', { pos: [x, 0.575, z], scale: [1, 0.5, 1] });
+    }
+    // Front panel: thermostat knob and a pilot light.
+    b.matte.add(cyl(0.05, 0.055, 0.05, 10), STATION_COLOR.knob, { pos: [-0.22, 0.32, 0.49], rot: [Math.PI / 2, 0, 0] });
+    b.matte.add(sphere(0.03, 8, 6), '#FFFFFF', { pos: [0.22, 0.32, 0.5] });
     const heat = new ModelBuilder().add(rbox(0.66, 0.02, 0.66, 0.008), '#FFFFFF', { pos: [0, 0.565, 0] }).build();
     return { geometry: heat, kind: HEAT.oil };
   },
@@ -133,7 +164,7 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
   [STATION.crate]: (b, t) => {
     // Pallet base, four corner posts, two rows of slats per side, dark inside showing through.
     b.wood.add(rbox(0.92, 0.08, 0.92, 0.02), t.woodDark, { pos: [0, 0.04, 0] });
-    b.matte.add(rbox(0.8, 0.46, 0.8, 0.02), '#5A3A1E', { pos: [0, 0.33, 0] });
+    b.matte.add(rbox(0.8, 0.46, 0.8, 0.02), '#7A4A22', { pos: [0, 0.33, 0] });
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       b.wood.add(rbox(0.09, 0.54, 0.09, 0.02), t.woodDark, { pos: [x * 0.415, 0.35, z * 0.415] });
     }
@@ -143,26 +174,38 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
         b.wood.add(rbox(0.05, 0.17, 0.86, 0.02), t.wood, { pos: [s * 0.43, y, 0] });
       }
     }
+    // Rope handles on the sides and a white label plate on the front.
+    for (const s of [-1, 1]) b.matte.add(rbox(0.03, 0.04, 0.22, 0.012), '#F4E3B5', { pos: [s * 0.46, 0.36, 0] });
+    b.matte.add(rbox(0.34, 0.14, 0.03, 0.02), '#FFFFFF', { pos: [0, 0.33, 0.45] });
+    b.matte.add(rbox(0.3, 0.04, 0.032, 0.01), t.accent, { pos: [0, 0.37, 0.463] });
   },
 
   [STATION.plateRack]: (b, t) => {
     cabinet(b, t, 0.5);
-    // Two stacks of plates held by steel dowels; the plates are part of the model so the rack
-    // never costs extra draw calls.
+    // Two stacks of plates held by steel dowels; each plate has a colored rim band, and the
+    // plates are part of the model so the rack never costs extra draw calls.
     for (const [x, n] of [[-0.18, 5], [0.2, 3]] as const) {
       for (let i = 0; i < n; i++) {
         b.matte.add(lathe([[0, 0], [0.16, 0], [0.2, 0.02], [0.21, 0.03], [0, 0.03]], 18), FOOD.plate, { pos: [x, 0.5 + i * 0.034, 0] });
+        b.matte.add(ring(0.185, 0.012, 18), t.wainscot, { pos: [x, 0.52 + i * 0.034, 0] });
       }
       for (const dz of [-1, 1]) b.steel.add(cyl(0.012, 0.012, 0.26, 6), t.steel, { pos: [x, 0.63, dz * 0.23] });
     }
   },
 
   [STATION.hatch]: (b, t) => {
-    // Truck-painted cabinet under a steel pass ledge with a trim-colored front band.
+    // Truck-painted cabinet under a wooden pass ledge with a trim-colored front band.
     b.matte.add(rbox(0.96, 0.52, 0.9, 0.03), t.body, { pos: [0, 0.26, 0] });
-    b.steel.add(rbox(1.0, 0.06, 1.0, 0.02), t.steel, { pos: [0, 0.59, 0] });
-    b.matte.add(rbox(1.0, 0.06, 0.04, 0.015), t.trim, { pos: [0, 0.5, 0.46] });
-    b.matte.add(rbox(1.0, 0.06, 0.04, 0.015), t.trim, { pos: [0, 0.5, -0.46] });
+    b.wood.add(rbox(1.0, 0.07, 1.0, 0.02), t.wood, { pos: [0, 0.585, 0] });
+    b.wood.add(rbox(1.0, 0.03, 1.0, 0.015), t.woodDark, { pos: [0, 0.545, 0] });
+    b.matte.add(rbox(1.0, 0.06, 0.04, 0.015), t.trim, { pos: [0, 0.48, 0.46] });
+    b.matte.add(rbox(1.0, 0.06, 0.04, 0.015), t.trim, { pos: [0, 0.48, -0.46] });
+    // Ticket rail along the back with two order slips hanging from it.
+    b.steel.add(rbox(0.9, 0.025, 0.025, 0.01), t.steel, { pos: [0, 0.9, -0.42] });
+    for (const x of [-0.25, 0.2]) b.matte.add(rbox(0.12, 0.14, 0.012, 0.006), '#FFFFFF', { pos: [x, 0.82, -0.41] });
+    // Chunky tip jar on the ledge corner.
+    b.matte.add(cyl(0.06, 0.06, 0.1, 8), '#CDEFFF', { pos: [-0.36, 0.67, -0.34] });
+    b.matte.add(cyl(0.062, 0.062, 0.02, 8), t.accent, { pos: [-0.36, 0.73, -0.34] });
   },
 
   [STATION.trash]: (b, t) => {
@@ -172,6 +215,11 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     b.matte.add(cyl(0.33, 0.33, 0.02, 18), '#0E1A12', { pos: [0, 0.67, 0] });
     b.matte.add(cyl(0.31, 0.31, 0.03, 18), t.steelDark, { pos: [0, 0.015, 0] });
     b.steel.add(rbox(0.16, 0.03, 0.12, 0.01), t.steel, { pos: [0, 0.03, 0.36] });
+    // Lid propped open at the back, a bulging bag and a yellow stripe band.
+    b.matte.add(cyl(0.36, 0.36, 0.04, 18), '#2E6A49', { pos: [0, 0.82, -0.3], rot: [1.25, 0, 0] });
+    b.matte.add(sphere(0.2, 10, 8), '#F4F1E8', { pos: [0.02, 0.68, 0.02], scale: [1, 0.55, 1] });
+    b.matte.add(sphere(0.07, 8, 6), '#F4F1E8', { pos: [0.06, 0.8, 0.0] });
+    b.matte.add(rbox(0.5, 0.05, 0.04, 0.02), '#FFD23F', { pos: [0, 0.3, 0.33] });
   },
 };
 
