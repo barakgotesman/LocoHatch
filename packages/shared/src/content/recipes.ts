@@ -8,6 +8,7 @@ export const RECIPES: Record<string, RecipeDef> = {
   // Cheese needs no prep, so it adds less than a chopped topping.
   cheeseburger: { id: 'cheeseburger', name: 'Cheeseburger', items: ['bun', 'patty', 'cheese'], value: 120 },
   deluxe: { id: 'deluxe', name: 'Deluxe', items: ['bun', 'patty', 'cheese', 'lettuce'], value: 170 },
+  fries: { id: 'fries', name: 'Fries', items: ['fries'], value: 80 },
 };
 
 /**

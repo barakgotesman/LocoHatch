@@ -29,6 +29,9 @@ export const FOOD = {
   lettuce: '#5FCB4E',
   tomato: '#E63B2E',
   cheese: '#FFD23F',
+  friesRaw: '#F3E3B5',
+  friesCooked: '#F2B33D',
+  friesBurnt: '#3A2A1A',
 } as const;
 
 /** Per-kind station colors (steel, crate wood, etc.). */
@@ -37,6 +40,7 @@ export const STATION_COLOR = {
   counter: '#B9C0CC',
   grill: '#3A3F4B',
   board: '#D9A066',
+  fryer: '#9AA3B2',
   plateRack: '#6F7FA3',
   hatch: '#FFC857',
   trash: '#3C6B4D',

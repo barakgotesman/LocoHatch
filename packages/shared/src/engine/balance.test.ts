@@ -15,7 +15,7 @@ describe.each(LEVEL_LIST.map((l) => [l.id, l] as const))('level %s', (_id, level
       for (const id of getRecipe(recipeId).items) {
         expect(level.stations.some((s) => s.kind === 'crate' && s.ingredient === id), `crate for ${id}`).toBe(true);
         const def = getIngredient(id);
-        if (def.cook) expect(kinds.has('grill'), `heat for ${id}`).toBe(true);
+        if (def.cook) expect(kinds.has(def.cook.station), `heat for ${id}`).toBe(true);
         if (def.chop) expect(kinds.has('board'), `board for ${id}`).toBe(true);
       }
     }

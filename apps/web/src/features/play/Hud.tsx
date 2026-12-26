@@ -3,7 +3,7 @@ import type { Ticket } from '@loco/shared';
 import { useHud } from './hudStore';
 
 /** Greybox icons. Real art replaces these in the art milestone. */
-const ICON: Record<string, string> = { bun: '🍞', patty: '🥩', lettuce: '🥬', tomato: '🍅', cheese: '🧀' };
+const ICON: Record<string, string> = { bun: '🍞', patty: '🥩', lettuce: '🥬', tomato: '🍅', cheese: '🧀', fries: '🍟' };
 
 /**
  * Seconds as m:ss.

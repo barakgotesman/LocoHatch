@@ -19,7 +19,7 @@ import type { Command, GameState, IngredientItem, Thing } from '../types.js';
  * @returns the heat station kind, or null when it needs no heat
  */
 function heatKind(id: string): StationDef['kind'] | null {
-  return getIngredient(id).cook ? 'grill' : null;
+  return getIngredient(id).cook?.station ?? null;
 }
 
 /**
@@ -64,7 +64,7 @@ export function botCommands(s: GameState): Command[] {
   const held = chef.held;
 
   // Clear burnt food off the heat first: it is useless and blocks the station.
-  for (const def of [...stations('grill')]) {
+  for (const def of [...stations('grill'), ...stations('fryer')]) {
     if (at(def)?.cook === 'burnt') return held ? tap(trash.id) : tap(def.id);
   }
 

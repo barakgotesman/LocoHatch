@@ -4,8 +4,13 @@ export interface Vec {
   y: number;
 }
 
+/** Stations that cook food unattended. */
+export type HeatStationKind = 'grill' | 'fryer';
+
 /** Cooking timings of an ingredient that needs heat. All in seconds since it hit the heat. */
 export interface CookDef {
+  /** Which kind of heat station cooks it. */
+  station: HeatStationKind;
   /** Seconds on the heat until it is done. */
   cookSec: number;
   /** Seconds on the heat until it burns. Must be greater than cookSec. */
@@ -38,7 +43,7 @@ export interface RecipeDef {
   value: number;
 }
 
-export type StationKind = 'crate' | 'counter' | 'grill' | 'board' | 'plateRack' | 'hatch' | 'trash';
+export type StationKind = 'crate' | 'counter' | HeatStationKind | 'board' | 'plateRack' | 'hatch' | 'trash';
 
 export interface StationDef {
   id: string;

@@ -17,6 +17,21 @@ export function IngredientMesh({ item, y }: { item: IngredientItem; y: number })
           <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
         </mesh>
       );
+    case 'fries': {
+      // A bundle of sticks: pale and upright raw, golden when cooked, short and dark when burnt.
+      const color = item.cook === 'raw' ? FOOD.friesRaw : item.cook === 'cooked' ? FOOD.friesCooked : FOOD.friesBurnt;
+      const h = item.cook === 'burnt' ? 0.12 : 0.24;
+      return (
+        <group position={[0, y, 0]}>
+          {[-0.09, 0, 0.09].map((x, i) => (
+            <mesh key={i} position={[x, h / 2, (i - 1) * 0.04]} rotation={[0, 0, (i - 1) * 0.18]} castShadow>
+              <boxGeometry args={[0.06, h, 0.06]} />
+              <meshStandardMaterial color={color} roughness={0.7} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
+            </mesh>
+          ))}
+        </group>
+      );
+    }
     case 'cheese':
       // A square slice: the only square food, so it reads apart from the round toppings.
       return (
@@ -69,6 +84,8 @@ export function itemHeight(item: IngredientItem): number {
       return 0.16;
     case 'cheese':
       return 0.05;
+    case 'fries':
+      return item.cook === 'burnt' ? 0.12 : 0.24;
     case 'lettuce':
     case 'tomato':
       return item.chopped ? 0.06 : 0.4;

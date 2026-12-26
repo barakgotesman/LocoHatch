@@ -18,6 +18,7 @@ const STATION_ICON: Partial<Record<StationDef['kind'], string>> = {
   plateRack: '🍽️',
   grill: '🔥',
   board: '🔪',
+  fryer: '🍟',
   hatch: '🛎️',
   trash: '🗑️',
 };
@@ -239,6 +240,12 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
         <boxGeometry args={[0.94, height, 0.94]} />
         <meshStandardMaterial color={color} roughness={def.kind === 'counter' ? 0.35 : 0.7} metalness={def.kind === 'counter' ? 0.5 : 0} />
       </mesh>
+      {def.kind === 'fryer' && (
+        <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
+          <boxGeometry args={[0.76, 0.03, 0.76]} />
+          <meshStandardMaterial color="#E0A030" emissive="#B06A00" emissiveIntensity={st?.thing ? 0.8 : 0.25} />
+        </mesh>
+      )}
       {def.kind === 'grill' && (
         <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
           <boxGeometry args={[0.8, 0.03, 0.8]} />
@@ -271,8 +278,10 @@ function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap
         ))}
         {st?.thing && <ThingMesh thing={st.thing} />}
       </group>
-      {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={def.kind === 'grill' ? 1.45 : 1.15} />}
-      {def.kind === 'grill' && st?.thing?.kind === 'ingredient' && <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />}
+      {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={def.kind === 'grill' || def.kind === 'fryer' ? 1.45 : 1.15} />}
+      {(def.kind === 'grill' || def.kind === 'fryer') && st?.thing?.kind === 'ingredient' && (
+        <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />
+      )}
       {def.kind === 'board' && st?.thing?.kind === 'ingredient' && !st.thing.item.chopped && (
         <ChopBar itemId={st.thing.item.id} ticks={st.progressTicks} />
       )}

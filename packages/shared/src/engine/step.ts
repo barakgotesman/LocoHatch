@@ -2,7 +2,7 @@ import { getIngredient } from '../content/ingredients.js';
 import { getLevel } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
 import { SCORING } from '../content/scoring.js';
-import type { LevelDef, StationDef } from '../content/types.js';
+import type { HeatStationKind, LevelDef, StationDef, StationKind } from '../content/types.js';
 import { CHEF_SPEED, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { nextFloat, nextInt } from './rng.js';
@@ -42,7 +42,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   const level = getLevel(s.levelId);
   for (const command of commands) applyCommand(s, level, command, events);
   for (const chef of s.chefs) updateChef(s, level, chef, events);
-  updateGrills(s, level, events);
+  updateHeat(s, level, events);
   updateTickets(s, level, events);
 
   s.tick += 1;
@@ -218,7 +218,8 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'counter':
       return interactCounter(chef, def, st, events, block);
     case 'grill':
-      return interactGrill(chef, def, st, events, block);
+    case 'fryer':
+      return interactHeat(chef, def, st, events, block);
     case 'plateRack':
       if (chef.held) return block('handsFull');
       chef.held = { kind: 'plate', items: [] };
@@ -352,14 +353,24 @@ function interactCounter(
 }
 
 /**
- * Grill: start cooking a raw item, take food off, or plate it directly.
+ * Whether a station kind cooks food unattended.
+ * @param kind - station kind
+ * @returns true for grills and fryers
+ */
+function isHeat(kind: StationKind): kind is HeatStationKind {
+  return kind === 'grill' || kind === 'fryer';
+}
+
+/**
+ * Grill or fryer: start cooking a raw item that belongs on this kind of heat, take food off, or
+ * plate it directly.
  * @param chef - the acting chef
- * @param def - the grill
+ * @param def - the heat station
  * @param st - its runtime state
  * @param events - event sink
  * @param block - reports a blocked action
  */
-function interactGrill(
+function interactHeat(
   chef: ChefState,
   def: StationDef,
   st: StationState,
@@ -370,7 +381,8 @@ function interactGrill(
   const there = st.thing;
   if (!there) {
     if (!held) return block('handsEmpty');
-    if (held.kind !== 'ingredient' || !getIngredient(held.item.id).cook || held.item.cook !== 'raw') {
+    // Patties go on the grill, fries in the fryer; anything else is refused.
+    if (held.kind !== 'ingredient' || getIngredient(held.item.id).cook?.station !== def.kind || held.item.cook !== 'raw') {
       return block('invalid');
     }
     st.thing = held;
@@ -412,15 +424,15 @@ function isPerfect(item: IngredientItem, cookTicks: number): boolean {
 }
 
 /**
- * Advance every grill by one tick and flip food to cooked, then burnt, at its thresholds.
- * Grills keep working with nobody nearby: that is the whole point of unattended cooking.
+ * Advance every heat station by one tick and flip food to cooked, then burnt, at its thresholds.
+ * Heat keeps working with nobody nearby: that is the whole point of unattended cooking.
  * @param s - working copy of the state
  * @param level - level definition
  * @param events - event sink
  */
-function updateGrills(s: GameState, level: LevelDef, events: GameEvent[]): void {
+function updateHeat(s: GameState, level: LevelDef, events: GameEvent[]): void {
   for (const def of level.stations) {
-    if (def.kind !== 'grill') continue;
+    if (!isHeat(def.kind)) continue;
     const st = s.stations[def.id];
     if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
     const cook = getIngredient(st.thing.item.id).cook;
