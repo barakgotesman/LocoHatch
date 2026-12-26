@@ -1,38 +1,48 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { isWalkable } from '@loco/shared';
-import type { IngredientItem, LevelDef, StationDef } from '@loco/shared';
+import type { LevelDef, StationDef } from '@loco/shared';
 import type { LocalHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
-import { STATION_COLOR, NIGHT } from './theme';
+import { ACTIVE_THEME as THEME } from './theme';
 import { DevHooks } from './DevHooks';
-import { ChopBar, CookBar, IngredientMesh, itemHeight, ThingMesh } from './Things';
+import { STATION, THING, isHeatStation } from './ids';
+import { matteMat } from './materials';
+import { chefGeometry, customerGeometry } from './models/characters';
+import { CrateContents } from './models/food';
+import { Lighting } from './models/lighting';
+import { StationModels, stationTop } from './models/stations';
+import { TruckDressing } from './models/truck';
+import { usePrefersReducedMotion } from './motion';
+import { ChopBar, CookBar, ThingMesh } from './Things';
 
 const HOLD_MS = 450;
+/**
+ * Pixel ratio range. Capped at 1.5: the soft diorama look survives it, and it shades ~45% fewer
+ * pixels than 2x on high-density phones, which is the difference between 60 and 30 fps on
+ * mid-range GPUs.
+ */
+const MAX_DPR: [number, number] = [1, 1.5];
+/** Jacket color per chef, so each player is distinct (and not by color alone: index = spawn). */
+const CHEF_COLORS = ['#E8432E', '#2BA84A', '#7B4FD6', '#F28C28'];
+/** Customer coats and hair, cycled by ticket id so the queue looks varied. */
+const CUSTOMER_COATS = ['#8E7DBE', '#E07A5F', '#81B29A', '#F2CC8F', '#6D9DC5'];
+const CUSTOMER_HAIR = ['#3B2A20', '#C98B4E', '#1E1E24', '#8A4B2A'];
 /** Two floor taps on the same tile within this window make a dash. */
 const DOUBLE_TAP_MS = 320;
 
 /** Icon floating above each kind of station, so the truck reads without any text. */
 const STATION_ICON: Partial<Record<StationDef['kind'], string>> = {
-  plateRack: '🍽️',
-  grill: '🔥',
-  board: '🔪',
-  fryer: '🍟',
-  hatch: '🛎️',
-  trash: '🗑️',
+  [STATION.plateRack]: '🍽️',
+  [STATION.grill]: '🔥',
+  [STATION.board]: '🔪',
+  [STATION.fryer]: '🍟',
+  [STATION.hatch]: '🛎️',
+  [STATION.trash]: '🗑️',
 };
-
-/**
- * A fresh ingredient as it sits in its crate.
- * @param id - ingredient id
- * @returns the raw item
- */
-function crateItem(id: string): IngredientItem {
-  return { id, cook: 'raw', perfect: false, chopped: false };
-}
 
 const emojiTextures = new Map<string, THREE.CanvasTexture>();
 
@@ -151,140 +161,44 @@ function ChefLongPress({ host, id }: { host: LocalHost; id: number }) {
   return null;
 }
 
-/**
- * Two-tone checkered floor in one draw call.
- * @param props.level - level whose grid to draw
- */
-function Floor({ level }: { level: LevelDef }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    const a = new THREE.Color(NIGHT.floorA);
-    const b = new THREE.Color(NIGHT.floorB);
-    let i = 0;
-    for (let y = 0; y < level.rows; y++) {
-      for (let x = 0; x < level.cols; x++) {
-        mesh.setMatrixAt(i, m.makeTranslation(x, -0.05, y));
-        mesh.setColorAt(i, (x + y) % 2 === 0 ? a : b);
-        i++;
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [level]);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, level.cols * level.rows]} receiveShadow>
-      <boxGeometry args={[1, 0.1, 1]} />
-      <meshStandardMaterial roughness={0.9} />
-    </instancedMesh>
-  );
-}
+// Invisible hit box shared by every station: invisible materials are skipped by the renderer
+// (no draw call, no shadow) but still raycast, so taps keep working while the visible model is
+// drawn instanced by StationModels.
+const hitGeometry = new THREE.BoxGeometry(0.94, 1, 0.94);
+const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 
 /**
- * Truck shell (low walls, trim, awning) and the street around it.
- * @param props.level - level whose size to wrap
- */
-function Truck({ level }: { level: LevelDef }) {
-  const w = level.cols;
-  const h = level.rows;
-  const wall = (x: number, z: number, sx: number, sz: number, color: string, height = 0.5) => (
-    <mesh position={[x, height / 2 - 0.1, z]} castShadow receiveShadow>
-      <boxGeometry args={[sx, height, sz]} />
-      <meshStandardMaterial color={color} roughness={0.6} />
-    </mesh>
-  );
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(w - 1) / 2, -0.12, (h - 1) / 2]} receiveShadow>
-        <planeGeometry args={[40, 40]} />
-        <meshStandardMaterial color={NIGHT.street} roughness={1} />
-      </mesh>
-      {wall(-0.85, (h - 1) / 2, 0.3, h + 0.4, NIGHT.body)}
-      {wall(w - 0.15, (h - 1) / 2, 0.3, h + 0.4, NIGHT.body)}
-      {wall((w - 1) / 2, h - 0.35, w + 0.6, 0.3, NIGHT.body)}
-      {wall((w - 1) / 2, -0.85, w + 0.6, 0.3, NIGHT.body, 0.4)}
-      {wall(-0.85, (h - 1) / 2, 0.34, h + 0.44, NIGHT.trim, 0.06)}
-      {wall(w - 0.15, (h - 1) / 2, 0.34, h + 0.44, NIGHT.trim, 0.06)}
-      {Array.from({ length: 5 }, (_, i) => (
-        <mesh key={i} position={[1.8 + i * 0.6, 1.45, -0.75]} rotation={[0.35, 0, 0]} castShadow>
-          <boxGeometry args={[0.6, 0.06, 0.8]} />
-          <meshStandardMaterial color={i % 2 === 0 ? NIGHT.accent : '#FFFFFF'} roughness={0.7} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/**
- * A station block with whatever sits on it. Taps are captured here, so tapping a tall block
- * counts as tapping that station even though its top is drawn over neighbouring floor.
+ * A station's tap target and whatever sits on it. Taps are captured here, so tapping a tall
+ * block counts as tapping that station even though its top is drawn over neighbouring floor.
+ * The station body itself is drawn by StationModels.
  * @param props.def - static station data
  * @param props.host - running game
  * @param props.onTap - called with the station when tapped
  */
 function Station({ def, host, onTap }: { def: StationDef; host: LocalHost; onTap: (def: StationDef) => void }) {
   const st = host.state.stations[def.id];
-  const color = STATION_COLOR[def.kind];
-  const height = def.kind === 'counter' || def.kind === 'board' ? 0.55 : def.kind === 'trash' ? 0.7 : 0.62;
+  const height = stationTop(def.kind);
   return (
     <group position={[def.pos.x, 0, def.pos.y]}>
       <mesh
+        geometry={hitGeometry}
+        material={hitMaterial}
         position={[0, height / 2, 0]}
-        castShadow
-        receiveShadow
+        scale={[1, height, 1]}
         onPointerDown={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation();
           onTap(def);
         }}
-      >
-        <boxGeometry args={[0.94, height, 0.94]} />
-        <meshStandardMaterial color={color} roughness={def.kind === 'counter' ? 0.35 : 0.7} metalness={def.kind === 'counter' ? 0.5 : 0} />
-      </mesh>
-      {def.kind === 'fryer' && (
-        <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
-          <boxGeometry args={[0.76, 0.03, 0.76]} />
-          <meshStandardMaterial color="#E0A030" emissive="#B06A00" emissiveIntensity={st?.thing ? 0.8 : 0.25} />
-        </mesh>
-      )}
-      {def.kind === 'grill' && (
-        <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
-          <boxGeometry args={[0.8, 0.03, 0.8]} />
-          <meshStandardMaterial color="#FF6B2C" emissive="#FF4A00" emissiveIntensity={st?.thing ? 1.2 : 0.35} />
-        </mesh>
-      )}
-      {def.kind === 'board' && (
-        <mesh position={[0, height + 0.015, 0]} raycast={() => null}>
-          <boxGeometry args={[0.78, 0.03, 0.6]} />
-          <meshStandardMaterial color="#F1D3A8" roughness={0.8} />
-        </mesh>
-      )}
-      {def.kind === 'trash' && (
-        <mesh position={[0, height + 0.01, 0]} raycast={() => null}>
-          <cylinderGeometry args={[0.32, 0.28, 0.04, 16]} />
-          <meshStandardMaterial color="#0e1a12" />
-        </mesh>
-      )}
+      />
       <group position={[0, height + 0.03, 0]} raycast={() => null}>
-        {def.kind === 'crate' && [0, 1, 2].map((i) => def.ingredient && (
-          <group key={i} position={[(i - 1) * 0.02, i * itemHeight(crateItem(def.ingredient)) * 0.9, 0]}>
-            <IngredientMesh item={crateItem(def.ingredient)} y={0} />
-          </group>
-        ))}
-        {def.kind === 'plateRack' && [0, 1, 2].map((i) => (
-          <mesh key={i} position={[0, i * 0.05 + 0.03, 0]}>
-            <cylinderGeometry args={[0.34, 0.3, 0.04, 20]} />
-            <meshStandardMaterial color="#ffffff" />
-          </mesh>
-        ))}
+        {def.kind === STATION.crate && def.ingredient && <CrateContents ingredient={def.ingredient} />}
         {st?.thing && <ThingMesh thing={st.thing} />}
       </group>
-      {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={def.kind === 'grill' || def.kind === 'fryer' ? 1.45 : 1.15} />}
-      {(def.kind === 'grill' || def.kind === 'fryer') && st?.thing?.kind === 'ingredient' && (
+      {STATION_ICON[def.kind] && <Icon emoji={STATION_ICON[def.kind]!} y={isHeatStation(def.kind) ? 1.45 : 1.15} />}
+      {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
         <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />
       )}
-      {def.kind === 'board' && st?.thing?.kind === 'ingredient' && !st.thing.item.chopped && (
+      {def.kind === STATION.board && st?.thing?.kind === THING.ingredient && !st.thing.item.chopped && (
         <ChopBar itemId={st.thing.item.id} ticks={st.progressTicks} />
       )}
     </group>
@@ -340,24 +254,7 @@ function Chef({ host, id }: { host: LocalHost; id: number }) {
     <group ref={group}>
       {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
       <group ref={body} raycast={() => null}>
-        <mesh position={[0, 0.5, 0]} castShadow>
-          <capsuleGeometry args={[0.24, 0.42, 6, 14]} />
-          <meshStandardMaterial color="#F2F2F2" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 0.5, 0.1]} castShadow>
-          <capsuleGeometry args={[0.245, 0.3, 6, 14]} />
-          <meshStandardMaterial color="#E8432E" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 1.02, 0]} castShadow>
-          <cylinderGeometry args={[0.2, 0.22, 0.14, 16]} />
-          <meshStandardMaterial color="#FFFFFF" />
-        </mesh>
-        {[-0.07, 0.07].map((x) => (
-          <mesh key={x} position={[x, 0.82, 0.2]}>
-            <sphereGeometry args={[0.03, 8, 8]} />
-            <meshBasicMaterial color="#1a1a2a" />
-          </mesh>
-        ))}
+        <mesh geometry={chefGeometry(CHEF_COLORS[id % CHEF_COLORS.length]!)} material={matteMat} castShadow raycast={() => null} />
       </group>
       {chef.held && (
         <group position={[0, 1.25, 0]} raycast={() => null}>
@@ -367,7 +264,7 @@ function Chef({ host, id }: { host: LocalHost; id: number }) {
       {chef.queue.map((_, i) => (
         <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 1.85, 0]}>
           <sphereGeometry args={[0.09, 10, 10]} />
-          <meshBasicMaterial color={NIGHT.trim} />
+          <meshBasicMaterial color={THEME.trim} />
         </mesh>
       ))}
     </group>
@@ -380,12 +277,13 @@ function Chef({ host, id }: { host: LocalHost; id: number }) {
  */
 function Customers({ level }: { level: LevelDef }) {
   const tickets = useHud((s) => s.tickets);
-  const hatchXs = level.stations.filter((s) => s.kind === 'hatch').map((s) => s.pos.x);
-  const colors = ['#8E7DBE', '#E07A5F', '#81B29A', '#F2CC8F', '#6D9DC5'];
+  const hatchXs = level.stations.filter((s) => s.kind === STATION.hatch).map((s) => s.pos.x);
   const refs = useRef<(THREE.Group | null)[]>([]);
+  const reduced = usePrefersReducedMotion();
   useFrame(({ clock }) => {
+    // Idle shifting in line; held still for players who prefer reduced motion.
     refs.current.forEach((g, i) => {
-      if (g) g.position.y = Math.abs(Math.sin(clock.elapsedTime * 2 + i * 1.7)) * 0.04;
+      if (g) g.position.y = reduced ? 0 : Math.abs(Math.sin(clock.elapsedTime * 2 + i * 1.7)) * 0.04;
     });
   });
   return (
@@ -395,14 +293,12 @@ function Customers({ level }: { level: LevelDef }) {
         return (
           <group key={t.id} position={[x, 0, -2.3]}>
             <group ref={(el) => (refs.current[i] = el)}>
-              <mesh position={[0, 0.5, 0]} castShadow>
-                <capsuleGeometry args={[0.25, 0.4, 6, 14]} />
-                <meshStandardMaterial color={colors[t.id % colors.length]} roughness={0.7} />
-              </mesh>
-              <mesh position={[0, 1.0, 0]} castShadow>
-                <sphereGeometry args={[0.2, 14, 14]} />
-                <meshStandardMaterial color="#E9C9A6" roughness={0.8} />
-              </mesh>
+              <mesh
+                geometry={customerGeometry(CUSTOMER_COATS[t.id % CUSTOMER_COATS.length]!, CUSTOMER_HAIR[t.id % CUSTOMER_HAIR.length]!)}
+                material={matteMat}
+                castShadow
+                raycast={() => null}
+              />
             </group>
           </group>
         );
@@ -431,7 +327,7 @@ function Marker({ x, z, onDone }: { x: number; z: number; onDone: () => void }) 
   return (
     <mesh ref={mesh} position={[x, 0.02, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
       <ringGeometry args={[0.32, 0.42, 28]} />
-      <meshBasicMaterial color={NIGHT.trim} transparent depthWrite={false} />
+      <meshBasicMaterial color={THEME.trim} transparent depthWrite={false} />
     </mesh>
   );
 }
@@ -484,29 +380,16 @@ export function GameScene({ host }: { host: LocalHost }) {
   );
 
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
-      <color attach="background" args={[NIGHT.sky]} />
-      <fog attach="fog" args={[NIGHT.sky, 18, 40]} />
-      <hemisphereLight args={['#8C86C9', '#2A2548', 0.9]} />
-      <directionalLight
-        position={[-3, 11, 6]}
-        intensity={2.2}
-        color="#CFC8FF"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
-        shadow-bias={-0.0004}
-      />
-      <pointLight position={[3, 2.2, 2]} intensity={9} color="#FFB36B" distance={9} />
-      <pointLight position={[3, 2.2, 6]} intensity={7} color="#FFB36B" distance={9} />
+    <Canvas shadows dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+      <color attach="background" args={[THEME.sky]} />
+      {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
+      <fog attach="fog" args={[THEME.sky, 34, 70]} />
+      <Lighting theme={THEME} center={[(level.cols - 1) / 2, 0, (level.rows - 1) / 2 - 1]} halfSize={[level.cols / 2 + 2.5, level.rows / 2 + 3]} />
       <CameraRig level={level} />
       <Clock host={host} />
       {import.meta.env.DEV && <DevHooks host={host} />}
-      <Floor level={level} />
-      <Truck level={level} />
+      <TruckDressing level={level} theme={THEME} />
+      <StationModels level={level} host={host} theme={THEME} />
       <Stations host={host} onTap={onStation} />
       <Chef host={host} id={0} />
       <ChefLongPress host={host} id={0} />

@@ -8,6 +8,8 @@ export interface LocoDebug {
   host: LocalHost;
   /** Screen pixel of a point above tile (x, y), so tests can tap real pixels. */
   project: (x: number, y: number, height?: number) => { x: number; y: number };
+  /** Draw calls and triangles of the last rendered frame, to check the phone budget (< 100 calls). */
+  renderInfo?: () => { calls: number; triangles: number };
 }
 
 declare global {
@@ -31,6 +33,8 @@ export function DevHooks({ host }: { host: LocalHost }) {
         const rect = gl.domElement.getBoundingClientRect();
         return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
       },
+      // info resets at the start of every render, so this is one full frame including shadows.
+      renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
     };
     return () => {
       delete window.__loco;
