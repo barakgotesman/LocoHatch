@@ -42,7 +42,7 @@ export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [n
       <hemisphereLight args={[l.hemiSky, l.hemiGround, l.hemiIntensity]} />
       <primitive object={target} position={center} />
       <directionalLight
-        position={[cx - 4, cy + 11, cz + 5]}
+        position={[cx - 1.6, cy + 11, cz + 4.5]}
         target={target}
         intensity={l.sunIntensity}
         color={l.sun}

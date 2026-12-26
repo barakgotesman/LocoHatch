@@ -105,6 +105,12 @@ export const foodPerfectMat = new THREE.MeshStandardMaterial({
  */
 export const glowMat = new THREE.MeshBasicMaterial({ toneMapped: false });
 
+/**
+ * Bulbs, lamp glass and neon: unlit, per-vertex colors, bypasses tone mapping so they read as
+ * light sources and keep their saturation.
+ */
+export const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
 /** Steam and smoke puffs. Instance colors pick white steam or dark smoke. */
 export const puffMat = new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
 
@@ -125,27 +131,88 @@ export const MATERIALS: Record<MatKey, THREE.MeshStandardMaterial> = { [MAT.matt
 
 const floorTextures = new WeakMap<Theme, THREE.CanvasTexture>();
 /**
- * Two-tone checker floor with grout lines and soft speckle, one tile per grid cell.
- * @param theme - theme whose floor colors to use
- * @returns a texture meant to repeat once per tile
+ * Floor, one tile per grid cell. The "tile" style is a two-tone checker where every tile has a
+ * bevel, a small diamond inlay in the opposite tone and corner studs, so the floor reads as a
+ * designed pattern rather than a printed checker. The "plank" style is warm wood boards.
+ * @param theme - theme whose floor colors and style to use
+ * @returns a texture meant to repeat once per 2x2 tiles (tile) or per 2 tiles of boards (plank)
  */
 export function floorTexture(theme: Theme): THREE.CanvasTexture {
   let tex = floorTextures.get(theme);
   if (!tex) {
-    tex = canvasTexture(256, (ctx, s) => {
+    tex = canvasTexture(512, (ctx, s) => {
       const h = s / 2;
-      // A 2x2 checker in one texture; the floor repeats it every two tiles.
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = (i === 0 || i === 3) ? theme.floorA : theme.floorB;
-        ctx.fillRect((i % 2) * h, Math.floor(i / 2) * h, h, h);
-      }
       const rnd = decoRandom(5);
-      for (let i = 0; i < 500; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${(rnd() * 0.05).toFixed(3)})`;
-        ctx.fillRect(rnd() * s, rnd() * s, 2, 2);
+      if (theme.floorStyle === 'plank') {
+        // Four boards per tile row, staggered joints, each board a slightly different tone.
+        const bh = s / 8;
+        for (let r = 0; r < 8; r++) {
+          let x = -(rnd() * s * 0.5);
+          while (x < s) {
+            const w = s * (0.4 + rnd() * 0.3);
+            ctx.fillStyle = rnd() > 0.5 ? theme.floorA : theme.floorB;
+            ctx.globalAlpha = 0.75 + rnd() * 0.25;
+            ctx.fillRect(x, r * bh, w, bh);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            ctx.fillRect(x, r * bh, w, 3);
+            ctx.fillStyle = 'rgba(60,25,5,0.35)';
+            ctx.fillRect(x + w - 2, r * bh, 3, bh);
+            ctx.fillRect(x, r * bh + bh - 2, w, 3);
+            ctx.strokeStyle = 'rgba(90,45,10,0.12)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const gy = r * bh + bh * (0.3 + rnd() * 0.4);
+            ctx.moveTo(x + 6, gy);
+            ctx.bezierCurveTo(x + w * 0.3, gy - 4, x + w * 0.6, gy + 4, x + w - 6, gy);
+            ctx.stroke();
+            x += w;
+          }
+        }
+        return;
       }
-      ctx.strokeStyle = 'rgba(40,40,60,0.22)';
-      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const a = i === 0 || i === 3;
+        const base = a ? theme.floorA : theme.floorB;
+        const inlay = a ? theme.floorB : theme.floorA;
+        const ox = (i % 2) * h;
+        const oy = Math.floor(i / 2) * h;
+        ctx.fillStyle = base;
+        ctx.fillRect(ox, oy, h, h);
+        // Bevel: bright top-left, soft shadow bottom-right.
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(ox + 3, oy + 3, h - 6, 5);
+        ctx.fillRect(ox + 3, oy + 3, 5, h - 6);
+        ctx.fillStyle = 'rgba(120,70,40,0.18)';
+        ctx.fillRect(ox + 3, oy + h - 9, h - 6, 6);
+        ctx.fillRect(ox + h - 9, oy + 3, 6, h - 6);
+        // Diamond inlay with a thin outline.
+        ctx.beginPath();
+        ctx.moveTo(ox + h / 2, oy + 36);
+        ctx.lineTo(ox + h - 36, oy + h / 2);
+        ctx.lineTo(ox + h / 2, oy + h - 36);
+        ctx.lineTo(ox + 36, oy + h / 2);
+        ctx.closePath();
+        ctx.fillStyle = inlay;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(140,80,40,0.25)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Corner studs.
+        ctx.fillStyle = inlay;
+        for (const [dx, dy] of [[22, 22], [h - 22, 22], [22, h - 22], [h - 22, h - 22]] as const) {
+          ctx.beginPath();
+          ctx.arc(ox + dx, oy + dy, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let n = 0; n < 60; n++) {
+          ctx.fillStyle = `rgba(90,50,20,${(rnd() * 0.06).toFixed(3)})`;
+          ctx.fillRect(ox + rnd() * h, oy + rnd() * h, 3, 3);
+        }
+      }
+      // Grout.
+      ctx.strokeStyle = 'rgba(150,95,60,0.55)';
+      ctx.lineWidth = 4;
       for (const p of [0, h, s]) {
         ctx.beginPath();
         ctx.moveTo(p, 0);
@@ -154,12 +221,49 @@ export function floorTexture(theme: Theme): THREE.CanvasTexture {
         ctx.lineTo(s, p);
         ctx.stroke();
       }
-      // Soft bevel highlight on each tile so the floor does not look printed.
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-      ctx.lineWidth = 2;
-      for (const ox of [0, h]) for (const oy of [0, h]) ctx.strokeRect(ox + 4, oy + 4, h - 8, h - 8);
     });
     floorTextures.set(theme, tex);
+  }
+  return tex;
+}
+
+const rugTextures = new WeakMap<Theme, THREE.CanvasTexture>();
+/**
+ * Runner rug: bold body color, double border and a row of diamonds. Stretched over one rectangle
+ * (no repeat), so its pattern is authored at full size.
+ * @param theme - theme whose rug colors to use
+ * @returns a non-repeating texture
+ */
+export function rugTexture(theme: Theme): THREE.CanvasTexture {
+  let tex = rugTextures.get(theme);
+  if (!tex) {
+    tex = canvasTexture(256, (ctx, s) => {
+      ctx.fillStyle = theme.rug;
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = theme.rugTrim;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, s - 20, s - 20);
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(28, 28, s - 56, s - 56);
+      ctx.fillStyle = theme.rugTrim;
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+          if ((i + j) % 2) continue;
+          const cx = 56 + i * ((s - 112) / 4);
+          const cy = 56 + j * ((s - 112) / 4);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 14);
+          ctx.lineTo(cx + 14, cy);
+          ctx.lineTo(cx, cy + 14);
+          ctx.lineTo(cx - 14, cy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    rugTextures.set(theme, tex);
   }
   return tex;
 }
@@ -190,9 +294,10 @@ export function streetTexture(theme: Theme): THREE.CanvasTexture {
 
 const sidewalkTextures = new WeakMap<Theme, THREE.CanvasTexture>();
 /**
- * Square paving slabs.
+ * Paving: warm bricks in running bond with per-brick tone variation, so the sidewalk is a
+ * pattern and not a flat grey.
  * @param theme - theme whose sidewalk color to use
- * @returns a repeating texture, one slab per repeat
+ * @returns a repeating texture, one 2x2 brick block per repeat
  */
 export function sidewalkTexture(theme: Theme): THREE.CanvasTexture {
   let tex = sidewalkTextures.get(theme);
@@ -201,13 +306,31 @@ export function sidewalkTexture(theme: Theme): THREE.CanvasTexture {
       ctx.fillStyle = theme.sidewalk;
       ctx.fillRect(0, 0, s, s);
       const rnd = decoRandom(13);
-      for (let i = 0; i < 200; i++) {
-        ctx.fillStyle = `rgba(0,0,0,${(rnd() * 0.06).toFixed(3)})`;
-        ctx.fillRect(rnd() * s, rnd() * s, 2, 2);
+      const rows = 4;
+      const bh = s / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < 2; c++) {
+          const x = c * (s / 2) + (r % 2 ? s / 4 : 0) - s / 4;
+          ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,170,120,0.22)' : 'rgba(255,255,255,0.28)';
+          ctx.fillRect(x + 2, r * bh + 2, s / 2 - 4, bh - 4);
+          ctx.fillRect(x + s + 2, r * bh + 2, s / 2 - 4, bh - 4);
+        }
       }
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+      ctx.strokeStyle = 'rgba(150,100,70,0.35)';
       ctx.lineWidth = 3;
-      ctx.strokeRect(0, 0, s, s);
+      for (let r = 0; r <= rows; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * bh);
+        ctx.lineTo(s, r * bh);
+        ctx.stroke();
+        for (let c = 0; c <= 2; c++) {
+          const x = c * (s / 2) + (r % 2 ? s / 4 : 0);
+          ctx.beginPath();
+          ctx.moveTo(x, r * bh);
+          ctx.lineTo(x, (r + 1) * bh);
+          ctx.stroke();
+        }
+      }
     });
     sidewalkTextures.set(theme, tex);
   }
