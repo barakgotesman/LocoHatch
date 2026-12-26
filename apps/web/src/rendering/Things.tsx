@@ -1,76 +1,23 @@
+import * as THREE from 'three';
 import { getIngredient, TICKS_PER_SEC } from '@loco/shared';
-import type { IngredientItem, Thing } from '@loco/shared';
-import { FOOD } from './theme';
+import type { Thing } from '@loco/shared';
+import { THING } from './ids';
+import { FoodMesh, PlateMesh, foodHeight } from './models/food';
+import type { FoodItem } from './models/food';
 
 /**
- * One ingredient. Every state change also changes the shape (whole vs chopped, thick vs flat
- * burnt), so state never depends on color alone.
+ * Public food API used by Scene. The models themselves live in `models/food.tsx`; this file
+ * keeps the original exports stable so call sites do not change when the art does.
+ */
+
+/**
+ * One ingredient. Every state change also changes the shape (see models/food.tsx), so state never
+ * depends on color alone. Unknown ids render a fallback instead of throwing.
  * @param props.item - the ingredient
  * @param props.y - height of its base
  */
-export function IngredientMesh({ item, y }: { item: IngredientItem; y: number }) {
-  switch (item.id) {
-    case 'bun':
-      return (
-        <mesh position={[0, y + 0.08, 0]} castShadow>
-          <cylinderGeometry args={[0.27, 0.3, 0.16, 16]} />
-          <meshStandardMaterial color={FOOD.bun} roughness={0.7} />
-        </mesh>
-      );
-    case 'fries': {
-      // A bundle of sticks: pale and upright raw, golden when cooked, short and dark when burnt.
-      const color = item.cook === 'raw' ? FOOD.friesRaw : item.cook === 'cooked' ? FOOD.friesCooked : FOOD.friesBurnt;
-      const h = item.cook === 'burnt' ? 0.12 : 0.24;
-      return (
-        <group position={[0, y, 0]}>
-          {[-0.09, 0, 0.09].map((x, i) => (
-            <mesh key={i} position={[x, h / 2, (i - 1) * 0.04]} rotation={[0, 0, (i - 1) * 0.18]} castShadow>
-              <boxGeometry args={[0.06, h, 0.06]} />
-              <meshStandardMaterial color={color} roughness={0.7} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
-            </mesh>
-          ))}
-        </group>
-      );
-    }
-    case 'cheese':
-      // A square slice: the only square food, so it reads apart from the round toppings.
-      return (
-        <mesh position={[0, y + 0.025, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-          <boxGeometry args={[0.44, 0.05, 0.44]} />
-          <meshStandardMaterial color={FOOD.cheese} roughness={0.5} />
-        </mesh>
-      );
-    case 'lettuce':
-    case 'tomato': {
-      const color = item.id === 'lettuce' ? FOOD.lettuce : FOOD.tomato;
-      if (!item.chopped) {
-        // Whole: a round head or fruit.
-        return (
-          <mesh position={[0, y + 0.2, 0]} castShadow>
-            <sphereGeometry args={[0.2, 14, 12]} />
-            <meshStandardMaterial color={color} roughness={0.6} />
-          </mesh>
-        );
-      }
-      // Chopped: a thin layer, flat like a burger topping.
-      return (
-        <mesh position={[0, y + 0.03, 0]} castShadow>
-          <cylinderGeometry args={[0.29, 0.29, 0.06, item.id === 'lettuce' ? 7 : 16]} />
-          <meshStandardMaterial color={color} roughness={0.6} />
-        </mesh>
-      );
-    }
-    default: {
-      const color = item.cook === 'raw' ? FOOD.pattyRaw : item.cook === 'cooked' ? FOOD.pattyCooked : FOOD.pattyBurnt;
-      const h = item.cook === 'burnt' ? 0.05 : 0.09;
-      return (
-        <mesh position={[0, y + h / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.25, 0.25, h, 16]} />
-          <meshStandardMaterial color={color} roughness={0.8} emissive={item.perfect ? '#FFC857' : '#000000'} emissiveIntensity={0.35} />
-        </mesh>
-      );
-    }
-  }
+export function IngredientMesh({ item, y }: { item: FoodItem; y: number }) {
+  return <FoodMesh item={item} y={y} />;
 }
 
 /**
@@ -78,20 +25,8 @@ export function IngredientMesh({ item, y }: { item: IngredientItem; y: number })
  * @param item - the ingredient
  * @returns height in tile units
  */
-export function itemHeight(item: IngredientItem): number {
-  switch (item.id) {
-    case 'bun':
-      return 0.16;
-    case 'cheese':
-      return 0.05;
-    case 'fries':
-      return item.cook === 'burnt' ? 0.12 : 0.24;
-    case 'lettuce':
-    case 'tomato':
-      return item.chopped ? 0.06 : 0.4;
-    default:
-      return item.cook === 'burnt' ? 0.05 : 0.09;
-  }
+export function itemHeight(item: FoodItem): number {
+  return foodHeight(item);
 }
 
 /**
@@ -100,19 +35,39 @@ export function itemHeight(item: IngredientItem): number {
  * @param props.y - base height
  */
 export function ThingMesh({ thing, y = 0 }: { thing: Thing; y?: number }) {
-  if (thing.kind === 'ingredient') return <IngredientMesh item={thing.item} y={y} />;
-  let top = y + 0.04;
+  if (thing.kind === THING.ingredient) return <FoodMesh item={thing.item} y={y} />;
+  return <PlateMesh items={thing.items} y={y} />;
+}
+
+// Progress bars reuse one unit box and scale it, instead of building a new geometry every tick
+// (a JSX geometry whose args change is rebuilt and re-uploaded on each change).
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const barBackMat = new THREE.MeshBasicMaterial({ color: '#10101c' });
+const barTickMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const BAR_COLORS = {
+  cooking: new THREE.MeshBasicMaterial({ color: '#4DD0E1' }),
+  done: new THREE.MeshBasicMaterial({ color: '#FFD23F' }),
+  late: new THREE.MeshBasicMaterial({ color: '#FF9F1C' }),
+  burnt: new THREE.MeshBasicMaterial({ color: '#FF3B3B' }),
+  chop: new THREE.MeshBasicMaterial({ color: '#7CE38B' }),
+};
+const BAR_WIDTH = 0.84;
+
+/**
+ * A progress bar floating above a station: dark track, colored fill, white tick marks.
+ * @param props.frac - fill fraction 0..1
+ * @param props.fill - fill material
+ * @param props.ticks - x fractions (0..1) where a white tick is drawn
+ */
+function Bar({ frac, fill, ticks }: { frac: number; fill: THREE.Material; ticks: number[] }) {
+  const f = Math.max(0.001, Math.min(1, frac));
   return (
-    <group>
-      <mesh position={[0, y + 0.02, 0]} castShadow>
-        <cylinderGeometry args={[0.34, 0.3, 0.04, 20]} />
-        <meshStandardMaterial color={FOOD.plate} roughness={0.4} />
-      </mesh>
-      {thing.items.map((item, i) => {
-        const at = top;
-        top += itemHeight(item);
-        return <IngredientMesh key={i} item={item} y={at} />;
-      })}
+    <group position={[0, 0.95, 0.38]} raycast={() => null}>
+      <mesh geometry={unitBox} material={barBackMat} scale={[BAR_WIDTH + 0.04, 0.09, 0.1]} raycast={() => null} />
+      <mesh geometry={unitBox} material={fill} position={[-BAR_WIDTH / 2 + (BAR_WIDTH * f) / 2, 0.01, 0.01]} scale={[BAR_WIDTH * f, 0.07, 0.1]} raycast={() => null} />
+      {ticks.map((t) => (
+        <mesh key={t} geometry={unitBox} material={barTickMat} position={[-BAR_WIDTH / 2 + BAR_WIDTH * t, 0.04, 0.02]} scale={[0.04, 0.14, 0.12]} raycast={() => null} />
+      ))}
     </group>
   );
 }
@@ -129,25 +84,8 @@ export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
   const total = cook.burnSec * TICKS_PER_SEC;
   const done = cook.cookSec * TICKS_PER_SEC;
   const perfect = cook.perfectSec * TICKS_PER_SEC;
-  const width = 0.84;
-  const frac = Math.min(1, ticks / total);
-  const color = ticks >= total ? '#FF3B3B' : ticks >= done + perfect ? '#FF9F1C' : ticks >= done ? '#FFD23F' : '#4DD0E1';
-  return (
-    <group position={[0, 0.95, 0.38]}>
-      <mesh>
-        <boxGeometry args={[width, 0.07, 0.1]} />
-        <meshBasicMaterial color="#10101c" />
-      </mesh>
-      <mesh position={[-width / 2 + (width * frac) / 2, 0.02, 0]}>
-        <boxGeometry args={[Math.max(0.001, width * frac), 0.07, 0.1]} />
-        <meshBasicMaterial color={color} />
-      </mesh>
-      <mesh position={[-width / 2 + (width * done) / total, 0.05, 0]}>
-        <boxGeometry args={[0.04, 0.12, 0.12]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
-    </group>
-  );
+  const fill = ticks >= total ? BAR_COLORS.burnt : ticks >= done + perfect ? BAR_COLORS.late : ticks >= done ? BAR_COLORS.done : BAR_COLORS.cooking;
+  return <Bar frac={ticks / total} fill={fill} ticks={[done / total, (done + perfect) / total]} />;
 }
 
 /**
@@ -159,22 +97,5 @@ export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
 export function ChopBar({ itemId, ticks }: { itemId: string; ticks: number }) {
   const chop = getIngredient(itemId).chop;
   if (!chop) return null;
-  const width = 0.84;
-  const frac = Math.min(1, ticks / (chop.chopSec * TICKS_PER_SEC));
-  return (
-    <group position={[0, 0.95, 0.38]}>
-      <mesh>
-        <boxGeometry args={[width, 0.07, 0.1]} />
-        <meshBasicMaterial color="#10101c" />
-      </mesh>
-      <mesh position={[-width / 2 + (width * frac) / 2, 0.02, 0]}>
-        <boxGeometry args={[Math.max(0.001, width * frac), 0.07, 0.1]} />
-        <meshBasicMaterial color="#7CE38B" />
-      </mesh>
-      <mesh position={[width / 2, 0.05, 0]}>
-        <boxGeometry args={[0.04, 0.12, 0.12]} />
-        <meshBasicMaterial color="#ffffff" />
-      </mesh>
-    </group>
-  );
+  return <Bar frac={ticks / (chop.chopSec * TICKS_PER_SEC)} fill={BAR_COLORS.chop} ticks={[1]} />;
 }
