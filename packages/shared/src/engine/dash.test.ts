@@ -60,7 +60,7 @@ describe('dash', () => {
   });
 
   it('rejects a dash onto a station tile', () => {
-    const r = step(createGame('1', 1), [{ type: 'dash', chef: 0, to: { x: 3, y: 4 } }]);
+    const r = step(createGame('1', 1), [{ type: 'dash', chef: 0, to: { x: 3, y: 2 } }]);
     expect(r.events).toContainEqual({ type: 'blocked', chef: 0, reason: 'invalid' });
   });
 });

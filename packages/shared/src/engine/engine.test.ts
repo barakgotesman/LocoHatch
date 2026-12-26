@@ -47,12 +47,12 @@ function withTicket(state: GameState): GameState {
 
 describe('pathfinding', () => {
   it('finds a route around stations and returns null for unreachable goals', () => {
-    const path = findPath(LEVEL_1, { x: 3, y: 7 }, [{ x: 3, y: 3 }]);
+    const path = findPath(LEVEL_1, { x: 3, y: 7 }, [{ x: 3, y: 1 }]);
     expect(path).not.toBeNull();
-    expect(path!.at(-1)).toEqual({ x: 3, y: 3 });
-    // The island at y=4 forces a detour, so the route is longer than the straight line.
-    expect(path!.length).toBeGreaterThan(4);
-    expect(findPath(LEVEL_1, { x: 3, y: 7 }, [{ x: 3, y: 4 }])).toBeNull();
+    expect(path!.at(-1)).toEqual({ x: 3, y: 1 });
+    // The island at y=2 forces a detour, so the route is longer than the straight line.
+    expect(path!.length).toBeGreaterThan(6);
+    expect(findPath(LEVEL_1, { x: 3, y: 7 }, [{ x: 3, y: 2 }])).toBeNull();
   });
 });
 

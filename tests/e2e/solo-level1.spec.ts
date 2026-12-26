@@ -1,11 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-
-/** Tap the pixel above a station or floor tile, like a real finger. */
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await page.evaluate(([tx, ty]) => window.__loco!.project(tx!, ty!), [x, y] as const);
-  await page.mouse.click(p.x, p.y);
-}
+import { tapStation } from './helpers';
 
 test('solo level 1: play a burger from tap to serve', async ({ page }) => {
   const errors: string[] = [];
@@ -30,25 +24,25 @@ test('solo level 1: play a burger from tap to serve', async ({ page }) => {
 
   // Build the plate first so the patty is pulled right when it is done and can never burn
   // while this slow headless browser is still busy with the other steps.
-  await tapTile(page, 0, 6); // plates
-  await tapTile(page, 2, 4); // counter-0: put the plate down
-  await tapTile(page, 0, 2); // bun
+  await tapStation(page, 'plates');
+  await tapStation(page, 'counter-0'); // put the plate down
+  await tapStation(page, 'crate-bun');
   await settle();
-  await tapTile(page, 2, 4); // bun onto the plate
+  await tapStation(page, 'counter-0'); // bun onto the plate
   await settle();
-  await tapTile(page, 0, 4); // patty crate
-  await tapTile(page, 6, 2); // grill-0
+  await tapStation(page, 'crate-patty');
+  await tapStation(page, 'grill-0');
   await settle();
   expect((await state()).stations['grill-0']!.thing).not.toBeNull();
   await page.screenshot({ path: 'test-results/02-cooking.png' });
 
   await page.waitForFunction(() => window.__loco!.host.state.stations['grill-0']!.progressTicks >= 5 * 20 + 1, null, { timeout: 15_000 });
-  await tapTile(page, 6, 2); // pull the patty
-  await tapTile(page, 2, 4); // add it to the plate
-  await tapTile(page, 2, 4); // pick the plate up
+  await tapStation(page, 'grill-0'); // pull the patty
+  await tapStation(page, 'counter-0'); // add it to the plate
+  await tapStation(page, 'counter-0'); // pick the plate up
   await settle();
   await page.waitForFunction(() => window.__loco!.host.state.tickets.length > 0, null, { timeout: 15_000 });
-  await tapTile(page, 3, 0); // hatch
+  await tapStation(page, 'hatch-1');
   await page.waitForFunction(() => window.__loco!.host.state.stats.served === 1, null, { timeout: 15_000 });
   await page.screenshot({ path: 'test-results/03-served.png' });
 

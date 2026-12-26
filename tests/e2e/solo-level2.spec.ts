@@ -1,11 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-
-/** Tap the pixel above a station or floor tile, like a real finger. */
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await page.evaluate(([tx, ty]) => window.__loco!.project(tx!, ty!), [x, y] as const);
-  await page.mouse.click(p.x, p.y);
-}
+import { tapStation } from './helpers';
 
 test('solo level 2: chop lettuce on the board', async ({ page }) => {
   const errors: string[] = [];
@@ -16,8 +10,8 @@ test('solo level 2: chop lettuce on the board', async ({ page }) => {
   await page.getByRole('button', { name: 'Level 2' }).click();
   await page.waitForFunction(() => window.__loco?.host.running === true, null, { timeout: 15_000 });
 
-  await tapTile(page, 0, 4); // lettuce crate
-  await tapTile(page, 2, 8); // board-0: put it down and chop
+  await tapStation(page, 'crate-lettuce');
+  await tapStation(page, 'board-0'); // put it down and chop
   await page.waitForFunction(() => (window.__loco!.host.state.stations['board-0']!.progressTicks ?? 0) > 10, null, {
     timeout: 15_000,
   });
