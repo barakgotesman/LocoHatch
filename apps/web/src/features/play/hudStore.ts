@@ -2,6 +2,14 @@ import { create } from 'zustand';
 import { TICKS_PER_SEC } from '@loco/shared';
 import type { GameState, LevelDef, Ticket } from '@loco/shared';
 
+/** A short-lived note over the kitchen: an order served, or a customer who gave up. */
+export type PopEvent =
+  | { kind: 'served'; ticketId: number; points: number; multiplier: number; perfect: boolean }
+  | { kind: 'lost'; ticketId: number };
+
+/** A queued note with its own id, so two alike never share a key. */
+export type Pop = PopEvent & { id: number };
+
 export interface HudState {
   tick: number;
   score: number;
@@ -13,11 +21,11 @@ export interface HudState {
   countdown: number;
   finished: boolean;
   paused: boolean;
-  /** Short-lived "+points" pop-ups. */
-  pops: { id: number; text: string }[];
+  /** Short-lived served/lost pop-ups. */
+  pops: Pop[];
   sync: (state: GameState, level: LevelDef, countdownMs: number) => void;
   setPaused: (paused: boolean) => void;
-  addPop: (text: string) => void;
+  addPop: (pop: PopEvent) => void;
   reset: () => void;
 }
 
@@ -33,7 +41,7 @@ const INITIAL = {
   countdown: 0,
   finished: false,
   paused: false,
-  pops: [] as { id: number; text: string }[],
+  pops: [] as Pop[],
 };
 
 /** Snapshot of the game for the HUD. The renderer and engine never read from here. */
@@ -53,9 +61,9 @@ export const useHud = create<HudState>((set) => ({
     });
   },
   setPaused: (paused) => set({ paused }),
-  addPop: (text) => {
+  addPop: (pop) => {
     const id = ++popId;
-    set((s) => ({ pops: [...s.pops, { id, text }] }));
+    set((s) => ({ pops: [...s.pops, { ...pop, id }] }));
     setTimeout(() => set((s) => ({ pops: s.pops.filter((p) => p.id !== id) })), 1100);
   },
   reset: () => set({ ...INITIAL }),

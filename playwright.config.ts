@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /** Mobile-first: every test runs in a phone-sized portrait viewport using the installed Chrome. */
+/** Overridable so parallel checkouts never test each other's dev servers. */
+const web = process.env.E2E_WEB_URL ?? 'http://localhost:5173';
+const api = process.env.E2E_API_URL ?? 'http://localhost:3001';
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
@@ -10,14 +14,14 @@ export default defineConfig({
   use: {
     ...devices['Pixel 7'],
     channel: 'chrome',
-    baseURL: 'http://localhost:5173',
+    baseURL: web,
     // The map truck snaps instead of driving, so slow software-GL runs do not wait on animation.
     reducedMotion: 'reduce',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   webServer: [
-    { command: 'pnpm dev', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 60_000 },
+    { command: 'pnpm dev', url: web, reuseExistingServer: true, timeout: 60_000 },
     // The co-op server, for the two-player spec.
-    { command: 'pnpm dev:api', url: 'http://localhost:3001/health', reuseExistingServer: true, timeout: 60_000 },
+    { command: 'pnpm dev:api', url: `${api}/health`, reuseExistingServer: true, timeout: 60_000 },
   ],
 });

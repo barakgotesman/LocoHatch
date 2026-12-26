@@ -1,159 +1,64 @@
 @import 'tailwindcss';
 
 /*
- * Loco Hatch design tokens.
+ * Loco Hatch design tokens: "White City poster".
  *
- * The UI is painted like the truck itself: enamel sign colours (trim yellow, hatch pink, truck teal),
- * warm ticket paper, and one dark ink that outlines everything. Every control has a thick ink
- * outline plus a solid bottom edge ("toy depth"), so it reads over a busy 3D scene and feels
- * pressable. Colours are named by role, so a new theme only remaps these values.
+ * The UI is a 1930s Levant travel poster for a Tel Aviv that exists today: flat blocks of colour,
+ * tall condensed lettering, and the shapes of the city itself. Controls are Bauhaus balconies (one
+ * end square-cut, one fully rounded, with a thin parapet line) and round porthole windows; headers
+ * are market awnings; numbers sit on blue enamel house plates. No outlines: shape, flat colour and
+ * a soft warm shadow separate things from the busy 3D scene.
  */
 @theme {
-  /* Ground and surfaces (the night market sky the HUD floats over). */
-  --color-night: #141128;
-  --color-night-raised: #231c45;
-  --color-night-high: #352b63;
-  --color-night-edge: #0a0816;
-
-  /* Ink: outlines and text on light faces. Never pure black; tinted like the scene's shadows. */
-  --color-ink: #1b1433;
-  --color-ink-soft: #4a3f6b;
-
-  /* Paper: order tickets, the receipt, light cards. */
-  --color-paper: #fff8ea;
-  --color-paper-shade: #eadcc0;
-
-  /* Brand roles, taken from the truck paint (spec section 5, Night market theme). */
-  --color-primary: #ffc857; /* trim yellow: the one main action on a screen */
-  --color-primary-edge: #d9921c;
-  --color-accent: #ff4f81; /* hatch pink: highlights, "new best", host crown plate */
-  --color-accent-edge: #b8245a;
-  --color-truck: #1f8a91; /* truck teal: secondary surfaces */
-  --color-truck-edge: #0f5a60;
-  --color-danger: #f0386b;
-  --color-danger-edge: #9e1840;
-
-  /* Status: always paired with a shape or length, never used alone. */
-  --color-good: #3fd38a;
-  --color-good-edge: #1d8f57;
-  --color-warn: #ffad1f;
-  --color-alert: #ff4646;
-  --color-alert-edge: #a3141c;
+  /* Evening navy: text, HUD tags and dark ground. */
+  --color-navy: #1d2b4f;
+  --color-navy-deep: #111a33;
+  /* Mediterranean: deep sea (enamel plates) and shallow turquoise. */
+  --color-sea: #14708f;
+  --color-turquoise: #2bb7c4;
+  /* White City stucco (surfaces), sand and Jaffa limestone. */
+  --color-stucco: #f6f1e6;
+  --color-stucco-shade: #e4dac4;
+  --color-sand: #ebd3a0;
+  --color-stone: #d9b177;
+  /* Lounger orange: the one main action on a screen (navy label). */
+  --color-coral: #f26b3a;
+  --color-sunset: #ff8a65;
+  /* Umbrella red: urgency and failure, always paired with a shape. */
+  --color-red: #c4302a;
+  --color-palm: #3f7a45;
+  --color-gold: #f4b23e;
 
   /* Chef colours (lobby seats), each also has its own shape. */
-  --color-chef-red: #ff5a5f;
-  --color-chef-blue: #3aa6ff;
-  --color-chef-green: #34c77b;
-  --color-chef-yellow: #ffc83d;
+  --color-chef-red: #e4553f;
+  --color-chef-blue: #3b8ed0;
+  --color-chef-green: #4e9a58;
+  --color-chef-yellow: #f2b632;
 
-  /* One display face carries everything: the text budget is tiny, so one family is plenty. */
-  --font-display: 'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  /* One family carries everything: the text budget is tiny. */
+  --font-display: 'Big Shoulders Display', 'Oswald', 'Roboto Condensed', 'Arial Narrow', sans-serif;
 
-  /* Type scale: three sizes do most of the work (huge numbers, button labels, small notes). */
-  --text-note: 0.9375rem;
-  --text-note--line-height: 1.25;
-  --text-label: 1.25rem;
-  --text-label--line-height: 1.1;
-  --text-stat: 1.375rem;
+  --text-note: 1.125rem;
+  --text-note--line-height: 1.1;
+  --text-label: 1.625rem;
+  --text-label--line-height: 1;
+  --text-stat: 1.625rem;
   --text-stat--line-height: 1;
-  --text-title: 2.25rem;
-  --text-title--line-height: 1;
-  --text-hero: 4.5rem;
-  --text-hero--line-height: 0.9;
-  --text-giant: 9rem;
-  --text-giant--line-height: 0.85;
-
-  /* Radii: chunky and decided once. Buttons are either fully round or this one soft-square. */
-  --radius-chip: 0.75rem;
-  --radius-toy: 1.25rem;
-  --radius-sheet: 2rem;
-
-  /* Motion. A springy overshoot for things arriving, a quick ease-out for leaving. */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-out-quick: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --animate-pop-in: pop-in 420ms var(--ease-spring) both;
-  --animate-rise-in: rise-in 380ms var(--ease-out-quick) both;
-  --animate-sheet-up: sheet-up 460ms var(--ease-spring) both;
-  --animate-fade-in: fade-in 220ms ease-out both;
-  --animate-bump: bump 280ms var(--ease-spring);
-  --animate-ticket-in: ticket-in 520ms var(--ease-spring) both;
-  --animate-ticket-out: ticket-out 260ms var(--ease-out-quick) both;
-  --animate-wobble: wobble 700ms ease-in-out infinite;
-  --animate-throb: throb 900ms ease-in-out infinite;
-  --animate-stamp: stamp 420ms var(--ease-spring) both;
-  --animate-count: count-in 900ms var(--ease-spring) both;
-  --animate-twinkle: twinkle 2.4s ease-in-out infinite;
-  --animate-float: float 3.2s ease-in-out infinite;
-
-  @keyframes pop-in {
-    from { transform: scale(0.6); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
-  }
-  @keyframes rise-in {
-    from { transform: translateY(24px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-  }
-  @keyframes sheet-up {
-    from { transform: translateY(110%); }
-    to { transform: translateY(0); }
-  }
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-  @keyframes bump {
-    0% { transform: scale(1); }
-    40% { transform: scale(1.22); }
-    100% { transform: scale(1); }
-  }
-  /* A ticket drops onto the rail from above and swings once on its clip. */
-  @keyframes ticket-in {
-    0% { transform: translateY(-120%) rotate(-8deg); opacity: 0; }
-    60% { transform: translateY(6%) rotate(3deg); opacity: 1; }
-    100% { transform: translateY(0) rotate(0); opacity: 1; }
-  }
-  @keyframes ticket-out {
-    from { transform: translateY(0) scale(1); opacity: 1; }
-    to { transform: translateY(-70%) scale(0.85); opacity: 0; }
-  }
-  /* Urgent tickets swing on their clip, so urgency shows as motion and tilt, not only red. */
-  @keyframes wobble {
-    0%, 100% { transform: rotate(-4deg); }
-    50% { transform: rotate(4deg); }
-  }
-  @keyframes throb {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.07); }
-  }
-  /* A star is stamped onto the receipt: oversized, then slammed down with a small overshoot. */
-  @keyframes stamp {
-    0% { transform: scale(2.4) rotate(-25deg); opacity: 0; }
-    70% { transform: scale(0.9) rotate(4deg); opacity: 1; }
-    100% { transform: scale(1) rotate(0); opacity: 1; }
-  }
-  @keyframes count-in {
-    0% { transform: scale(2.2); opacity: 0; }
-    35% { transform: scale(0.92); opacity: 1; }
-    55% { transform: scale(1.04); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
-  }
-  @keyframes twinkle {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.55; }
-  }
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-  }
+  --text-title: 2.75rem;
+  --text-title--line-height: 0.95;
+  --text-hero: 5.5rem;
+  --text-hero--line-height: 0.82;
+  --text-giant: 10rem;
+  --text-giant--line-height: 0.8;
 }
 
 @layer base {
   html, body, #root { height: 100%; margin: 0; }
   body {
-    background: var(--color-night);
-    color: var(--color-paper);
+    background: var(--color-navy);
+    color: var(--color-stucco);
     font-family: var(--font-display);
+    font-weight: 700;
     overscroll-behavior: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -162,94 +67,105 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  button { font-family: inherit; }
-  :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+  button, input { font-family: inherit; font-weight: inherit; }
+  :focus-visible { outline: 3px solid var(--color-turquoise); outline-offset: 3px; }
+  ::selection { background: var(--color-turquoise); color: var(--color-navy); }
+  input { caret-color: var(--color-coral); }
 }
 
 @layer components {
   /*
-   * Toy depth: a thick ink outline plus a solid bottom edge drawn as a hard offset (no blur), so
-   * the control looks like a chunky plastic key. Pressing pushes the face down onto its edge.
-   * Variants set --face, --edge and --label; size sets --depth.
+   * A pressable face. Variants set --face and --label; the shape comes from .balcony or .porthole.
+   * The press itself is animated with GSAP (components/motion.ts); the CSS only dims the face, so
+   * feedback still exists before that chunk loads and under reduced motion.
    */
-  .toy {
-    --depth: 6px;
+  .press {
     position: relative;
     background: var(--face);
     color: var(--label);
-    border: 3px solid var(--color-ink);
-    /* Top layer: the coloured edge, inset 3px so the ink outline wraps it. Bottom layer: that outline. */
-    box-shadow: 0 var(--depth) 0 -3px var(--edge), 0 var(--depth) 0 0 var(--color-ink);
-    transition: transform 90ms var(--ease-out-quick), box-shadow 90ms var(--ease-out-quick), filter 120ms ease-out;
+    box-shadow: 0 10px 18px -10px rgb(17 26 51 / 0.65), 0 2px 4px rgb(17 26 51 / 0.2);
   }
-  /* The face's top highlight: a flat lighter band, the "gloss" of an enamel button, no gradient. */
-  .toy::before {
+  .press:active:not(:disabled) { filter: brightness(0.9); }
+  .press:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (hover: hover) {
+    .press:hover:not(:disabled) { filter: brightness(1.05); }
+  }
+
+  /* The signature shape: a Bauhaus balcony, square-cut on the left, fully round on the right. */
+  .balcony { border-radius: 8px 999px 999px 8px; }
+  /* Its parapet: one thin band running the length of the face. */
+  .balcony::after {
     content: '';
     position: absolute;
-    inset: 3px 10% auto 10%;
-    height: 22%;
-    max-height: 10px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.35);
+    inset: auto 16px 8px 0;
+    height: 3px;
+    background: currentColor;
+    opacity: 0.28;
     pointer-events: none;
   }
-  .toy:active:not(:disabled), .toy[data-pressed='true'] {
-    transform: translateY(calc(var(--depth) - 1px));
-    box-shadow: 0 1px 0 -3px var(--edge), 0 1px 0 0 var(--color-ink);
-  }
-  .toy:disabled { filter: saturate(0.25) brightness(0.75); cursor: not-allowed; }
-  /* Hover only where a real pointer can hover, so phones never get stuck hover states. */
-  @media (hover: hover) {
-    .toy:hover:not(:disabled) { filter: brightness(1.06); }
-  }
-
-  /* Flat plate for HUD stats and badges: outlined, raised by a short edge, never pressable. */
-  .plate {
-    background: var(--face, var(--color-night-raised));
-    color: var(--label, var(--color-paper));
-    border: 3px solid var(--color-ink);
-    box-shadow: 0 4px 0 0 var(--color-ink);
+  /* A round porthole window with a thin inner frame. */
+  .porthole { border-radius: 999px; }
+  .porthole::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: inherit;
+    border: 2px solid currentColor;
+    opacity: 0.22;
+    pointer-events: none;
   }
 
-  /* Display numbers and titles: an ink stroke behind the fill keeps them readable over 3D. */
-  .ink-stroke {
-    -webkit-text-stroke: 0.14em var(--color-ink);
-    paint-order: stroke fill;
-    text-shadow: 0 0.07em 0 var(--color-ink);
+  /* HUD and badge tag: the same balcony silhouette, never pressable. */
+  .tag {
+    background: var(--face, var(--color-navy));
+    color: var(--label, var(--color-stucco));
+    border-radius: 6px 999px 999px 6px;
+    box-shadow: 0 8px 14px -8px rgb(17 26 51 / 0.7);
   }
-  .ink-stroke-sm {
-    -webkit-text-stroke: 5px var(--color-ink);
+
+  /* Blue enamel street plate with its inset white frame. */
+  .enamel {
+    background: var(--color-sea);
+    color: var(--color-stucco);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 3px var(--color-sea), inset 0 0 0 5px var(--color-stucco), 0 10px 18px -10px rgb(17 26 51 / 0.7);
+  }
+
+  /* Market awning valance: stripes ending in scallops. Stripe colour via --stripe. */
+  .awning {
+    height: 28px;
+    background: repeating-linear-gradient(90deg, var(--stripe, var(--color-coral)) 0 24px, var(--color-stucco) 24px 48px);
+    -webkit-mask:
+      linear-gradient(#000 0 0) top / 100% 16px no-repeat,
+      radial-gradient(circle at 12px 0, #000 11.5px, #0000 12.5px) 0 16px / 24px 12px repeat-x;
+    mask:
+      linear-gradient(#000 0 0) top / 100% 16px no-repeat,
+      radial-gradient(circle at 12px 0, #000 11.5px, #0000 12.5px) 0 16px / 24px 12px repeat-x;
+  }
+
+  /* The promenade's wave line, as a divider. */
+  .waves {
+    height: 12px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12'%3E%3Cpath d='M0 6q8-7 16 0t16 0' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E") repeat-x;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12'%3E%3Cpath d='M0 6q8-7 16 0t16 0' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E") repeat-x;
+  }
+
+  /* Big numbers over the 3D scene: a navy edge keeps them readable on any background. */
+  .outlined {
+    -webkit-text-stroke: 0.12em var(--color-navy);
     paint-order: stroke fill;
-    text-shadow: 0 3px 0 var(--color-ink);
+    text-shadow: 0 0.06em 0.12em rgb(17 26 51 / 0.45);
   }
 
   .tabular { font-variant-numeric: tabular-nums; }
 }
 
-/* Score pop-ups float up from the middle of the kitchen and fade. */
-@keyframes pop-float {
-  0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
-  18% { transform: translate(-50%, -12px) scale(1.18); opacity: 1; }
-  70% { opacity: 1; }
-  100% { transform: translate(-50%, -84px) scale(1); opacity: 0; }
-}
-@keyframes pop-fade {
-  0% { transform: translate(-50%, 0); opacity: 0; }
-  15%, 70% { transform: translate(-50%, 0); opacity: 1; }
-  100% { transform: translate(-50%, 0); opacity: 0; }
-}
-.pop-float { animation: pop-float 1s var(--ease-out-quick) forwards; }
-
-/*
- * Reduced motion: travel and loops stop, content still appears. Every keyframe above ends on the
- * element's natural state, so cutting the duration lands it in place instantly.
- */
+/* All travel and looping motion is GSAP, gated by gsap.matchMedia; this catches any CSS rest. */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
-  /* Pops would vanish at 1 ms; give them a still fade instead, so the points are still seen. */
-  .pop-float { animation: pop-fade 900ms ease-out forwards !important; }
 }

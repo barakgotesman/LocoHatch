@@ -81,8 +81,8 @@ function PlayRun({
       countdownFeedback(synced.countdown);
       for (const e of events) {
         eventFeedback(e);
-        if (e.type === 'served') hud.addPop(`+${e.points}${e.multiplier > 1 ? ` x${e.multiplier}` : ''}${e.perfect ? ' ✨' : ''}`);
-        if (e.type === 'ticketExpired') hud.addPop('😞');
+        if (e.type === 'served') hud.addPop({ kind: 'served', ticketId: e.ticketId, points: e.points, multiplier: e.multiplier, perfect: e.perfect > 0 });
+        if (e.type === 'ticketExpired') hud.addPop({ kind: 'lost', ticketId: e.ticketId });
         if (e.type === 'levelEnd' && !saved.current) {
           saved.current = true;
           const before = loadProgress().levels[levelId]?.best ?? 0;
@@ -136,8 +136,7 @@ function PlayRun({
           cards={introCardList}
           onClose={closeIntro}
           closeLabel={intro === 'first' ? 'Start level' : 'Done'}
-          // U+FE0E asks for the text glyph, not the blue emoji tile some phones draw.
-          closeIcon={intro === 'first' ? '▶︎' : '✓︎'}
+          closeIcon={intro === 'first' ? 'play' : 'check'}
         />
       )}
 

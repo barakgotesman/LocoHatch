@@ -3,28 +3,26 @@ import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
 /** Colour roles a pressable control can take. One primary per screen. */
-export type Tone = 'primary' | 'secondary' | 'danger' | 'truck' | 'good' | 'accent';
+export type Tone = 'primary' | 'secondary' | 'sea' | 'navy';
 
 /**
- * Face, edge and label colour per tone. Fed to the `.toy` class through CSS variables, so the
- * press-down and outline behaviour lives in one place (index.css) for every variant.
+ * Face and label colour per tone, fed to the `.press` class through CSS variables. Every pair
+ * clears 4.5:1 (coral carries navy, sea carries stucco).
  */
 export const TONE_VARS: Record<Tone, CSSProperties> = {
-  primary: { '--face': 'var(--color-primary)', '--edge': 'var(--color-primary-edge)', '--label': 'var(--color-ink)' } as CSSProperties,
-  secondary: { '--face': 'var(--color-paper)', '--edge': 'var(--color-paper-shade)', '--label': 'var(--color-ink)' } as CSSProperties,
-  danger: { '--face': 'var(--color-danger)', '--edge': 'var(--color-danger-edge)', '--label': '#fff' } as CSSProperties,
-  truck: { '--face': 'var(--color-truck)', '--edge': 'var(--color-truck-edge)', '--label': '#fff' } as CSSProperties,
-  good: { '--face': 'var(--color-good)', '--edge': 'var(--color-good-edge)', '--label': 'var(--color-ink)' } as CSSProperties,
-  accent: { '--face': 'var(--color-accent)', '--edge': 'var(--color-accent-edge)', '--label': '#fff' } as CSSProperties,
+  primary: { '--face': 'var(--color-coral)', '--label': 'var(--color-navy-deep)' } as CSSProperties,
+  secondary: { '--face': 'var(--color-stucco)', '--label': 'var(--color-navy)' } as CSSProperties,
+  sea: { '--face': 'var(--color-sea)', '--label': '#fff' } as CSSProperties,
+  navy: { '--face': 'var(--color-navy)', '--label': 'var(--color-stucco)' } as CSSProperties,
 };
 
 type Size = 'md' | 'lg' | 'xl';
 
-/** Height, padding, label size and edge depth per size. Every size clears the 44 pt touch minimum. */
-const SIZE: Record<Size, { cls: string; depth: string; icon: string }> = {
-  md: { cls: 'min-h-14 px-5 text-label gap-2', depth: '5px', icon: 'size-6' },
-  lg: { cls: 'min-h-16 px-6 text-[1.5rem] leading-none gap-2.5', depth: '6px', icon: 'size-7' },
-  xl: { cls: 'min-h-20 px-8 text-[2rem] leading-none gap-3', depth: '7px', icon: 'size-9' },
+/** Height, padding and label size. Every size clears the 44 pt touch minimum. */
+const SIZE: Record<Size, { cls: string; icon: string }> = {
+  md: { cls: 'min-h-14 pl-5 pr-7 text-label gap-2', icon: 'size-6' },
+  lg: { cls: 'min-h-16 pl-6 pr-9 text-[2rem] leading-none gap-2.5', icon: 'size-7' },
+  xl: { cls: 'min-h-20 pl-7 pr-10 text-[2.75rem] leading-none gap-3', icon: 'size-9' },
 };
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -38,9 +36,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 }
 
 /**
- * The chunky "toy key" button: thick ink outline, solid bottom edge, and a press that pushes the
- * face down onto the edge. Labels stay to a word or two (spec text budget); the icon carries the
- * meaning for players who do not read the word.
+ * The balcony button: a flat slab, square-cut on the left and fully round on the right, with a
+ * thin parapet line. Labels stay to a word or two (spec text budget); the icon carries the meaning
+ * for players who do not read the word.
  * @param props - ButtonProps plus any native button attribute (aria-label, disabled, ...)
  */
 export function Button({ tone = 'secondary', size = 'md', icon, block = false, className = '', style, children, type = 'button', ...rest }: ButtonProps) {
@@ -48,12 +46,12 @@ export function Button({ tone = 'secondary', size = 'md', icon, block = false, c
   return (
     <button
       type={type}
-      className={`toy inline-flex select-none items-center justify-center rounded-toy font-display ${s.cls} ${block ? 'w-full' : ''} ${className}`}
-      style={{ ...TONE_VARS[tone], '--depth': s.depth, ...style } as CSSProperties}
+      className={`press balcony inline-flex select-none items-center justify-center font-black uppercase tracking-wide ${s.cls} ${block ? 'w-full' : ''} ${className}`}
+      style={{ ...TONE_VARS[tone], ...style }}
       {...rest}
     >
       {icon && <Icon name={icon} className={s.icon} />}
-      {children !== undefined && <span className="translate-y-px">{children}</span>}
+      {children !== undefined && <span className="-translate-y-px">{children}</span>}
     </button>
   );
 }
@@ -68,19 +66,18 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
 }
 
 /**
- * Round icon-only toy button (pause, back, sound). Same press physics as Button.
+ * Round porthole button (pause, back, sound).
  * @param props - IconButtonProps plus any native button attribute
  */
 export function IconButton({ icon, tone = 'secondary', diameter = 56, className = '', style, type = 'button', ...rest }: IconButtonProps) {
-  const depth = diameter >= 72 ? '7px' : '5px';
   return (
     <button
       type={type}
-      className={`toy grid shrink-0 select-none place-items-center rounded-full ${className}`}
-      style={{ ...TONE_VARS[tone], '--depth': depth, width: diameter, height: diameter, ...style } as CSSProperties}
+      className={`press porthole grid shrink-0 select-none place-items-center ${className}`}
+      style={{ ...TONE_VARS[tone], width: diameter, height: diameter, ...style }}
       {...rest}
     >
-      <Icon name={icon} className="size-[52%]" />
+      <Icon name={icon} className="size-[46%]" />
     </button>
   );
 }

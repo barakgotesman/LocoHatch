@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 
-/** Shared outline so every ingredient sits in the same toy family as the buttons. */
-const INK = '#1b1433';
-const S = { stroke: INK, strokeWidth: 2.2, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+/** One thin navy edge keeps each shape readable on stucco and navy alike. */
+const INK = '#1d2b4f';
+const S = { stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
 
 /**
  * Ingredient art for order tickets. Each one has a distinct silhouette (dome, slab, wavy leaf,
  * round slice, wedge, carton) so recipes read by outline alone, as the spec requires. Drawn on a
- * 32 x 32 grid in the scene's food colours with the UI's ink outline.
+ * 32 x 32 grid in the scene's food colours with a thin navy edge.
  */
 const ART: Record<string, ReactNode> = {
   bun: (
@@ -69,8 +69,29 @@ const ART: Record<string, ReactNode> = {
         <rect x="16.6" y="3" width="3.6" height="15" rx="1.2" transform="rotate(6 18.4 10.5)" />
         <rect x="20.6" y="5" width="3.6" height="13" rx="1.2" transform="rotate(14 22.4 11.5)" />
       </g>
-      <path d="M6.5 13h19l-2.5 15h-14Z" fill="#ff4f5e" />
+      <path d="M6.5 13h19l-2.5 15h-14Z" fill="#c4302a" />
       <path d="M13.5 18.5c1.4 1.4 3.6 1.4 5 0" stroke="#fff8ea" strokeWidth="2" fill="none" />
+    </g>
+  ),
+  // Tutorial tokens: an empty plate, a finished dish and ruined food.
+  plate: (
+    <g {...S}>
+      <ellipse cx="16" cy="18" rx="13.5" ry="8.5" fill="#fff" />
+      <ellipse cx="16" cy="17" rx="7.5" ry="4.2" fill="#e4dac4" />
+    </g>
+  ),
+  dish: (
+    <g {...S}>
+      <ellipse cx="16" cy="24" rx="13.5" ry="5" fill="#fff" />
+      <path d="M7 15c0-5.5 4-9 9-9s9 3.5 9 9Z" fill="#f5a742" />
+      <path d="M6 15h20l-2.5 3-3-1.5-4 2-4-2-3 1.5Z" fill="#69d35b" />
+      <rect x="7" y="18" width="18" height="6" rx="3" fill="#8b4a2b" />
+    </g>
+  ),
+  burnt: (
+    <g {...S}>
+      <path d="M4 25c0-6 4-10 8-9 1-4 7-4 8 0 4-1 8 3 8 9-6 3-18 3-24 0Z" fill="#3a3432" />
+      <path d="M10 11c-2-2 2-4 0-7M16 9c-2-2 2-4 0-7M22 11c-2-2 2-4 0-7" fill="none" stroke="#7b7470" strokeWidth="2.2" />
     </g>
   ),
 };
@@ -85,7 +106,7 @@ const UNKNOWN = (
 );
 
 /**
- * One ingredient drawn as a chunky icon.
+ * One ingredient (or tutorial token) drawn as a flat icon.
  * @param props.id - ingredient id from content (bun, patty, ...)
  * @param props.className - size classes
  * @param props.label - accessible name; omit when a parent already names the recipe

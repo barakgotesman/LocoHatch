@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
-import { Card, IconButton, Stars } from '../../components';
+import { IconButton } from '../../components';
+import { StartCard } from './StartCard';
 import { playMusic, tapFeedback, unlockAudio } from '../../services/feedback';
 import { MapScene } from './MapScene';
 import { currentLevel, levelNumber, unlockedLevels } from './mapLayout';
@@ -68,7 +69,7 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
       />
 
       <div className="absolute left-3" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>
-        <IconButton icon="home" aria-label="Home" diameter={56} onClick={onHome} />
+        <IconButton icon="home" tone="navy" aria-label="Home" diameter={56} onClick={onHome} />
       </div>
 
       {/* Screen readers and E2E tests pick levels here; sighted players tap the pads. */}
@@ -81,32 +82,16 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
       </ul>
 
       {showCard && (
-        <div
-          className="absolute inset-x-0 bottom-0 flex justify-center px-4"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}
-        >
-          <Card tone="paper" className="flex w-full max-w-sm animate-sheet-up items-center gap-4 p-4">
-            <div className="ink-stroke grid size-16 shrink-0 place-items-center rounded-2xl bg-primary text-[2.25rem] leading-none text-paper">
-              {levelNumber(selected)}
-            </div>
-            <div role="img" aria-label={`${stars} of 3 stars`}>
-              <Stars earned={stars} size={34} />
-            </div>
-            <div className="ml-auto">
-              <IconButton
-                icon="play"
-                tone="primary"
-                diameter={72}
-                aria-label="Start level"
-                onClick={() => {
-                  // Audio may only start from a user gesture on mobile.
-                  unlockAudio();
-                  onStart(selected);
-                }}
-              />
-            </div>
-          </Card>
-        </div>
+        <StartCard
+          key={selected}
+          level={levelNumber(selected)}
+          stars={stars}
+          onStart={() => {
+            // Audio may only start from a user gesture on mobile.
+            unlockAudio();
+            onStart(selected);
+          }}
+        />
       )}
     </div>
   );

@@ -34,10 +34,10 @@ test('level intro: shows once before the countdown and can be rewatched from pau
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__loco!.host.state.tick)).toBe(tick);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: '▶ Resume' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
 
   // Seen once: a second visit to level 2 starts straight away. Leaving a level returns to the map.
-  await page.getByRole('button', { name: '⌂ Home' }).click();
+  await page.getByRole('button', { name: 'Home' }).click();
   await pickLevelOnMap(page, 2);
   await page.waitForFunction(() => window.__loco?.host.running === true, null, { timeout: 15_000 });
   await expect(dialog).toBeHidden();
