@@ -1,617 +1,118 @@
 import * as THREE from 'three';
-import { cyl, decoRandom, dome, rbox, sphere } from '../../rendering/models/build';
-import { Baker, bands, stripes } from './bake';
-import type { Motion, Paint } from './bake';
+import { cyl, decoRandom, rbox } from '../../rendering/models/build';
+import { Baker } from './bake';
+import {
+  C,
+  bauhaus,
+  cypress,
+  bench,
+  breakwater,
+  bush,
+  cafeTable,
+  car,
+  clockTower,
+  crates,
+  fishingBoat,
+  gate,
+  lamp,
+  lounger,
+  paddles,
+  palm,
+  sailboat,
+  spices,
+  stall,
+  stoneHouse,
+  streetTree,
+  surfboard,
+  towel,
+  tower,
+  umbrella,
+} from './mapModels';
+import { COAST_LANDMARKS as COAST } from './landmarksCoast';
+import { LANDMARKS as CITY } from './landmarksCity';
+import type { PropModel } from './mapModels';
 import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
-import type { MapSlot } from './mapLayout';
-import { ROAD_WIDTH } from './terrain';
-import type { Island } from './terrain';
+import type { MapSlot, MapStop } from './mapLayout';
+import { PROMENADE_WIDTH, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
 
 /**
- * Props of the map, modelled procedurally and baked per region into three geometries (solid,
- * glow, halo). Density is the point: every patch of ground gets something, at several scales,
- * while the whole map stays at a handful of draw calls.
+ * Dresses the coast: places the models of mapModels.ts stretch by stretch and bakes them per
+ * region into two geometries (solid and glow), so the whole map stays at a handful of draw
+ * calls. Placement is seeded, so the city looks the same on every visit.
  */
 
-/** A prop split by material. Solid uses propMat; glow and halo are optional light parts. */
-interface PropModel {
-  solid: THREE.BufferGeometry;
-  glow?: THREE.BufferGeometry;
-  halo?: THREE.BufferGeometry;
-}
-
-/** Baked geometry of one region (or of the shared extras). */
+/** Baked geometry of one region. */
 export interface RegionBake {
   solid: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
-  halo: THREE.BufferGeometry;
 }
 
-/** Camera pitch the halos are tilted to face (matches the map camera). */
-const HALO_TILT = -(56 * Math.PI) / 180;
-
-const C = {
-  trunk: '#8A5530',
-  trunkDark: '#6E4024',
-  leaf: ['#3FBF4A', '#5DD35A', '#2FAE55', '#7BE05A'],
-  blossom: '#FF8FC0',
-  orange: '#FFA23A',
-  white: '#FFFFFF',
-  navy: '#2D3561',
-  wood: '#D68443',
-  woodDark: '#9C5A2B',
-  stone: '#E7E2FF',
-  rock: ['#B9B4D8', '#A39DC9', '#CFC9EA'],
-  glass: '#5CC8FF',
-  glassDark: '#3A9BEA',
-  bulb: '#FFF1A8',
-  lantern: ['#FF4D4D', '#FF8A2B', '#FFC93D'],
-  water: '#5FD8FF',
-  sail: '#FFFFFF',
-  car: ['#FF4D5E', '#2F7BFF', '#FFC23D', '#29C27F', '#FF8A3D', '#B66BFF'],
-  candy: ['#FF4FA0', '#FFCB3D', '#2EC5E6', '#7BE05A', '#B66BFF', '#FF7A45'],
-} as const;
-
-/**
- * Pick from a list.
- * @param list - options
- * @param r - random in [0, 1)
- * @returns one option
- */
-function pick<T>(list: readonly T[], r: number): T {
-  return list[Math.floor(r * list.length) % list.length]!;
-}
-
-/**
- * Build a prop from three bakers.
- * @param fn - fills solid, glow and halo bakers
- * @returns the prop model
- */
-function model(fn: (s: Baker, g: Baker, h: Baker) => void): PropModel {
-  const s = new Baker();
-  const g = new Baker();
-  const h = new Baker();
-  fn(s, g, h);
-  return { solid: s.build(), glow: g.empty ? undefined : g.build(), halo: h.empty ? undefined : h.build() };
-}
-
-/**
- * Camera-facing glow quad around a light.
- * @param h - halo baker
- * @param color - light color
- * @param pos - centre
- * @param size - quad side
- * @param motion - matches the light's motion
- */
-function halo(h: Baker, color: string, pos: [number, number, number], size: number, motion: Motion = {}): void {
-  const q = new THREE.PlaneGeometry(size, size);
-  q.rotateX(HALO_TILT);
-  h.add(q, color, { pos }, motion);
-}
-
-// --- Prop models (base on y = 0, about one world unit is a small building) -----------------
-
-/**
- * Round broadleaf tree: three overlapping crowns, lighter on top.
- * @param leaf - crown color
- * @param light - highlight crown color
- * @returns model
- */
-function treeRound(leaf: string, light: string): PropModel {
-  return model((s) => {
-    const sway: Motion = { sway: 0.035 };
-    s.add(cyl(0.05, 0.075, 0.36, 6), C.trunk, { pos: [0, 0.18, 0] });
-    s.add(sphere(0.3, 9, 7), leaf, { pos: [0, 0.56, 0] }, sway);
-    s.add(sphere(0.21, 8, 6), light, { pos: [0.13, 0.74, 0.06] }, sway);
-    s.add(sphere(0.19, 8, 6), leaf, { pos: [-0.16, 0.66, -0.06] }, sway);
-  });
-}
-
-/**
- * Pine: stacked cones.
- * @param leaf - color
- * @returns model
- */
-function treePine(leaf: string): PropModel {
-  return model((s) => {
-    const sway: Motion = { sway: 0.03 };
-    s.add(cyl(0.04, 0.06, 0.26, 6), C.trunkDark, { pos: [0, 0.13, 0] });
-    s.add(cyl(0.02, 0.3, 0.38, 8), leaf, { pos: [0, 0.42, 0] }, sway);
-    s.add(cyl(0.02, 0.23, 0.32, 8), leaf, { pos: [0, 0.66, 0] }, sway);
-    s.add(cyl(0, 0.15, 0.28, 8), leaf, { pos: [0, 0.88, 0] }, sway);
-  });
-}
-
-/**
- * Low bush, optionally with flowers.
- * @param leaf - color
- * @param flower - flower color or null
- * @returns model
- */
-function bush(leaf: string, flower: string | null): PropModel {
-  return model((s) => {
-    const sway: Motion = { sway: 0.04 };
-    s.add(sphere(0.16, 8, 6), leaf, { pos: [0, 0.11, 0], scale: [1, 0.85, 1] }, sway);
-    s.add(sphere(0.12, 8, 6), leaf, { pos: [0.15, 0.08, 0.04], scale: [1, 0.85, 1] }, sway);
-    s.add(sphere(0.11, 8, 6), leaf, { pos: [-0.13, 0.08, -0.03], scale: [1, 0.85, 1] }, sway);
-    if (flower) for (const [x, y, z] of [[0.05, 0.24, 0.08], [-0.1, 0.18, 0.08], [0.17, 0.17, 0.1], [-0.02, 0.2, -0.1]] as const) s.add(sphere(0.035, 6, 4), flower, { pos: [x, y, z] }, sway);
-  });
-}
-
-/**
- * Flower bed: a little mound dotted with blooms.
- * @param colors - bloom colors
- * @returns model
- */
-function flowers(colors: readonly string[]): PropModel {
-  return model((s) => {
-    s.add(dome(0.2, 8), '#4CC84A', { scale: [1, 0.35, 0.75] });
-    const rnd = decoRandom(colors.length * 13);
-    for (let i = 0; i < 7; i++) {
-      const a = rnd() * Math.PI * 2;
-      const r = rnd() * 0.15;
-      s.add(sphere(0.04, 6, 4), pick(colors, rnd()), { pos: [Math.cos(a) * r, 0.07, Math.sin(a) * r * 0.7] }, { sway: 0.2 });
-    }
-  });
-}
-
-/**
- * Chunky rock pile.
- * @param color - rock color
- * @returns model
- */
-function rocks(color: string): PropModel {
-  return model((s) => {
-    s.add(new THREE.DodecahedronGeometry(0.17, 0), color, { pos: [0, 0.08, 0], scale: [1, 0.7, 1] });
-    s.add(new THREE.DodecahedronGeometry(0.1, 0), color, { pos: [0.17, 0.05, 0.06], scale: [1, 0.8, 1] });
-  });
-}
-
-/**
- * Street lamp with a warm bulb; halos only where it is dusky (market).
- * @param withHalo - add an additive glow
- * @returns model
- */
-function lamp(withHalo: boolean): PropModel {
-  return model((s, g, h) => {
-    s.add(cyl(0.05, 0.06, 0.05, 8), C.navy, { pos: [0, 0.025, 0] });
-    s.add(cyl(0.022, 0.022, 0.72, 6), C.navy, { pos: [0, 0.38, 0] });
-    s.add(cyl(0.02, 0.08, 0.06, 8), C.navy, { pos: [0, 0.8, 0] });
-    g.add(sphere(0.06, 8, 6), C.bulb, { pos: [0, 0.74, 0] });
-    if (withHalo) halo(h, '#FFB65C', [0, 0.74, 0], 0.7);
-  });
-}
-
-/**
- * Park bench.
- * @returns model
- */
-function bench(): PropModel {
-  return model((s) => {
-    s.add(rbox(0.42, 0.04, 0.14, 0.01), C.wood, { pos: [0, 0.13, 0] });
-    s.add(rbox(0.42, 0.1, 0.03, 0.01), C.wood, { pos: [0, 0.22, -0.06] });
-    for (const x of [-0.17, 0.17]) s.add(rbox(0.03, 0.13, 0.12, 0.01), C.navy, { pos: [x, 0.065, 0] });
-  });
-}
-
-/**
- * Picket fence segment along x.
- * @param len - length
- * @returns model
- */
-function fence(len: number): PropModel {
-  return model((s) => {
-    const n = Math.max(2, Math.round(len / 0.12));
-    for (let i = 0; i <= n; i++) s.add(rbox(0.035, 0.2, 0.03, 0.01), C.white, { pos: [-len / 2 + (i * len) / n, 0.1, 0] });
-    for (const y of [0.07, 0.15]) s.add(rbox(len, 0.03, 0.02, 0.01), C.white, { pos: [0, y, -0.02] });
-  });
-}
-
-/**
- * Toy car facing +x.
- * @param color - paint
- * @returns model
- */
-function car(color: string): PropModel {
-  return model((s) => {
-    s.add(rbox(0.5, 0.15, 0.27, 0.06), color, { pos: [0, 0.12, 0] });
-    s.add(rbox(0.28, 0.13, 0.23, 0.05), '#BFEFFF', { pos: [-0.03, 0.24, 0] });
-    s.add(rbox(0.29, 0.03, 0.24, 0.01), color, { pos: [-0.03, 0.31, 0] });
-    for (const x of [-0.15, 0.15]) for (const z of [-0.13, 0.13]) s.add(cyl(0.06, 0.06, 0.05, 10), '#25263A', { pos: [x, 0.06, z], rot: [Math.PI / 2, 0, 0] });
-    s.add(rbox(0.03, 0.04, 0.18, 0.01), '#FFF6B0', { pos: [0.25, 0.14, 0] });
-  });
-}
-
-/**
- * Glass office tower: alternating glass and white floor bands, a roof garden and an antenna.
- * @param floors - number of floors
- * @param glass - glass tint
- * @param w - footprint side
- * @returns model
- */
-function tower(floors: number, glass: string, w: number): PropModel {
-  return model((s, g) => {
-    const fh = 0.17;
-    s.add(rbox(w + 0.06, 0.06, w + 0.06, 0.02), C.white, { pos: [0, 0.03, 0] });
-    for (let i = 0; i < floors; i++) {
-      const y = 0.06 + i * fh;
-      s.add(rbox(w, fh - 0.045, w, 0.015), i % 3 === 1 ? C.glassDark : glass, { pos: [0, y + (fh - 0.045) / 2, 0] });
-      s.add(rbox(w + 0.03, 0.045, w + 0.03, 0.01), C.white, { pos: [0, y + fh - 0.022, 0] });
-    }
-    const top = 0.06 + floors * fh;
-    s.add(rbox(w * 0.7, 0.05, w * 0.7, 0.02), '#5DD35A', { pos: [0, top + 0.02, 0] });
-    s.add(cyl(0.012, 0.012, 0.3, 4), C.white, { pos: [w * 0.25, top + 0.15, w * 0.2] });
-    g.add(sphere(0.03, 6, 4), '#FF4D4D', { pos: [w * 0.25, top + 0.31, w * 0.2] });
-  });
-}
-
-/**
- * Low office block with a window strip and a colored roof.
- * @param roof - roof color
- * @returns model
- */
-function officeBlock(roof: string): PropModel {
-  return model((s) => {
-    s.add(rbox(0.9, 0.38, 0.6, 0.04), '#FFF3E0', { pos: [0, 0.19, 0] });
-    for (const z of [-0.305, 0.305]) s.add(rbox(0.78, 0.1, 0.015, 0.005), C.glass, { pos: [0, 0.24, z] });
-    s.add(rbox(0.96, 0.06, 0.66, 0.02), roof, { pos: [0, 0.41, 0] });
-    s.add(rbox(0.16, 0.08, 0.14, 0.02), '#D9D4F5', { pos: [0.2, 0.48, 0.05] });
-    s.add(rbox(0.18, 0.2, 0.02, 0.01), '#6B4BD6', { pos: [-0.25, 0.1, 0.31] });
-  });
-}
-
-/**
- * Round plaza fountain.
- * @returns model
- */
-function fountain(): PropModel {
-  return model((s) => {
-    s.add(cyl(0.38, 0.4, 0.12, 16), C.stone, { pos: [0, 0.06, 0] });
-    s.add(cyl(0.32, 0.32, 0.02, 16), C.water, { pos: [0, 0.115, 0] });
-    s.add(cyl(0.05, 0.07, 0.3, 8), C.stone, { pos: [0, 0.25, 0] });
-    s.add(cyl(0.14, 0.06, 0.05, 12), C.stone, { pos: [0, 0.4, 0] });
-    s.add(sphere(0.07, 8, 6), '#BFF3FF', { pos: [0, 0.46, 0] }, { bob: 0.015 });
-  });
-}
-
-/**
- * Palm tree with a curved ringed trunk and drooping fronds.
- * @param lean - trunk lean direction (radians around y)
- * @returns model
- */
-function palm(lean: number): PropModel {
-  return model((s) => {
-    const sway: Motion = { sway: 0.05 };
-    let x = 0;
-    let y = 0;
-    const segs = 6;
-    for (let i = 0; i < segs; i++) {
-      const tilt = 0.06 + i * 0.05;
-      s.add(cyl(0.04, 0.05, 0.17, 6), i % 2 ? C.trunk : '#B57A44', { pos: [x * Math.cos(lean), y + 0.085, x * Math.sin(lean)], rot: [0, -lean, -tilt] }, { sway: 0.03 });
-      x += Math.sin(tilt) * 0.17;
-      y += Math.cos(tilt) * 0.165;
-    }
-    const tx = x * Math.cos(lean);
-    const tz = x * Math.sin(lean);
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2;
-      // A frond is a flat four-sided cone laid outward and drooping.
-      const f = cyl(0.0, 0.08, 0.5, 4);
-      f.scale(1, 1, 0.35);
-      f.translate(0, 0.25, 0);
-      f.rotateZ(-1.95);
-      f.rotateY(a);
-      s.add(f, k % 2 ? '#3CC45A' : '#2EAE4E', { pos: [tx, y, tz] }, sway);
-    }
-    for (const [dx, dz] of [[0.04, 0.03], [-0.04, 0.02], [0, -0.04]] as const) s.add(sphere(0.035, 6, 4), '#7A4A22', { pos: [tx + dx, y - 0.04, tz + dz] }, sway);
-  });
-}
-
-/**
- * Beach umbrella with a striped canopy over a towel.
- * @param a - stripe color
- * @param b - second stripe color
- * @returns model
- */
-function umbrella(a: string, b: string): PropModel {
-  return model((s) => {
-    s.add(cyl(0.015, 0.015, 0.55, 4), C.white, { pos: [0, 0.27, 0] });
-    s.add(cyl(0.02, 0.36, 0.13, 12), stripes(a, b, 12), { pos: [0, 0.56, 0] }, { sway: 0.02 });
-    s.add(sphere(0.025, 6, 4), a, { pos: [0, 0.64, 0] });
-    s.add(rbox(0.22, 0.012, 0.42, 0.004), bands(b, C.white, 0.06, 'z'), { pos: [0.16, 0.006, 0.12] });
-  });
-}
-
-/**
- * Beach hut: pastel walls, striped pyramid roof, door.
- * @param wall - wall color
- * @param roof - roof stripe color
- * @returns model
- */
-function hut(wall: string, roof: string): PropModel {
-  return model((s) => {
-    s.add(rbox(0.42, 0.36, 0.42, 0.03), wall, { pos: [0, 0.18, 0] });
-    s.add(cyl(0.0, 0.36, 0.24, 4), stripes(roof, C.white, 8), { pos: [0, 0.48, 0], rot: [0, Math.PI / 4, 0] });
-    s.add(rbox(0.13, 0.22, 0.02, 0.01), C.white, { pos: [0, 0.11, 0.215] });
-  });
-}
-
-/**
- * Lifeguard tower with a flag.
- * @returns model
- */
-function lifeguard(): PropModel {
-  return model((s) => {
-    for (const x of [-0.15, 0.15]) for (const z of [-0.12, 0.12]) s.add(cyl(0.02, 0.02, 0.5, 4), C.white, { pos: [x, 0.25, z] });
-    s.add(rbox(0.42, 0.04, 0.34, 0.01), C.wood, { pos: [0, 0.5, 0] });
-    s.add(rbox(0.32, 0.26, 0.26, 0.03), bands('#FF4D4D', C.white, 0.08, 'y'), { pos: [0, 0.65, 0] });
-    s.add(rbox(0.38, 0.04, 0.32, 0.01), '#FF4D4D', { pos: [0, 0.8, 0] });
-    s.add(cyl(0.01, 0.01, 0.3, 4), C.white, { pos: [0.16, 0.95, 0] });
-    s.add(rbox(0.14, 0.09, 0.01, 0.004), '#FFC93D', { pos: [0.23, 1.04, 0] }, { sway: 0.08 });
-  });
-}
-
-/**
- * Surfboard stuck upright in the sand.
- * @param color - board color
- * @returns model
- */
-function surfboard(color: string): PropModel {
-  return model((s) => {
-    s.add(sphere(0.2, 10, 6), color, { pos: [0, 0.18, 0], scale: [0.32, 1, 0.1], rot: [0, 0, 0.12] });
-    s.add(rbox(0.02, 0.3, 0.025, 0.005), C.white, { pos: [0.02, 0.2, 0.012], rot: [0, 0, 0.12] });
-  });
-}
-
-/**
- * Sandcastle.
- * @returns model
- */
-function sandcastle(): PropModel {
-  return model((s) => {
-    s.add(rbox(0.3, 0.12, 0.3, 0.02), '#F2C76E', { pos: [0, 0.06, 0] });
-    for (const [x, z] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]] as const) {
-      s.add(cyl(0.05, 0.06, 0.2, 6), '#F7D27E', { pos: [x, 0.1, z] });
-      s.add(cyl(0, 0.06, 0.07, 6), '#EDB95E', { pos: [x, 0.235, z] });
-    }
-    s.add(cyl(0.005, 0.005, 0.15, 3), C.white, { pos: [0, 0.2, 0] });
-    s.add(rbox(0.06, 0.04, 0.005, 0.002), '#FF4D4D', { pos: [0.03, 0.26, 0] }, { sway: 0.1 });
-  });
-}
-
-/**
- * Small sailboat that bobs on the water.
- * @param hull - hull color
- * @returns model
- */
-function boat(hull: string): PropModel {
-  return model((s) => {
-    const bob: Motion = { bob: 0.025 };
-    const h = cyl(0.13, 0.08, 0.6, 6);
-    h.rotateZ(Math.PI / 2);
-    h.scale(1, 0.8, 1);
-    s.add(h, hull, { pos: [0, 0.04, 0] }, bob);
-    s.add(rbox(0.5, 0.025, 0.2, 0.01), C.wood, { pos: [0, 0.13, 0] }, bob);
-    s.add(cyl(0.012, 0.012, 0.55, 4), C.white, { pos: [0, 0.4, 0] }, bob);
-    const sail = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.02, 0.18, 0), new THREE.Vector3(0.28, 0.18, 0), new THREE.Vector3(0.02, 0.65, 0)]);
-    sail.computeVertexNormals();
-    s.add(sail, C.sail, {}, { bob: 0.025, sway: 0.02 });
-    const sail2 = sail.clone();
-    s.add(sail2.applyMatrix4(new THREE.Matrix4().makeScale(1, 1, -1)), C.sail, { pos: [0, 0, -0.002] }, bob);
-  });
-}
-
-/**
- * Night market stall: wooden counter, striped sloping awning, goods and a hanging lantern.
- * @param a - awning stripe
- * @param lanternColor - lantern color
- * @returns model
- */
-function stall(a: string, lanternColor: string): PropModel {
-  return model((s, g, h) => {
-    s.add(rbox(0.66, 0.26, 0.34, 0.03), C.wood, { pos: [0, 0.13, 0] });
-    s.add(rbox(0.7, 0.03, 0.38, 0.01), C.woodDark, { pos: [0, 0.27, 0] });
-    for (const x of [-0.31, 0.31]) for (const z of [-0.16, 0.16]) s.add(cyl(0.018, 0.018, 0.6, 4), C.woodDark, { pos: [x, 0.3 + (z > 0 ? -0.04 : 0.04), z] });
-    s.add(rbox(0.78, 0.035, 0.48, 0.01), bands(a, C.white, 0.11, 'x'), { pos: [0, 0.62, 0.02], rot: [0.28, 0, 0] });
-    s.add(rbox(0.78, 0.08, 0.02, 0.01), bands(a, C.white, 0.11, 'x'), { pos: [0, 0.56, 0.26] });
-    const rnd = decoRandom(a.length + lanternColor.length);
-    for (let i = 0; i < 5; i++) s.add(rbox(0.09, 0.07, 0.09, 0.02), pick(C.candy, rnd()), { pos: [-0.24 + i * 0.12, 0.32, 0.02] });
-    g.add(sphere(0.06, 8, 6), lanternColor, { pos: [0.22, 0.47, 0.22], scale: [1, 1.25, 1] }, { sway: 0.03 });
-    halo(h, lanternColor, [0.22, 0.47, 0.22], 0.65);
-  });
-}
-
-/**
- * Round table with two stools.
- * @param top - tabletop color
- * @returns model
- */
-function table(top: string): PropModel {
-  return model((s) => {
-    s.add(cyl(0.16, 0.16, 0.03, 12), top, { pos: [0, 0.2, 0] });
-    s.add(cyl(0.025, 0.04, 0.2, 6), C.navy, { pos: [0, 0.1, 0] });
-    for (const x of [-0.24, 0.24]) s.add(cyl(0.06, 0.05, 0.12, 8), C.wood, { pos: [x, 0.06, 0] });
-  });
-}
-
-/**
- * Stack of crates.
- * @returns model
- */
-function crates(): PropModel {
-  return model((s) => {
-    s.add(rbox(0.2, 0.18, 0.2, 0.02), C.wood, { pos: [0, 0.09, 0] });
-    s.add(rbox(0.2, 0.18, 0.2, 0.02), '#E39A55', { pos: [0.22, 0.09, 0.03] });
-    s.add(rbox(0.2, 0.18, 0.2, 0.02), C.wood, { pos: [0.1, 0.27, 0.01], rot: [0, 0.3, 0] });
-    s.add(sphere(0.05, 6, 4), '#FF4D4D', { pos: [0.1, 0.4, 0.02] });
-  });
-}
-
-/**
- * Paper lantern post: two poles and a bar hung with three lanterns.
- * @returns model
- */
-function lanternPost(): PropModel {
-  return model((s, g, h) => {
-    s.add(cyl(0.02, 0.025, 0.8, 5), C.woodDark, { pos: [0, 0.4, 0] });
-    s.add(rbox(0.5, 0.025, 0.025, 0.005), C.woodDark, { pos: [0.18, 0.78, 0] });
-    [0.05, 0.22, 0.39].forEach((x, i) => {
-      const col = C.lantern[i]!;
-      g.add(sphere(0.06, 8, 6), col, { pos: [x, 0.66, 0], scale: [1, 1.3, 1] }, { sway: 0.03 });
-      halo(h, col, [x, 0.66, 0], 0.55);
-    });
-  });
-}
-
-/**
- * Striped circus tent with a pennant on top.
- * @param a - stripe color
- * @param r - radius
- * @returns model
- */
-function tent(a: string, r: number): PropModel {
-  return model((s) => {
-    s.add(cyl(r, r, r * 0.9, 14), stripes(a, C.white, 14), { pos: [0, r * 0.45, 0] });
-    s.add(cyl(0.02, r * 1.12, r * 0.9, 14), stripes(a, C.white, 14), { pos: [0, r * 1.35, 0] });
-    s.add(rbox(r * 0.4, r * 0.55, 0.02, 0.01), '#3A2A6B', { pos: [0, r * 0.28, r * 0.99] });
-    s.add(cyl(0.012, 0.012, 0.25, 4), C.white, { pos: [0, r * 1.9, 0] });
-    s.add(rbox(0.14, 0.08, 0.01, 0.004), '#FFCB3D', { pos: [0.07, r * 1.9 + 0.08, 0] }, { sway: 0.1 });
-  });
-}
-
-/**
- * Bunch of balloons tied to a weight; they bob and drift.
- * @param seed - color seed
- * @returns model
- */
-function balloons(seed: number): PropModel {
-  return model((s) => {
-    const rnd = decoRandom(seed);
-    s.add(rbox(0.07, 0.05, 0.07, 0.01), C.navy, { pos: [0, 0.025, 0] });
-    for (const [x, y, z] of [[0, 0.9, 0], [0.12, 0.8, 0.05], [-0.1, 0.82, -0.04]] as const) {
-      const m: Motion = { bob: 0.05, sway: 0.03 };
-      s.add(cyl(0.004, 0.004, y - 0.1, 3), C.white, { pos: [x / 2, (y - 0.1) / 2 + 0.05, z / 2] }, { sway: 0.03 });
-      s.add(sphere(0.09, 10, 8), pick(C.candy, rnd()), { pos: [x, y, z], scale: [1, 1.2, 1] }, m);
-    }
-  });
-}
-
-/**
- * Flag pole with a waving flag.
- * @param color - flag color
- * @returns model
- */
-function flagPole(color: string): PropModel {
-  return model((s) => {
-    s.add(cyl(0.015, 0.02, 0.9, 5), C.white, { pos: [0, 0.45, 0] });
-    s.add(sphere(0.03, 6, 4), '#FFCB3D', { pos: [0, 0.92, 0] });
-    s.add(rbox(0.26, 0.15, 0.01, 0.004), color, { pos: [0.13, 0.8, 0] }, { sway: 0.12 });
-  });
-}
-
-/**
- * Hay bale.
- * @returns model
- */
-function hay(): PropModel {
-  return model((s) => {
-    const b = cyl(0.13, 0.13, 0.24, 10);
-    b.rotateZ(Math.PI / 2);
-    s.add(b, '#FFD35C', { pos: [0, 0.13, 0] });
-    s.add(ring(0.132, 0.012), '#E0A53A', { pos: [0.06, 0.13, 0], rot: [0, 0, Math.PI / 2] });
-  });
-}
-
-/**
- * Torus on its side; used for bands round hay bales.
- * @param r - radius
- * @param t - tube
- * @returns geometry lying in xz
- */
-function ring(r: number, t: number): THREE.BufferGeometry {
-  return new THREE.TorusGeometry(r, t, 4, 14).rotateX(Math.PI / 2);
-}
-
-// --- Scatter -------------------------------------------------------------------------------
-
-/** Footprint check for placement. */
+/** A taken footprint. */
 interface Spot {
   x: number;
   z: number;
   r: number;
 }
 
-/** Everything the scatter needs to know about the layout. */
-interface ScatterCtx {
-  slots: readonly MapSlot[];
-  roadPts: THREE.Vector2[];
-  placed: Spot[];
+/** Where a landmark may stand: paved land, sand or land, or out on the water. */
+type Zone = 'land' | 'sand' | 'water';
+
+/** How a one-of-a-kind landmark wants to be placed. */
+interface Wish {
+  x: number;
+  z: number;
+  rot?: number;
+  scale?: number;
+  zone?: Zone;
 }
 
-/**
- * Distance from a point to the road centre line.
- * @param ctx - scatter context
- * @param x - x
- * @param z - z
- * @returns distance
- */
-function roadDist(ctx: ScatterCtx, x: number, z: number): number {
-  let best = Infinity;
-  for (const p of ctx.roadPts) {
-    const d = (p.x - x) ** 2 + (p.y - z) ** 2;
-    if (d < best) best = d;
-  }
-  return Math.sqrt(best);
-}
+/** Inland edge of what a portrait phone shows. */
+const VIEW_EDGE_X = 3.55;
 
-/**
- * Whether a footprint is free: on the island, clear of the road, tokens and other props.
- * @param ctx - scatter context
- * @param outline - island outline (inset)
- * @param x - x
- * @param z - z
- * @param r - footprint radius
- * @param roadGap - clearance from the road centre
- * @returns true if free
- */
-function free(ctx: ScatterCtx, outline: THREE.Vector2[], x: number, z: number, r: number, roadGap = ROAD_WIDTH / 2 + 0.3): boolean {
-  if (!inside(outline, x, z)) return false;
-  if (roadDist(ctx, x, z) < roadGap + r) return false;
-  // Tokens and their star arcs need breathing room.
-  for (const s of ctx.slots) if ((s.pos.x - x) ** 2 + (s.pos.z + 0.25 - z) ** 2 < (1.1 + r) ** 2) return false;
-  for (const p of ctx.placed) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2) return false;
-  return true;
-}
-
-/**
- * Point in polygon (even-odd).
- * @param poly - outline
- * @param x - x
- * @param z - z
- * @returns true if inside
- */
-function inside(poly: THREE.Vector2[], x: number, z: number): boolean {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]!;
-    const b = poly[j]!;
-    if (a.y > z !== b.y > z && x < ((b.x - a.x) * (z - a.y)) / (b.y - a.y) + a.x) hit = !hit;
-  }
-  return hit;
-}
-
-/** Collects placed props into a region's three bakers. */
-class RegionBaker {
-  solid = new Baker();
-  glow = new Baker();
-  halo = new Baker();
+/** Placement state of one region. */
+class Region {
+  private solid = new Baker();
+  private glow = new Baker();
+  private placed: Spot[] = [];
+  private looks: { x: number; z: number; look: number }[] = [];
+  private water: number[] = [];
   private phase = 0;
+  readonly rnd: () => number;
+
+  constructor(
+    readonly slots: readonly MapSlot[],
+    readonly roadPts: readonly THREE.Vector2[],
+    /** [near, far] z of the stretch. */
+    readonly bounds: [number, number],
+    readonly stop: MapStop,
+    seed: number,
+  ) {
+    this.rnd = decoRandom(seed);
+  }
 
   /**
-   * Place a prop model.
+   * A random z inside the stretch.
+   * @param margin - kept from both ends
+   * @returns z
+   */
+  z(margin = 0.2): number {
+    return this.bounds[1] + margin + this.rnd() * (this.bounds[0] - this.bounds[1] - margin * 2);
+  }
+
+  /**
+   * Pick from a list with the region's random sequence.
+   * @param list - options
+   * @returns one option
+   */
+  pick<T>(list: readonly T[]): T {
+    return list[Math.floor(this.rnd() * list.length) % list.length]!;
+  }
+
+  /**
+   * Place a model without any check.
    * @param m - model
    * @param x - x
-   * @param y - ground height
+   * @param y - base height
    * @param z - z
    * @param rotY - rotation around y
    * @param scale - uniform scale
@@ -623,33 +124,212 @@ class RegionBaker {
     const ph = x * 1.3 + z * 0.7 + this.phase;
     this.solid.place(m.solid, mat, ph);
     if (m.glow) this.glow.place(m.glow, mat, ph);
-    if (m.halo) {
-      // Halos must keep facing the camera: move each quad's centre with the prop, but keep the
-      // quad's own corners unrotated and only scaled.
-      const local = m.halo.clone();
-      const pos = local.attributes.position!;
-      const c = new THREE.Vector3();
-      const v = new THREE.Vector3();
-      // A quad is 6 non-indexed vertices around one centre.
-      for (let i = 0; i + 5 < pos.count; i += 6) {
-        c.set(0, 0, 0);
-        for (let k = 0; k < 6; k++) c.add(v.fromBufferAttribute(pos, i + k));
-        c.divideScalar(6);
-        const moved = c.clone().applyMatrix4(mat);
-        for (let k = 0; k < 6; k++) {
-          v.fromBufferAttribute(pos, i + k).sub(c).multiplyScalar(scale).add(moved);
-          pos.setXYZ(i + k, v.x, v.y, v.z);
-        }
-      }
-      this.halo.place(local, new THREE.Matrix4(), ph);
-      local.dispose();
+  }
+
+  /**
+   * Whether a footprint is clear of the road, the level tokens and other props.
+   * @param x - x
+   * @param z - z
+   * @param r - footprint radius
+   * @returns true if free
+   */
+  free(x: number, z: number, r: number): boolean {
+    if (z > this.bounds[0] || z < this.bounds[1]) return false;
+    const road = ROAD_WIDTH / 2 + 0.18 + r;
+    for (const p of this.roadPts) if ((p.x - x) ** 2 + (p.y - z) ** 2 < road * road) return false;
+    // Tokens and their star arcs need breathing room.
+    for (const s of this.slots) if ((s.pos.x - x) ** 2 + (s.pos.z + 0.25 - z) ** 2 < (1.05 + r) ** 2) return false;
+    for (const p of this.placed) if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2) return false;
+    return true;
+  }
+
+  /**
+   * Reserve a footprint.
+   * @param x - x
+   * @param z - z
+   * @param r - radius
+   */
+  take(x: number, z: number, r: number): void {
+    this.placed.push({ x, z, r });
+  }
+
+  /**
+   * Place on the ground if the footprint is free.
+   * @param m - model
+   * @param r - footprint radius
+   * @param x - x
+   * @param z - z
+   * @param rotY - rotation
+   * @param scale - uniform scale
+   * @returns true if placed
+   */
+  add(m: PropModel, r: number, x: number, z: number, rotY = 0, scale = 1): boolean {
+    if (!this.free(x, z, r * scale)) return false;
+    this.take(x, z, r * scale);
+    this.put(m, x, heightAt(this.slots, z), z, rotY, scale);
+    return true;
+  }
+
+  /**
+   * Try random spots in an x band until a number of props fit.
+   * @param count - props wanted
+   * @param r - footprint radius
+   * @param x0 - band start
+   * @param x1 - band end
+   * @param models - options
+   * @param spin - random rotation range in radians
+   */
+  scatter(count: number, r: number, x0: number, x1: number, models: readonly PropModel[], spin = 0): void {
+    let done = 0;
+    for (let i = 0; i < count * 12 && done < count; i++) {
+      const x = x0 + this.rnd() * (x1 - x0);
+      if (this.add(this.pick(models), r, x, this.z(), (this.rnd() - 0.5) * spin)) done++;
     }
   }
 
   /**
-   * Add a raw part directly (bridges, string lights).
-   * @returns the solid baker
+   * Choose a look (a color, mostly) that no fill building nearby already has, and record it.
+   * @param x - x
+   * @param z - z
+   * @param count - looks available
+   * @returns look index
    */
+  look(x: number, z: number, count: number): number {
+    const near = new Set(this.looks.filter((l) => (l.x - x) ** 2 + (l.z - z) ** 2 < 3.2).map((l) => l.look));
+    const all = Array.from({ length: count }, (_, i) => i);
+    const open = all.filter((i) => !near.has(i));
+    const look = this.pick(open.length ? open : all);
+    this.looks.push({ x, z, look });
+    return look;
+  }
+
+  /**
+   * Place a building made for its spot, so that it differs from its neighbours.
+   * @param make - builds the model for a look index
+   * @param looks - looks available
+   * @param r - footprint radius
+   * @param x - x
+   * @param z - z
+   * @param rotY - rotation
+   * @returns true if placed
+   */
+  fill(make: (look: number) => PropModel, looks: number, r: number, x: number, z: number, rotY = 0): boolean {
+    if (!this.free(x, z, r)) return false;
+    this.take(x, z, r);
+    this.put(make(this.look(x, z, looks)), x, heightAt(this.slots, z), z, rotY, 0.9 + this.rnd() * 0.2);
+    return true;
+  }
+
+  /**
+   * Fill random spots in an x band with varied buildings.
+   * @param count - buildings wanted
+   * @param r - footprint radius
+   * @param x0 - band start
+   * @param x1 - band end
+   * @param make - builds the model for a look index
+   * @param looks - looks available
+   * @param spin - random rotation range in radians
+   */
+  fillScatter(count: number, r: number, x0: number, x1: number, make: (look: number) => PropModel, looks: number, spin = 0): void {
+    let done = 0;
+    for (let i = 0; i < count * 12 && done < count; i++) {
+      const x = x0 + this.rnd() * (x1 - x0);
+      if (this.fill(make, looks, r, x, this.z(), (this.rnd() - 0.5) * spin)) done++;
+    }
+  }
+
+  /**
+   * Place a one-of-a-kind landmark at the free spot nearest its wished position, keeping it clear
+   * of the road, of other props and from standing in front of a level token. Water landmarks go
+   * exactly where asked, with their inland end that far from the shore line.
+   * @param m - model
+   * @param wish - wished position; for water, x is relative to the shore
+   * @returns true if placed
+   */
+  landmark(m: PropModel, { x, z, rot = 0, scale = 1, zone = 'land' }: Wish): boolean {
+    m.solid.computeBoundingBox();
+    const turn = new THREE.Matrix4().makeRotationY(rot).multiply(new THREE.Matrix4().makeScale(scale, scale, scale));
+    const box = m.solid.boundingBox!.clone().applyMatrix4(turn);
+    if (zone === 'water') {
+      const cx = shoreX(z) + x - box.max.x;
+      this.takeBox(cx + box.min.x, cx + box.max.x, z + box.min.z, z + box.max.z);
+      this.water.push(z);
+      this.put(m, cx, WATER_Y, z, rot, scale);
+      return true;
+    }
+    for (let d = 0; d <= 3; d += 0.15) {
+      for (let k = 0; k < (d ? 20 : 1); k++) {
+        const a = (k / 20) * Math.PI * 2;
+        const cx = x + Math.cos(a) * d;
+        const cz = z + Math.sin(a) * d;
+        const [x0, x1, z0, z1] = [cx + box.min.x, cx + box.max.x, cz + box.min.z, cz + box.max.z];
+        if (!this.fits(x0, x1, z0, z1, box.max.y, cz, zone)) continue;
+        this.takeBox(x0, x1, z0, z1);
+        // The old town climbs inland, so landmarks there stand on their own stone terrace.
+        const rise = this.stop.region === REGION.festival ? Math.max(0, cx - 1.6) * 0.26 : 0;
+        const h = heightAt(this.slots, cz);
+        if (rise > 0) this.solid.add(rbox(x1 - x0, rise, z1 - z0, 0.02), C.stoneDark, { pos: [(x0 + x1) / 2, h + rise / 2, (z0 + z1) / 2] });
+        this.put(m, cx, h + rise, cz, rot, scale);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether a landmark's rectangle is a good spot.
+   * @param x0 - left
+   * @param x1 - right
+   * @param z0 - back
+   * @param z1 - front
+   * @param h - height
+   * @param z - centre z
+   * @param zone - ground allowed
+   * @returns true if it fits
+   */
+  private fits(x0: number, x1: number, z0: number, z1: number, h: number, z: number, zone: Zone): boolean {
+    if (z > this.bounds[0] - 0.1 || z < this.bounds[1] + 0.1 || x1 > VIEW_EDGE_X) return false;
+    const west = zone === 'land' ? sandEdgeX(this.slots, z) + PROMENADE_WIDTH - 0.1 : shoreX(z) + 0.15;
+    if (x0 < west) return false;
+    /** Distance from a point to the rectangle. */
+    const gap = (px: number, pz: number): number => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1));
+    if (this.roadPts.some((p) => gap(p.x, p.y) < ROAD_WIDTH / 2 + 0.14)) return false;
+    for (const s of this.slots) {
+      if (gap(s.pos.x, s.pos.z + 0.2) < 0.75) return false;
+      // Seen from the camera, something tall in front of a token would cover it.
+      if (z1 > s.pos.z && s.pos.z > z0 - h * 0.7 && s.pos.x > x0 - 0.6 && s.pos.x < x1 + 0.6) return false;
+    }
+    return !this.placed.some((p) => gap(p.x, p.z) < p.r);
+  }
+
+  /**
+   * Reserve a rectangle as a row of circles.
+   * @param x0 - left
+   * @param x1 - right
+   * @param z0 - back
+   * @param z1 - front
+   */
+  private takeBox(x0: number, x1: number, z0: number, z1: number): void {
+    const wide = x1 - x0 > z1 - z0;
+    const r = Math.min(x1 - x0, z1 - z0) / 2;
+    const length = Math.max(x1 - x0, z1 - z0);
+    const n = Math.max(1, Math.ceil(length / (r * 1.4)));
+    for (let i = 0; i < n; i++) {
+      const at = n === 1 ? length / 2 : r + ((length - 2 * r) * i) / (n - 1);
+      this.take(wide ? x0 + at : (x0 + x1) / 2, wide ? (z0 + z1) / 2 : z0 + at, r * 1.1);
+    }
+  }
+
+  /**
+   * Whether a water landmark lies near this stretch of shore.
+   * @param z - world z
+   * @returns true if the water there is taken
+   */
+  harbour(z: number): boolean {
+    return this.water.some((w) => Math.abs(w - z) < 1.8);
+  }
+
+  /** Raw access for one-off parts (piers, terraces). */
   get raw(): Baker {
     return this.solid;
   }
@@ -659,156 +339,261 @@ class RegionBaker {
    * @returns the region bake
    */
   build(): RegionBake {
-    return { solid: this.solid.build(), glow: this.glow.build(), halo: this.halo.build() };
+    return { solid: this.solid.build(), glow: this.glow.build() };
+  }
+}
+
+/** Wall, window and trim colors of the fill blocks: white first, with muted Mediterranean tints. */
+const BLOCK_LOOKS: readonly (readonly [string, string, string])[] = [
+  [C.stucco, C.window, C.stucco],
+  [C.stuccoCream, C.woodDark, C.coral],
+  ['#EFC9AE', C.window, C.stucco],
+  ['#CFE0D6', C.navy, C.stucco],
+  ['#F1DC9C', C.window, C.stuccoShade],
+  ['#D6DEE8', C.navy, C.sea],
+];
+
+/** Glass tints of the fill towers. */
+const TOWER_GLASS = [C.glass, C.glassDark, '#A9C7C2', '#C9B69A', '#7E97B8'];
+
+/**
+ * A fill block with its own size, plan and roof.
+ * @param rg - region, for its random sequence
+ * @param floors - [fewest, most] floors
+ * @returns a builder for Region.fill
+ */
+function block(rg: Region, floors: [number, number]): (look: number) => PropModel {
+  return (look) => {
+    const [wall, glazing, trim] = BLOCK_LOOKS[look]!;
+    const n = floors[0] + Math.floor(rg.rnd() * (floors[1] - floors[0] + 1));
+    const style = { glazing, trim, round: rg.rnd() < 0.6, roof: rg.pick(['heater', 'pergola', 'garden'] as const) };
+    return bauhaus(n, wall, 0.75 + rg.rnd() * 0.5, 0.48 + rg.rnd() * 0.16, style);
+  };
+}
+
+/**
+ * A fill tower with its own height, width, plan and glass.
+ * @param rg - region, for its random sequence
+ * @returns a builder for Region.fill
+ */
+function highRise(rg: Region): (look: number) => PropModel {
+  return (look) => tower(7 + Math.floor(rg.rnd() * 9), TOWER_GLASS[look]!, 0.42 + rg.rnd() * 0.22, rg.rnd() < 0.35);
+}
+
+/**
+ * The sea front every stretch shares: palms and lamps along the promenade, a breakwater with
+ * surf offshore and now and then a boat.
+ * @param rg - region
+ */
+function seaFront(rg: Region): void {
+  const palms = [palm(0.2), palm(2.4), palm(4.1)];
+  const post = lamp();
+  const seat = bench();
+  const [near, far] = rg.bounds;
+  let k = 0;
+  for (let z = near - 0.5; z > far + 0.3; z -= 0.8, k++) {
+    const x = sandEdgeX(rg.slots, z) + PROMENADE_WIDTH * 0.55;
+    if (k % 3 === 0) rg.add(post, 0.08, x - 0.12, z);
+    else if (k % 3 === 1) rg.add(rg.pick(palms), 0.42, x + 0.2, z, rg.rnd() * 6.28);
+    else rg.add(seat, 0.2, x, z, -Math.PI / 2);
+  }
+  // Breakwaters: separate runs with gaps, parallel to the shore.
+  for (let z = near - 2.2, i = 0; z > far; z -= 4.3, i++) {
+    if (!rg.harbour(z)) rg.put(breakwater(31 + i * 7 + Math.round(near), 9), shoreX(z) - 1.05, WATER_Y, z, i % 2 ? 0.16 : -0.14);
+  }
+  if (!rg.harbour(near - 4.4)) rg.put(sailboat(rg.pick([C.red, C.blue, C.navy])), shoreX(near - 4.4) - 0.85, WATER_Y, near - 4.4, 0.5 + rg.rnd(), 0.9);
+  if (!rg.harbour(far + 1.6)) rg.put(sailboat(rg.pick([C.orange, C.sea])), shoreX(far + 1.6) - 2.0, WATER_Y, far + 1.6, 2 + rg.rnd());
+}
+
+/**
+ * Umbrellas, loungers and towels on a strip of sand.
+ * @param rg - region
+ * @param rows - clusters to try
+ */
+function sandClusters(rg: Region, rows: number): void {
+  const shade = [umbrella(C.red), umbrella(C.red), umbrella(C.orange)];
+  const bed = lounger();
+  let done = 0;
+  for (let i = 0; i < rows * 10 && done < rows; i++) {
+    const z = rg.z();
+    const lo = shoreX(z) + 0.4;
+    const hi = sandEdgeX(rg.slots, z) - 0.25;
+    if (hi <= lo) continue;
+    const x = lo + rg.rnd() * (hi - lo);
+    if (!rg.add(rg.pick(shade), 0.3, x, z)) continue;
+    done++;
+    // A pair of loungers under each umbrella, facing the water.
+    for (const dx of [-0.13, 0.13]) rg.put(bed, x + dx, heightAt(rg.slots, z), z + 0.32, -0.25);
+    rg.take(x, z + 0.42, 0.22);
   }
 }
 
 /**
- * Scatter tree clusters of 3-5 around random centres.
- * @param rb - region baker
- * @param ctx - context
- * @param outline - island outline (inset)
- * @param y - ground height
- * @param rnd - random
- * @param clusters - number of clusters
- * @param kinds - tree models to pick from
+ * The White City: rounded Bauhaus blocks along the boulevard with glass towers behind.
+ * @param rg - region
  */
-function treeClusters(rb: RegionBaker, ctx: ScatterCtx, outline: THREE.Vector2[], bounds: [number, number], y: number, rnd: () => number, clusters: number, kinds: PropModel[]): void {
-  for (let c = 0; c < clusters; c++) {
-    const cx = (rnd() * 2 - 1) * 4.3;
-    const cz = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-    const n = 3 + Math.floor(rnd() * 3);
-    for (let i = 0; i < n; i++) {
-      const x = cx + (rnd() - 0.5) * 1.0;
-      const z = cz + (rnd() - 0.5) * 0.9;
-      const sc = 0.8 + rnd() * 0.5;
-      if (!free(ctx, outline, x, z, 0.22 * sc)) continue;
-      ctx.placed.push({ x, z, r: 0.22 * sc });
-      rb.put(pick(kinds, rnd()), x, y, z, rnd() * 6.28, sc);
+function whiteCity(rg: Region): void {
+  const [near, far] = rg.bounds;
+  // The one-off landmarks claim their spots first; ordinary blocks fill in around them.
+  rg.landmark(CITY.towerRound(), { x: 2.9, z: -6.2, scale: 0.7 });
+  rg.landmark(CITY.towerTriangle(), { x: 2.9, z: -7.6, scale: 0.7 });
+  rg.landmark(CITY.towerSquare(), { x: 2.9, z: -4.9, scale: 0.7 });
+  rg.landmark(CITY.bauhausShip(), { x: 2.4, z: -0.8, rot: -0.25 });
+  rg.landmark(CITY.bauhausThermometer(), { x: -0.5, z: -2.6, rot: 0.2, scale: 0.95 });
+  rg.landmark(CITY.fountainSquare(), { x: 0.3, z: 1.5, scale: 0.75 });
+  rg.landmark(CITY.bauhausPergola(), { x: 2.4, z: 1.2, rot: -0.2 });
+  rg.landmark(CITY.waterTower(), { x: -0.7, z: -6.6, scale: 0.85 });
+  rg.landmark(CITY.bauhausPilotis(), { x: 2.6, z: 3.6, rot: -0.2 });
+  rg.landmark(COAST.coffeeKiosk.build(), { x: -0.6, z: -0.7 });
+  rg.landmark(COAST.bikeCluster.build(), { x: -0.6, z: 0.2, rot: 0.3 });
+  const rise = highRise(rg);
+  for (let z = near - 0.8; z > far + 0.4; z -= 1.15) rg.fill(rise, TOWER_GLASS.length, 0.36, 3.9 + rg.rnd() * 0.8, z, (rg.rnd() - 0.5) * 0.5);
+  rg.fillScatter(10, 0.5, 1.2, 3.4, block(rg, [2, 6]), BLOCK_LOOKS.length, 0.7);
+  rg.fillScatter(4, 0.42, -0.9, 1.2, block(rg, [2, 3]), BLOCK_LOOKS.length, 0.6);
+  rg.scatter(5, 0.3, -1.2, 3.4, [car(C.stucco), car(C.red), car(C.blue), car(C.yellow)], 0.3);
+  sandClusters(rg, 7);
+  seaFront(rg);
+  const trees = [streetTree(C.palm), streetTree('#5C9A4C')];
+  rg.scatter(26, 0.24, -1.4, 3.6, trees, 6);
+  rg.scatter(30, 0.13, -1.4, 3.6, [bush(C.palm), bush(C.palmLight)], 6);
+}
+
+/**
+ * The city beach: painted lifeguard stations, rows of loungers, striped umbrellas.
+ * @param rg - region
+ */
+function beach(rg: Region): void {
+  const [near, far] = rg.bounds;
+  const span = near - far;
+  const marina = near - span * 0.45;
+  rg.landmark(COAST.marinaPier.build(), { x: 0.12, z: marina, scale: 0.62, zone: 'water' });
+  rg.landmark(COAST.surfersWave.build(), { x: -0.1, z: near - 2.2, scale: 0.85, zone: 'water' });
+  // Four different lifeguard stations along the sand.
+  rg.landmark(COAST.lifeguardTowerPortrait.build(), { x: -1.3, z: near - 1.2, rot: 0.3, scale: 1.1, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerStairs.build(), { x: 2.3, z: near - span * 0.35, rot: -0.2, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerMonster.build(), { x: -1.3, z: near - span * 0.72, rot: 0.3, scale: 1.1, zone: 'sand' });
+  rg.landmark(COAST.lifeguardTowerPod.build(), { x: 2.3, z: far + 1.2, rot: -0.3, zone: 'sand' });
+  rg.landmark(COAST.volleyCourt.build(), { x: 2.4, z: near - 2.4, zone: 'sand' });
+  rg.landmark(COAST.matkotPlayers.build(), { x: -1.2, z: near - 3.6, zone: 'sand' });
+  rg.landmark(COAST.surfRack.build(), { x: -1.0, z: near - 5.4, rot: 0.2, zone: 'sand' });
+  rg.landmark(COAST.juiceKiosk.build(), { x: 2.3, z: near - 4.4, rot: -0.2 });
+  rg.landmark(COAST.pergola.build(), { x: -0.8, z: near - span * 0.6, rot: 0.25 });
+  rg.landmark(COAST.outdoorGym.build(), { x: 2.3, z: near - span * 0.66 });
+  rg.landmark(COAST.iceCreamCart.build(), { x: -0.9, z: near - span * 0.86, rot: -0.3 });
+  seaFront(rg);
+  sandClusters(rg, 9);
+  // Inland side: loose groups of shade and sunbeds, palms and the hotel towers.
+  const shade = umbrella(C.red);
+  const bed = lounger();
+  for (let row = 0, z = near - 0.6; z > far + 0.6; z -= 1.15, row++) {
+    for (let x = 1.0 + (row % 2) * 0.4; x < 3.6; x += 1.0) {
+      if (rg.rnd() < 0.4 || !rg.add(shade, 0.3, x, z + rg.rnd() * 0.3)) continue;
+      for (const dx of [-0.13, 0.13]) rg.put(bed, x + dx, heightAt(rg.slots, z + 0.4), z + 0.45);
     }
   }
+  rg.scatter(9, 0.42, -1.2, 3.4, [palm(0.6), palm(3.3)], 6);
+  rg.scatter(36, 0.12, -1.6, 3.4, [towel(C.blue), towel(C.coral), towel(C.sea), paddles(), surfboard(C.sea), surfboard(C.coral), surfboard(C.yellow)], 1.2);
+  const rise = highRise(rg);
+  for (const [x, z] of [[3.2, near - 3.4], [3.3, near - span * 0.82]] as const) rg.fill(rise, TOWER_GLASS.length, 0.34, x, z, 0.3);
+  for (let z = near - 1; z > far + 0.5; z -= 1.6) rg.fill(rise, TOWER_GLASS.length, 0.36, 4.1 + rg.rnd() * 0.8, z, (rg.rnd() - 0.5) * 0.6);
 }
 
 /**
- * Fill remaining gaps with small things until attempts run out.
- * @param rb - region baker
- * @param ctx - context
- * @param outline - island outline (inset)
- * @param bounds - [near, far] z
- * @param y - ground height
- * @param rnd - random
- * @param attempts - tries
- * @param kinds - small props with footprint radius
+ * The open-air market: two tight rows of awnings flanking the lane, spice sacks and crates.
+ * @param rg - region
  */
-function fill(rb: RegionBaker, ctx: ScatterCtx, outline: THREE.Vector2[], bounds: [number, number], y: number, rnd: () => number, attempts: number, kinds: [PropModel, number][]): void {
-  for (let i = 0; i < attempts; i++) {
-    const x = (rnd() * 2 - 1) * 4.6;
-    const z = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-    const [m, r] = pick(kinds, rnd());
-    const sc = 0.85 + rnd() * 0.35;
-    if (!free(ctx, outline, x, z, r * sc, ROAD_WIDTH / 2 + 0.22)) continue;
-    ctx.placed.push({ x, z, r: r * sc });
-    rb.put(m, x, y, z, rnd() * 6.28, sc);
-  }
-}
-
-/**
- * Try to place one prop near a spot (spiralling out until free).
- * @returns true if placed
- */
-function near(rb: RegionBaker, ctx: ScatterCtx, outline: THREE.Vector2[], m: PropModel, r: number, x0: number, z0: number, y: number, rotY: number, rnd: () => number, roadGap?: number): boolean {
-  for (let k = 0; k < 14; k++) {
-    const a = rnd() * 6.28;
-    const d = k * 0.12;
-    const x = x0 + Math.cos(a) * d;
-    const z = z0 + Math.sin(a) * d;
-    if (!free(ctx, outline, x, z, r, roadGap)) continue;
-    ctx.placed.push({ x, z, r });
-    rb.put(m, x, y, z, rotY);
-    return true;
-  }
-  return false;
-}
-
-/**
- * Lamp posts along both sides of the road, alternating, skipping tokens.
- * @param rb - region baker
- * @param ctx - context
- * @param outline - outline
- * @param curve - road
- * @param bounds - [near, far]
- * @param y - height
- * @param m - lamp model
- * @param every - spacing along the road
- */
-function roadside(rb: RegionBaker, ctx: ScatterCtx, outline: THREE.Vector2[], curve: THREE.Curve<THREE.Vector3>, bounds: [number, number], y: number, m: PropModel, every: number): void {
-  const len = curve.getLength();
-  const p = new THREE.Vector3();
-  const t = new THREE.Vector3();
-  let side = 1;
-  for (let d = 0; d < len; d += every) {
-    curve.getPointAt(d / len, p);
-    if (p.z > bounds[0] - 0.3 || p.z < bounds[1] + 0.3) continue;
-    curve.getTangentAt(d / len, t);
-    side = -side;
-    const off = ROAD_WIDTH / 2 + 0.32;
-    const x = p.x + t.z * off * side;
-    const z = p.z - t.x * off * side;
-    if (!free(ctx, outline, x, z, 0.08, ROAD_WIDTH / 2 + 0.2)) continue;
-    ctx.placed.push({ x, z, r: 0.12 });
-    rb.put(m, x, y, z);
-  }
-}
-
-/**
- * Wooden bridge deck, rails and piles under the road where it crosses a channel.
- * @param b - baker
- * @param slots - pads
- * @param curve - road
- * @param zNear - channel near edge
- * @param zFar - channel far edge
- */
-function bridge(b: Baker, slots: readonly MapSlot[], curve: THREE.Curve<THREE.Vector3>, zNear: number, zFar: number): void {
-  const len = curve.getLength();
-  const p = new THREE.Vector3();
-  const t = new THREE.Vector3();
+function market(rg: Region): void {
+  const [near, far] = rg.bounds;
+  const stalls = [
+    stall(C.red, [C.orange, C.red, C.yellow]),
+    stall(C.blue, [C.red, '#7FA83A', C.orange]),
+    stall(C.coral, ['#7A3E6A', C.yellow, '#7FA83A']),
+    stall(C.palm, [C.orange, C.yellow, C.red]),
+  ];
+  rg.landmark(CITY.spiceStall(), { x: -0.6, z: near - 1.5, rot: 0.2 });
+  rg.landmark(CITY.juiceStall(), { x: 2.2, z: near - 3.4, rot: -0.2 });
+  rg.landmark(CITY.breadStall(), { x: -0.4, z: near - 5.2, rot: 0.2 });
+  // Two short rows hug each side of the road, so it reads as a market lane.
   let k = 0;
-  for (let d = 0; d < len; d += 0.11) {
-    curve.getPointAt(d / len, p);
-    if (p.z > zNear + 0.25 || p.z < zFar - 0.25) continue;
-    curve.getTangentAt(d / len, t);
-    const yaw = Math.atan2(t.x, t.z);
-    const y = heightAt(slots, p.z);
-    b.add(rbox(ROAD_WIDTH + 0.55, 0.06, 0.09, 0.01), k % 2 ? C.wood : '#C27438', { pos: [p.x, y - 0.0, p.z], rot: [0, yaw, 0] });
-    if (k % 4 === 0) {
+  for (let z = near - 0.4; z > far + 0.3; z -= 0.74) {
+    for (const off of [1.0, 1.75]) {
       for (const sd of [-1, 1]) {
-        const ox = Math.cos(yaw) * sd * (ROAD_WIDTH / 2 + 0.24);
-        const oz = -Math.sin(yaw) * sd * (ROAD_WIDTH / 2 + 0.24);
-        b.add(cyl(0.035, 0.035, 0.3, 6), C.woodDark, { pos: [p.x + ox, y + 0.15, p.z + oz] });
-        const pileH = y - WATER_Y + 0.1;
-        b.add(cyl(0.05, 0.05, pileH, 6), C.woodDark, { pos: [p.x + ox, y - pileH / 2, p.z + oz] });
+        const x = roadX(rg, z) + sd * off;
+        if (x > sandEdgeX(rg.slots, z) + PROMENADE_WIDTH + 0.3 && rg.add(stalls[k % stalls.length]!, 0.36, x, z, -sd * 0.22)) k++;
       }
     }
-    for (const sd of [-1, 1]) {
-      const ox = Math.cos(yaw) * sd * (ROAD_WIDTH / 2 + 0.24);
-      const oz = -Math.sin(yaw) * sd * (ROAD_WIDTH / 2 + 0.24);
-      b.add(rbox(0.04, 0.04, 0.12, 0.01), '#FF8A3D', { pos: [p.x + ox, y + 0.28, p.z + oz], rot: [0, yaw, 0] });
-    }
-    k++;
   }
+  seaFront(rg);
+  rg.scatter(18, 0.2, -1.4, 3.8, [spices(), crates(C.orange), crates(C.red), cafeTable()], 0.8);
+  // The low plastered and tiled houses that wall the market in.
+  const walls = [C.stoneLight, C.stucco, C.coral, C.stuccoCream, '#CFE0D6', '#F1DC9C'];
+  const house = (look: number): PropModel =>
+    rg.rnd() < 0.3
+      ? block(rg, [2, 3])(look)
+      : stoneHouse(walls[look]!, 0.6 + rg.rnd() * 0.35, 0.5 + rg.rnd() * 0.4, rg.pick(['tile', 'flat', 'tile', 'dome'] as const));
+  rg.fillScatter(40, 0.45, -1.4, 5.4, house, walls.length, 0.7);
+  rg.scatter(14, 0.2, -1.4, 3.8, [streetTree(C.palm), crates(C.yellow), spices()], 6);
 }
 
 /**
- * Entrance arch over the road at a region's near edge, carrying the region's sign board.
- * @param b - solid baker
- * @param signs - sign board baker (uv-mapped to the sign atlas)
- * @param curve - road
- * @param slots - pads
- * @param z - where along the road
- * @param stopIndex - region
+ * The old port town: limestone houses climbing a rise around the clock tower, a quay with
+ * fishing boats.
+ * @param rg - region
  */
-function arch(b: Baker, signs: Baker, curve: THREE.CatmullRomCurve3, slots: readonly MapSlot[], z: number, stopIndex: number): void {
-  // Find the road point at this z by sampling.
+function oldPort(rg: Region): void {
+  const [near, far] = rg.bounds;
+  const pad = rg.slots.filter((s) => STOPS[s.stop]!.region === REGION.festival)[0]!.pos;
+  // The clock tower stands beside the level, on the open side of the road.
+  const towerX = pad.x > 0.3 ? pad.x - 2.0 : pad.x + 2.0;
+  const tw = clockTower();
+  rg.put(tw, towerX, heightAt(rg.slots, pad.z - 0.8), pad.z - 0.8, 0, 1.15);
+  rg.take(towerX, pad.z - 0.8, 1.15);
+  rg.landmark(CITY.stoneChurch(), { x: 2.2, z: pad.z - 2.6, rot: -0.15 });
+  rg.landmark(CITY.domedHall(), { x: 2.2, z: pad.z - 0.2, rot: -0.15 });
+  rg.landmark(CITY.stoneArchBlock(), { x: -0.5, z: pad.z - 3.2, rot: 0.15 });
+  rg.landmark(COAST.portWallGate.build(), { x: -0.4, z: pad.z - 1.6, rot: 0.2, scale: 0.9 });
+  rg.landmark(COAST.lighthouse.build(), { x: -0.35, z: pad.z - 1.2, scale: 0.9, zone: 'water' });
+  const stones = [C.stone, C.stoneLight, C.stoneDark, C.stucco, '#E3B58C'];
+  const green = [streetTree(C.palm), cypress(), cypress()];
+  for (let z = near - 0.5; z > far + 0.4; z -= 0.8) {
+    for (let x = -1.3 + rg.rnd() * 0.3; x < 5.2; x += 0.62 + rg.rnd() * 0.35) {
+      const hz = z + (rg.rnd() - 0.5) * 0.3;
+      // Further inland the houses stack higher, like a town on a hill.
+      const rise = Math.max(0, x - 1.6) * 0.26;
+      const h = heightAt(rg.slots, hz);
+      if (rg.rnd() < 0.18) {
+        rg.add(rg.pick(green), 0.2, x, hz, rg.rnd() * 6);
+        continue;
+      }
+      if (!rg.free(x, hz, 0.34)) continue;
+      rg.take(x, hz, 0.36);
+      if (rise > 0) rg.raw.add(rbox(0.74, rise, 0.6, 0.02), C.stoneDark, { pos: [x, h + rise / 2, hz] });
+      const roof = rg.pick(['flat', 'flat', 'flat', 'tile', 'dome'] as const);
+      const home = stoneHouse(stones[rg.look(x, hz, stones.length)]!, 0.55 + rg.rnd() * 0.38, 0.45 + rg.rnd() * 0.48, roof);
+      rg.put(home, x, h + rise, hz, (rg.rnd() - 0.5) * 0.6, 0.85 + rg.rnd() * 0.3);
+    }
+  }
+  // Wooden jetty into the harbour with boats tied alongside.
+  const jz = pad.z + 0.6;
+  const jx = shoreX(jz);
+  for (let x = jx - 1.3; x < jx; x += 0.13) rg.raw.add(rbox(0.11, 0.04, 0.4, 0.006), Math.round(x * 8) % 2 ? C.wood : C.woodDark, { pos: [x, WATER_Y + 0.12, jz] });
+  for (let x = jx - 1.25; x < jx; x += 0.55) for (const dz of [-0.2, 0.2]) rg.raw.add(cyl(0.035, 0.035, 0.34, 5), C.woodDark, { pos: [x, WATER_Y + 0.06, jz + dz] });
+  const hulls = [C.blue, C.red, C.sea, C.orange, C.navy];
+  const moorings: [number, number, number][] = [[-0.85, 0.55, 0.1], [-0.8, -0.3, -0.15], [-0.65, 1.7, 1.7], [-1.6, 1.3, -0.3], [-0.7, -2.8, 1.5], [-1.5, -2.4, 0.4]];
+  moorings.forEach(([dx, dz, rot], i) => rg.put(fishingBoat(hulls[i % hulls.length]!), shoreX(jz + dz) + dx, WATER_Y, jz + dz, rot));
+  seaFront(rg);
+  rg.scatter(5, 0.42, -1.6, 3.5, [palm(1.2), palm(3.8)], 6);
+  rg.scatter(6, 0.16, -1.6, 3.5, [bush(C.palm), crates(C.orange)], 6);
+}
+
+/**
+ * The gate at a stretch's near edge, turned across the road.
+ * @param rg - region
+ * @param curve - road
+ */
+function entrance(rg: Region, curve: THREE.CatmullRomCurve3): void {
+  if (rg.stop.region === REGION.office) return; // The road starts here; there is nothing to span.
+  const z = rg.bounds[0] + 0.3;
   const len = curve.getLength();
   const p = new THREE.Vector3();
   let best = 0;
@@ -822,309 +607,42 @@ function arch(b: Baker, signs: Baker, curve: THREE.CatmullRomCurve3, slots: read
   }
   curve.getPointAt(best, p);
   const t = curve.getTangentAt(best);
-  const yaw = Math.atan2(t.x, t.z);
-  const y = heightAt(slots, p.z);
-  const stop = STOPS[stopIndex]!;
-  const half = ROAD_WIDTH / 2 + 0.32;
-  for (const sd of [-1, 1]) {
-    const ox = Math.cos(yaw) * sd * half;
-    const oz = -Math.sin(yaw) * sd * half;
-    b.add(rbox(0.12, 1.0, 0.12, 0.03), bands(stop.accent, C.white, 0.16, 'y'), { pos: [p.x + ox, y + 0.5, p.z + oz], rot: [0, yaw, 0] });
-    b.add(sphere(0.09, 8, 6), '#FFCB3D', { pos: [p.x + ox, y + 1.06, p.z + oz] });
-  }
-  b.add(rbox(half * 2 + 0.2, 0.12, 0.1, 0.03), stop.accent, { pos: [p.x, y + 0.96, p.z], rot: [0, yaw, 0] });
-  b.add(rbox(0.52, 0.52, 0.06, 0.04), C.white, { pos: [p.x, y + 1.2, p.z], rot: [0, yaw, 0] });
-  // Sign face: a quad slightly in front of the board, tilted back toward the camera.
-  const q = new THREE.PlaneGeometry(0.44, 0.44);
-  const uv = q.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + stopIndex) / STOPS.length);
-  signs.add(q, C.white, { pos: [p.x, y + 1.2, p.z + 0.04] });
+  const kind = rg.stop.region === REGION.beach ? 'beach' : rg.stop.region === REGION.market ? 'market' : 'port';
+  // Turned only part of the way with the road, so the emblem keeps facing the player.
+  rg.put(kind === 'market' ? CITY.marketEntrance() : gate(kind, ROAD_WIDTH / 2 + 0.3, rg.stop.accent), p.x, heightAt(rg.slots, p.z), p.z, Math.atan2(-t.x, -t.z) * 0.6);
+  rg.take(p.x, p.z, 0.9);
 }
 
-/** Result of the whole scatter. */
-export interface PropsBake {
-  regions: RegionBake[];
-  signs: THREE.BufferGeometry;
+/**
+ * The road's x at a given z (the road only ever climbs toward -z, so there is one).
+ * @param rg - region
+ * @param z - world z
+ * @returns x of the nearest road sample
+ */
+function roadX(rg: Region, z: number): number {
+  let best = rg.roadPts[0]!;
+  for (const p of rg.roadPts) if (Math.abs(p.y - z) < Math.abs(best.y - z)) best = p;
+  return best.x;
 }
 
 /**
  * Dress every region.
  * @param slots - pads
  * @param curve - road
- * @param islands - region islands
- * @returns baked props per region plus sign boards
+ * @returns baked props per region, in stop order
  */
-export function buildProps(slots: readonly MapSlot[], curve: THREE.CatmullRomCurve3, islands: readonly Island[]): PropsBake {
+export function buildProps(slots: readonly MapSlot[], curve: THREE.CatmullRomCurve3): RegionBake[] {
   const roadPts: THREE.Vector2[] = [];
   const len = curve.getLength();
   for (let d = 0; d <= len; d += 0.15) {
     const p = curve.getPointAt(d / len);
     roadPts.push(new THREE.Vector2(p.x, p.z));
   }
-  const spans = regionSpans(slots);
-  const signs = new Baker();
-  const leafTrees = C.leaf.map((l, i) => treeRound(l, C.leaf[(i + 1) % C.leaf.length]!));
-  const regions = islands.map((isl) => {
-    const stop = STOPS[isl.stop]!;
-    const y = stop.height;
-    const outline = isl.outline;
-    const ctx: ScatterCtx = { slots, roadPts, placed: [] };
-    const rb = new RegionBaker();
-    const rnd = decoRandom(500 + isl.stop * 77);
-    const bounds = spans[isl.stop]!;
-    const inner = shrink(outline, 0.25);
-    const padsHere = slots.filter((s) => s.stop === isl.stop);
-
-    // Bridge to the next region and the arch announcing this one.
-    const next = spans[isl.stop + 1];
-    if (next) bridge(rb.raw, slots, curve, bounds[1], next[0]);
-    // The first region has no arch: the road starts on its first token, so there is no stretch
-    // of road before it to span (sampling past the road's end would land the arch on the token).
-    if (isl.stop > 0) {
-      const archZ = bounds[0] - 0.35;
-      arch(rb.raw, signs, curve, slots, archZ, isl.stop);
-      ctx.placed.push({ x: 0, z: archZ, r: 0 });
-    }
-
-    switch (stop.region) {
-      case REGION.office: {
-        roadside(rb, ctx, inner, curve, bounds, y, lamp(false), 1.15);
-        // Downtown edges: towers in pairs along both coasts.
-        const towers = [tower(7, C.glass, 0.5), tower(10, '#7FD8FF', 0.46), tower(5, '#66B8FF', 0.6), tower(12, C.glass, 0.42)];
-        for (let i = 0; i < 16; i++) {
-          const sd = i % 2 ? 1 : -1;
-          const x = sd * (3.3 + rnd() * 0.9);
-          const z = bounds[1] + 0.8 + rnd() * (bounds[0] - bounds[1] - 1.6);
-          if (!free(ctx, inner, x, z, 0.4)) continue;
-          ctx.placed.push({ x, z, r: 0.4 });
-          rb.put(pick(towers, rnd()), x, y, z, (rnd() - 0.5) * 0.3);
-        }
-        const blocks = [officeBlock('#FF5E7E'), officeBlock('#2F7BFF'), officeBlock('#FFB72B')];
-        for (let i = 0; i < 10; i++) {
-          const x = (rnd() * 2 - 1) * 3.6;
-          const z = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-          if (!free(ctx, inner, x, z, 0.5)) continue;
-          ctx.placed.push({ x, z, r: 0.5 });
-          rb.put(pick(blocks, rnd()), x, y, z, Math.round(rnd() * 3) * (Math.PI / 2));
-        }
-        for (const s of padsHere) {
-          // A parked car, a bench and a fountain or flower bed beside each stop.
-          const sd = s.pos.x > 0 ? -1 : 1;
-          near(rb, ctx, inner, car(pick(C.car, rnd())), 0.3, s.pos.x + sd * 1.6, s.pos.z + 0.3, y, rnd() > 0.5 ? 0 : Math.PI, rnd);
-          near(rb, ctx, inner, bench(), 0.25, s.pos.x - sd * 1.5, s.pos.z - 0.4, y, sd > 0 ? Math.PI / 2 : -Math.PI / 2, rnd);
-          near(rb, ctx, inner, rnd() > 0.5 ? fountain() : flowers(['#FF5E7E', '#FFCB3D', '#FFFFFF']), 0.4, s.pos.x + sd * 1.9, s.pos.z - 1.0, y, 0, rnd);
-        }
-        treeClusters(rb, ctx, inner, bounds, y, rnd, 22, [...leafTrees, treePine('#2FAE55'), treeRound(C.blossom, '#FFB3D6')]);
-        for (let i = 0; i < 8; i++) near(rb, ctx, inner, fence(0.9), 0.45, (rnd() * 2 - 1) * 3.5, bounds[1] + rnd() * (bounds[0] - bounds[1]), y, rnd() > 0.5 ? 0 : Math.PI / 2, rnd);
-        fill(rb, ctx, inner, bounds, y, rnd, 500, [
-          [bush('#3FBF4A', '#FF8FC0'), 0.2],
-          [bush('#5DD35A', null), 0.2],
-          [bush('#2FAE55', '#FFFFFF'), 0.2],
-          [flowers(['#FF5E7E', '#FFCB3D', '#B66BFF']), 0.17],
-          [flowers(['#FFFFFF', '#FF8FC0', '#FFCB3D']), 0.17],
-          [rocks(C.rock[0]), 0.18],
-          [treeRound('#7BE05A', '#A6EC6E'), 0.22],
-        ]);
-        break;
-      }
-      case REGION.beach: {
-        roadside(rb, ctx, inner, curve, bounds, y, palm(0.4), 1.5);
-        // Pier off the open right shore, with boats around it.
-        const pz = (bounds[0] + bounds[1]) / 2 - 0.6;
-        for (let x = 3.0; x < 6.2; x += 0.13) rb.raw.add(rbox(0.12, 0.05, 0.62, 0.01), Math.round(x * 8) % 2 ? C.wood : '#C27438', { pos: [x, y + 0.02, pz] });
-        for (let x = 3.6; x < 6.3; x += 0.6) for (const dz of [-0.3, 0.3]) rb.raw.add(cyl(0.045, 0.045, y - WATER_Y + 0.4, 6), C.woodDark, { pos: [x, (y + WATER_Y) / 2 + 0.1, pz + dz] });
-        ctx.placed.push({ x: 3.4, z: pz, r: 0.5 });
-        const hulls = ['#FF4D4D', '#2F7BFF', '#FFCB3D', '#29C27F'];
-        for (const [bx, bz, rot] of [[5.4, pz + 0.9, 0.3], [6.4, pz - 0.9, -0.5], [5.1, bounds[1] + 1.2, 1.2], [-5.6, pz + 2, 2.4], [6.0, bounds[0] - 1.5, 0.9]] as const) rb.put(boat(pick(hulls, rnd())), bx, WATER_Y, bz, rot);
-        const umbrellas = [umbrella('#FF4D4D', C.white), umbrella('#2EC5E6', C.white), umbrella('#FFCB3D', '#FF5E7E'), umbrella('#B66BFF', C.white)];
-        for (let i = 0; i < 24; i++) near(rb, ctx, inner, pick(umbrellas, rnd()), 0.3, (rnd() * 2 - 1) * 3.6, bounds[1] + rnd() * (bounds[0] - bounds[1]), y, rnd() * 6.28, rnd);
-        const huts = [hut('#FFB3D6', '#2EC5E6'), hut('#BDF0FF', '#FF5E7E'), hut('#FFF0A8', '#29C27F')];
-        for (let i = 0; i < 8; i++) {
-          const x = -3.2 - rnd() * 0.9;
-          const z = bounds[1] + 0.6 + rnd() * (bounds[0] - bounds[1] - 1.2);
-          if (!free(ctx, inner, x, z, 0.32)) continue;
-          ctx.placed.push({ x, z, r: 0.32 });
-          rb.put(pick(huts, rnd()), x, y, z, 0.3 + (rnd() - 0.5) * 0.4);
-        }
-        near(rb, ctx, inner, lifeguard(), 0.3, 2.6, pz + 1.4, y, -0.4, rnd);
-        near(rb, ctx, inner, lifeguard(), 0.3, -2.4, bounds[1] + 1.4, y, 0.4, rnd);
-        const palms = [palm(0.3), palm(2.2), palm(4.0), palm(5.4)];
-        for (let i = 0; i < 12; i++) treeClusters(rb, ctx, inner, bounds, y, rnd, 1, palms);
-        fill(rb, ctx, inner, bounds, y, rnd, 420, [
-          [surfboard('#FF5E7E'), 0.12],
-          [surfboard('#2EC5E6'), 0.12],
-          [surfboard('#FFCB3D'), 0.12],
-          [sandcastle(), 0.2],
-          [rocks('#E9B77A'), 0.18],
-          [bush('#3CC45A', null), 0.18],
-          [palm(1.0), 0.25],
-        ]);
-        break;
-      }
-      case REGION.market: {
-        roadside(rb, ctx, inner, curve, bounds, y, lamp(true), 1.0);
-        const stalls = [stall('#FF4D4D', C.lantern[1]), stall('#FFCB3D', C.lantern[0]), stall('#2EC5E6', C.lantern[2]), stall('#FF4FA0', C.lantern[1])];
-        for (let i = 0; i < 40; i++) {
-          const x = (rnd() * 2 - 1) * 3.9;
-          const z = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-          if (!free(ctx, inner, x, z, 0.38, ROAD_WIDTH / 2 + 0.35)) continue;
-          ctx.placed.push({ x, z, r: 0.38 });
-          // Stalls face the road so their awnings read from the camera.
-          rb.put(pick(stalls, rnd()), x, y, z, x > 0 ? 0.25 : -0.25);
-        }
-        // Strings of lights zigzagging across the market.
-        for (let i = 0; i < 9; i++) {
-          const z0 = bounds[1] + 0.4 + rnd() * (bounds[0] - bounds[1] - 0.8);
-          const x0 = -3.8 + rnd() * 1.5;
-          stringLights(rb, x0, z0, x0 + 1.8 + rnd() * 1.0, z0 + (rnd() - 0.5) * 0.8, y, 0.85);
-          const x1 = 3.8 - rnd() * 1.5;
-          stringLights(rb, x1 - 1.8 - rnd(), z0 + 0.4, x1, z0 + (rnd() - 0.5), y, 0.85);
-        }
-        treeClusters(rb, ctx, inner, bounds, y, rnd, 8, [treeRound('#2FAE8F', '#46C9A5'), treeRound(C.orange, '#FFC15C')]);
-        fill(rb, ctx, inner, bounds, y, rnd, 400, [
-          [table('#FF5E7E'), 0.28],
-          [table('#2EC5E6'), 0.28],
-          [crates(), 0.25],
-          [lanternPost(), 0.3],
-          [bush('#2FAE8F', '#FFCB3D'), 0.2],
-          [flowers(['#FFCB3D', '#FF8A2B', '#FFFFFF']), 0.17],
-        ]);
-        break;
-      }
-      case REGION.festival: {
-        roadside(rb, ctx, inner, curve, bounds, y, flagPole(stop.accent), 0.9);
-        const tents = [tent('#FF4FA0', 0.42), tent('#2EC5E6', 0.36), tent('#FFCB3D', 0.5), tent('#B66BFF', 0.34)];
-        for (let i = 0; i < 30; i++) {
-          const x = (rnd() * 2 - 1) * 3.8;
-          const z = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-          if (!free(ctx, inner, x, z, 0.5)) continue;
-          ctx.placed.push({ x, z, r: 0.5 });
-          rb.put(pick(tents, rnd()), x, y, z, rnd() * 6.28);
-        }
-        // Space for the Ferris wheel (drawn and spun by the scene).
-        ctx.placed.push({ x: FERRIS_X, z: festivalFerrisZ(slots), r: 1.0 });
-        for (let i = 0; i < 10; i++) {
-          const z0 = bounds[1] + rnd() * (bounds[0] - bounds[1]);
-          const x0 = (rnd() * 2 - 1) * 3.5;
-          bunting(rb, x0, z0, x0 + 1.6, z0 + (rnd() - 0.5), y, 0.75);
-        }
-        treeClusters(rb, ctx, inner, bounds, y, rnd, 10, [treeRound(C.blossom, '#FFB3D6'), ...leafTrees]);
-        fill(rb, ctx, inner, bounds, y, rnd, 400, [
-          [balloons(3), 0.18],
-          [balloons(9), 0.18],
-          [hay(), 0.18],
-          [flagPole('#FFCB3D'), 0.12],
-          [bush('#3FBF4A', '#FF4FA0'), 0.2],
-          [flowers(['#FF4FA0', '#FFCB3D', '#B66BFF']), 0.17],
-        ]);
-        break;
-      }
-    }
-    return rb.build();
+  const dressers = { office: whiteCity, beach, market, festival: oldPort };
+  return regionSpans(slots).map((bounds, i) => {
+    const rg = new Region(slots, roadPts, bounds, STOPS[i]!, 500 + i * 77);
+    entrance(rg, curve);
+    dressers[STOPS[i]!.region](rg);
+    return rg.build();
   });
-  return { regions, signs: signs.build() };
-}
-
-/** Ferris wheel x position (left side of the festival). */
-export const FERRIS_X = -2.6;
-
-/**
- * Ferris wheel z: beside the festival's pad.
- * @param slots - pads
- * @returns z
- */
-export function festivalFerrisZ(slots: readonly MapSlot[]): number {
-  const fest = slots.filter((s) => STOPS[s.stop]!.region === REGION.festival);
-  return (fest[0]?.pos.z ?? slots.at(-1)!.pos.z) - 1.2;
-}
-
-/**
- * A string of bulbs sagging between two poles.
- * @param rb - region baker
- * @param x0 - start x
- * @param z0 - start z
- * @param x1 - end x
- * @param z1 - end z
- * @param y - ground
- * @param h - pole height
- */
-function stringLights(rb: RegionBaker, x0: number, z0: number, x1: number, z1: number, y: number, h: number): void {
-  for (const [x, z] of [[x0, z0], [x1, z1]] as const) rb.raw.add(cyl(0.02, 0.025, h, 5), C.woodDark, { pos: [x, y + h / 2, z] });
-  const n = 9;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const sag = Math.sin(t * Math.PI) * 0.18;
-    const x = x0 + (x1 - x0) * t;
-    const z = z0 + (z1 - z0) * t;
-    const col = C.lantern[i % 3]!;
-    rb.glow.add(sphere(0.035, 6, 4), col, { pos: [x, y + h - 0.05 - sag, z] }, { sway: 0.02 });
-    if (i % 2 === 0) rb.halo.add(new THREE.PlaneGeometry(0.4, 0.4).rotateX(HALO_TILT), col, { pos: [x, y + h - 0.05 - sag, z] });
-    if (i < n) {
-      const seg = new THREE.Vector3(x1 - x0, 0, z1 - z0).divideScalar(n);
-      const l = seg.length();
-      const yaw = Math.atan2(seg.x, seg.z);
-      rb.raw.add(rbox(0.008, 0.008, l, 0.001), '#3A2A6B', { pos: [x + seg.x / 2, y + h - 0.05 - sag, z + seg.z / 2], rot: [0, yaw, 0] });
-    }
-  }
-}
-
-/**
- * Bunting: triangle pennants on a line between two poles.
- * @param rb - region baker
- * @param x0 - start x
- * @param z0 - start z
- * @param x1 - end x
- * @param z1 - end z
- * @param y - ground
- * @param h - pole height
- */
-function bunting(rb: RegionBaker, x0: number, z0: number, x1: number, z1: number, y: number, h: number): void {
-  for (const [x, z] of [[x0, z0], [x1, z1]] as const) rb.raw.add(cyl(0.018, 0.022, h, 5), C.white, { pos: [x, y + h / 2, z] });
-  const n = 10;
-  const yaw = Math.atan2(x1 - x0, z1 - z0);
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    const sag = Math.sin(t * Math.PI) * 0.14;
-    const flag = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -0.06), new THREE.Vector3(0, 0, 0.06), new THREE.Vector3(0, -0.13, 0)]);
-    flag.computeVertexNormals();
-    const paint: Paint = C.candy[i % C.candy.length]!;
-    rb.raw.add(flag, paint, { pos: [x0 + (x1 - x0) * t, y + h - 0.03 - sag, z0 + (z1 - z0) * t], rot: [0, yaw, 0] }, { sway: 0.06 });
-  }
-}
-
-/**
- * Inset an outline toward its centre line (cheap: scale x toward 0, keep z), used to keep
- * props off the cliff lip.
- * @param outline - outline
- * @param d - inset distance
- * @returns inset outline
- */
-function shrink(outline: THREE.Vector2[], d: number): THREE.Vector2[] {
-  return outline.map((p) => new THREE.Vector2(p.x - Math.sign(p.x) * d, p.y));
-}
-
-/**
- * The Ferris wheel's spinning part (rim, spokes, gondolas) and its static stand.
- * @returns wheel (spins around z at its centre) and stand geometry
- */
-export function buildFerris(): { wheel: THREE.BufferGeometry; stand: THREE.BufferGeometry; hub: number } {
-  const hub = 1.55;
-  const r = 1.2;
-  const w = new Baker();
-  const st = new Baker();
-  const tor = new THREE.TorusGeometry(r, 0.04, 6, 32);
-  w.add(tor, '#FF4FA0', {});
-  w.add(new THREE.TorusGeometry(r * 0.62, 0.03, 6, 24), '#FFCB3D', {});
-  const n = 10;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    w.add(rbox(0.025, r, 0.025, 0.005), C.white, { pos: [(Math.cos(a) * r) / 2, (Math.sin(a) * r) / 2, 0], rot: [0, 0, a - Math.PI / 2] });
-    w.add(rbox(0.17, 0.15, 0.15, 0.04), C.candy[i % C.candy.length]!, { pos: [Math.cos(a) * r, Math.sin(a) * r - 0.1, 0] });
-  }
-  w.add(cyl(0.1, 0.1, 0.12, 10), '#FFCB3D', { rot: [Math.PI / 2, 0, 0] });
-  for (const sd of [-1, 1]) {
-    for (const dz of [-0.25, 0.25]) st.add(rbox(0.07, hub + 0.15, 0.07, 0.02), '#7A5CFF', { pos: [sd * 0.38, hub / 2, dz], rot: [dz > 0 ? 0.15 : -0.15, 0, sd * -0.24] });
-  }
-  st.add(rbox(1.3, 0.08, 0.8, 0.03), C.white, { pos: [0, 0.04, 0] });
-  return { wheel: w.build(), stand: st.build(), hub };
 }

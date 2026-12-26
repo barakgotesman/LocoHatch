@@ -26,12 +26,14 @@ const REVEAL_SEC = 1.5;
 /** Pause before the clouds part, so the player sees them first. */
 const REVEAL_DELAY_SEC = 0.35;
 const SHAKE_SEC = 0.45;
+/** Vertical squash of a cloud puff: low and flat, never a wall in front of the scenery. */
+const CLOUD_FLATNESS = 0.45;
 export const PAD_RADIUS = 0.72;
 /** Token body height; a starred token stands a bit taller, so "done" reads by shape too. */
 const PAD_HEIGHT = 0.28;
 const STARRED_SCALE_Y = 1.3;
 const STARS_PER_PAD = 3;
-const LOCK_Y = 1.75;
+const LOCK_Y = 0.95;
 /** How far behind its pad the truck parks along the road. */
 const TRAIL = 1.15;
 
@@ -39,9 +41,9 @@ const COLOR = {
   lockedPad: '#8A93B8',
   starEarned: '#FFC629',
   starEmpty: '#E3E6FA',
-  starOutline: '#4A2F86',
+  starOutline: '#1D2B4F',
   ring: '#FFF2A8',
-  shadow: '#3A2275',
+  shadow: '#1D2B4F',
 } as const;
 
 /** Shared reveal state: which slot's clouds are parting and how far along (0..1). */
@@ -116,8 +118,8 @@ function buildLock(): THREE.BufferGeometry {
   b.add(cyl(0.045, 0.045, 0.14, 8), '#C9CFEA', { pos: [0.15, 0.34, 0] });
   b.add(rbox(0.5, 0.38, 0.22, 0.08), '#FFB72B', { pos: [0, 0.19, 0] });
   b.add(rbox(0.5, 0.07, 0.23, 0.03), '#E0891A', { pos: [0, 0.06, 0] });
-  b.add(cyl(0.05, 0.05, 0.03, 10), '#4A2F86', { pos: [0, 0.23, 0.115], rot: [Math.PI / 2, 0, 0] });
-  b.add(rbox(0.05, 0.12, 0.03, 0.01), '#4A2F86', { pos: [0, 0.15, 0.115] });
+  b.add(cyl(0.05, 0.05, 0.03, 10), '#1D2B4F', { pos: [0, 0.23, 0.115], rot: [Math.PI / 2, 0, 0] });
+  b.add(rbox(0.05, 0.12, 0.03, 0.01), '#1D2B4F', { pos: [0, 0.15, 0.115] });
   return b.build();
 }
 
@@ -353,15 +355,14 @@ interface Puff {
 }
 
 /**
- * Lay out cumulus puffs for each covered slot, plus connector puffs between neighbours, so a
- * run of locked levels reads as one thick bank. Layers: wide base, a middle tier, a bright crown.
+ * Lay out one thin, low wisp of cloud over each covered pad. It hides only the pad itself, so
+ * the landmarks around it stay visible; the padlock above carries the "locked" meaning.
  * @param slots - pads
  * @param covered - covered slot indexes (ascending)
  * @returns puffs
  */
 function layoutPuffs(slots: readonly MapSlot[], covered: readonly number[]): Puff[] {
   const out: Puff[] = [];
-  const coveredSet = new Set(covered);
   let seed = 7;
   const rnd = (): number => {
     seed = (seed * 16807) % 2147483647;
@@ -372,29 +373,11 @@ function layoutPuffs(slots: readonly MapSlot[], covered: readonly number[]): Puf
   };
   for (const i of covered) {
     const s = slots[i]!;
-    const c = new THREE.Vector3(s.pos.x, s.pos.y, s.pos.z);
-    // Wide base ring.
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + rnd() * 0.4;
-      const d = 0.95 + rnd() * 0.35;
-      add(i, c, Math.cos(a) * d, 0.42, Math.sin(a) * d * 0.9, 0.62 + rnd() * 0.3);
-    }
-    // Middle tier.
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + rnd();
-      add(i, c, Math.cos(a) * 0.5, 0.9 + rnd() * 0.2, Math.sin(a) * 0.45, 0.62 + rnd() * 0.25);
-    }
-    // Crown.
-    add(i, c, 0.05, 1.25, 0, 0.7);
-    add(i, c, -0.35, 1.1, 0.2, 0.5);
-    // Connector toward the next covered slot.
-    if (coveredSet.has(i + 1)) {
-      const n = slots[i + 1]!;
-      const mid = new THREE.Vector3((s.pos.x + n.pos.x) / 2, (s.pos.y + n.pos.y) / 2, (s.pos.z + n.pos.z) / 2);
-      add(i, mid, -0.7, 0.45, 0, 0.7);
-      add(i, mid, 0.7, 0.5, 0.1, 0.72);
-      add(i, mid, 0, 0.85, 0, 0.75);
-      add(i, mid, 0.1, 0.4, 0.3, 0.65);
+    add(i, s.pos, 0, 0.36, 0, 0.42);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + rnd() * 0.5;
+      const d = 0.5 + rnd() * 0.14;
+      add(i, s.pos, Math.cos(a) * d, 0.34 + rnd() * 0.08, Math.sin(a) * d * 0.8, 0.22 + rnd() * 0.1);
     }
   }
   return out;
@@ -427,7 +410,7 @@ export function Clouds({
   onRevealDone?: () => void;
 }) {
   const puffs = useMemo(() => layoutPuffs(slots, covered), [slots, covered]);
-  const puffGeo = useMemo(() => new THREE.SphereGeometry(1, 12, 8), []);
+  const puffGeo = useMemo(() => new THREE.SphereGeometry(1, 10, 7), []);
   const lockGeo = useMemo(buildLock, []);
   const puffRef = useRef<THREE.InstancedMesh>(null);
   const lockRef = useRef<THREE.InstancedMesh>(null);
@@ -472,7 +455,7 @@ export function Clouds({
       const len = Math.hypot(pf.ox, pf.oz) || 1;
       tmpV.set(pf.cx + pf.ox * out + (pf.ox / len) * e * 0.8, pf.cy + pf.oy + bob + e * 1.6, pf.cz + pf.oz * out + (pf.oz / len) * e * 0.8);
       const shrink = 1 - local * local;
-      mesh.setMatrixAt(i, tmpM.compose(tmpV, tmpQ.identity(), tmpS.set(pf.r * shrink, pf.r * 0.84 * shrink, pf.r * shrink)));
+      mesh.setMatrixAt(i, tmpM.compose(tmpV, tmpQ.identity(), tmpS.set(pf.r * shrink, pf.r * CLOUD_FLATNESS * shrink, pf.r * shrink)));
     });
     mesh.instanceMatrix.needsUpdate = true;
     // Padlocks ride on the bank; the revealing one pops up and shrinks away in the first half.
