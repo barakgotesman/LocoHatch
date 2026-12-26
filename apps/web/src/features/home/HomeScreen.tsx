@@ -42,7 +42,7 @@ function Moon() {
   return (
     <svg viewBox="0 0 120 80" className="pointer-events-none absolute right-1 top-2 w-24" aria-hidden>
       <path d="M78 10a30 30 0 1 0 24 42A25 25 0 0 1 78 10Z" fill="#ffe7a8" stroke="#1b1433" strokeWidth="4" strokeLinejoin="round" />
-      {[[16, 22], [40, 8], [24, 56]].map(([x, y], i) => (
+      {([[16, 22], [40, 8], [24, 56]] as const).map(([x, y], i) => (
         <path key={i} className="animate-twinkle" style={{ animationDelay: `${i * 500}ms` }} d={`M${x} ${y - 6}l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z`} fill="#fff8ea" />
       ))}
     </svg>

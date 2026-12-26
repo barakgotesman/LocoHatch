@@ -17,31 +17,9 @@ import { hasSeenIntro, loadProgress, markIntroSeen, recordResult, saveSoundSetti
 import { IntroModal } from '../tutorial/IntroModal';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
+import { PauseMenu } from './PauseMenu';
+import { ResultsScreen } from './ResultsScreen';
 import { useHud } from './hudStore';
-
-/** Big round button used in menus. */
-function MenuButton({
-  children,
-  onClick,
-  primary = false,
-  label,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  primary?: boolean;
-  label?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className={`min-h-14 min-w-14 rounded-2xl px-6 py-3 text-xl font-bold active:scale-95 ${primary ? 'bg-amber-400 text-slate-900' : 'bg-white/15 text-white'}`}
-    >
-      {children}
-    </button>
-  );
-}
 
 /**
  * One attempt at a level. Remounted (via `key`) for every retry so nothing leaks between runs.
@@ -124,28 +102,20 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
       <Hud onPause={() => setPaused(true)} />
 
       {paused && !finished && !intro && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-black/65 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-4">
-            <MenuButton primary onClick={() => setPaused(false)}>▶ Resume</MenuButton>
-            <MenuButton onClick={onRetry}>↻ Restart</MenuButton>
-            {introCardList.length > 0 && (
-              <MenuButton label="How to play" onClick={() => setIntro('rewatch')}>
-                ?
-              </MenuButton>
-            )}
-            <MenuButton
-              onClick={() => {
-                const next = !sound;
-                setSound(next);
-                setSoundOn(next);
-                saveSoundSetting(next);
-              }}
-            >
-              {sound ? '🔊 Sound on' : '🔇 Sound off'}
-            </MenuButton>
-            <MenuButton onClick={onExit}>⌂ Home</MenuButton>
-          </div>
-        </div>
+        <PauseMenu
+          sound={sound}
+          hasHowTo={introCardList.length > 0}
+          onResume={() => setPaused(false)}
+          onRestart={onRetry}
+          onHowTo={() => setIntro('rewatch')}
+          onToggleSound={() => {
+            const next = !sound;
+            setSound(next);
+            setSoundOn(next);
+            saveSoundSetting(next);
+          }}
+          onHome={onExit}
+        />
       )}
 
       {intro && (
@@ -158,24 +128,7 @@ function PlayRun({ levelId, onRetry, onExit }: { levelId: string; onRetry: () =>
         />
       )}
 
-      {result && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-black/70 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 px-6 text-center">
-            <div className="text-6xl tracking-widest" aria-label={`${result.stars} of 3 stars`}>
-              {[0, 1, 2].map((i) => (
-                <span key={i} className={i < result.stars ? 'text-amber-300' : 'text-white/25'}>★</span>
-              ))}
-            </div>
-            <div className="text-5xl font-black tabular-nums">{result.score}</div>
-            {result.best && <div className="text-lg font-bold text-amber-300">New best!</div>}
-            {result.gap !== null && <div className="text-lg text-white/80">{result.gap} to ★{result.stars + 1}</div>}
-            <div className="mt-4 flex gap-3">
-              <MenuButton primary onClick={onRetry}>↻ Again</MenuButton>
-              <MenuButton onClick={onExit}>⌂</MenuButton>
-            </div>
-          </div>
-        </div>
-      )}
+      {result && <ResultsScreen result={result} onAgain={onRetry} onMap={onExit} />}
     </div>
   );
 }
