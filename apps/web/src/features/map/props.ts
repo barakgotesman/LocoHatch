@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cyl, decoRandom, dome, rbox, sphere } from '../../rendering/models/build';
 import { Baker, bands, stripes } from './bake';
 import type { Motion, Paint } from './bake';
-import { CHANNEL, REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
+import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
 import type { MapSlot } from './mapLayout';
 import { ROAD_WIDTH } from './terrain';
 import type { Island } from './terrain';
@@ -624,13 +624,24 @@ class RegionBaker {
     this.solid.place(m.solid, mat, ph);
     if (m.glow) this.glow.place(m.glow, mat, ph);
     if (m.halo) {
-      // Halos must keep facing the camera, so only translate and scale them.
-      const hm = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(scale, scale, scale));
+      // Halos must keep facing the camera: move each quad's centre with the prop, but keep the
+      // quad's own corners unrotated and only scaled.
       const local = m.halo.clone();
-      // Re-apply the prop's rotation to the halo positions but not to the quad orientation:
-      // rotate each quad's centre by rotating the whole quad set, then undo per-quad tilt is
-      // overkill; props with halos are near-symmetric, so rotation is simply dropped.
-      this.halo.place(local, hm, ph);
+      const pos = local.attributes.position!;
+      const c = new THREE.Vector3();
+      const v = new THREE.Vector3();
+      // A quad is 6 non-indexed vertices around one centre.
+      for (let i = 0; i + 5 < pos.count; i += 6) {
+        c.set(0, 0, 0);
+        for (let k = 0; k < 6; k++) c.add(v.fromBufferAttribute(pos, i + k));
+        c.divideScalar(6);
+        const moved = c.clone().applyMatrix4(mat);
+        for (let k = 0; k < 6; k++) {
+          v.fromBufferAttribute(pos, i + k).sub(c).multiplyScalar(scale).add(moved);
+          pos.setXYZ(i + k, v.x, v.y, v.z);
+        }
+      }
+      this.halo.place(local, new THREE.Matrix4(), ph);
       local.dispose();
     }
   }
@@ -1112,12 +1123,4 @@ export function buildFerris(): { wheel: THREE.BufferGeometry; stand: THREE.Buffe
   }
   st.add(rbox(1.3, 0.08, 0.8, 0.03), C.white, { pos: [0, 0.04, 0] });
   return { wheel: w.build(), stand: st.build(), hub };
-}
-
-/**
- * Silence unused-warning for CHANNEL (kept for future bridge widths).
- * @returns channel width
- */
-export function channelWidth(): number {
-  return CHANNEL;
 }

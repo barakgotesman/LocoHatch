@@ -169,7 +169,8 @@ function island(outline: THREE.Vector2[], stopIndex: number, seed: number): THRE
   const lipIn = offset(outline, -0.12);
   // Top cap, triangulated inside the lip.
   const tris = THREE.ShapeUtils.triangulateShape(lipIn, []);
-  for (const [a, b, c] of tris) {
+  for (const tri of tris) {
+    const [a, b, c] = tri as [number, number, number];
     const v = (k: number) => new THREE.Vector3(lipIn[k]!.x, top, lipIn[k]!.y);
     // Triangulation keeps the outline's winding; counter-clockwise in (x, z) faces down, so swap.
     s.tri(v(a), v(c), v(b), stop.top, 'world');

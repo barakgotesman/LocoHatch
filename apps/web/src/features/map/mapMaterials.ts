@@ -229,8 +229,8 @@ export const cloudMat = new THREE.ShaderMaterial({
     THREE.UniformsLib.fog,
     {
       uTop: { value: new THREE.Color('#FFFFFF') },
-      uMid: { value: new THREE.Color('#F1F0FF') },
-      uBottom: { value: new THREE.Color('#A9B2EC') },
+      uMid: { value: new THREE.Color('#E1E0FF') },
+      uBottom: { value: new THREE.Color('#8E96E0') },
     },
   ]),
   fog: true,
@@ -261,8 +261,8 @@ export const cloudMat = new THREE.ShaderMaterial({
       vec3 n = normalize(vN);
       // Light comes from the upper left; the underside falls into a cool shadow.
       float lit = dot(n, normalize(vec3(-0.45, 1.0, 0.25))) * 0.5 + 0.5;
-      vec3 col = mix(uBottom, uMid, smoothstep(0.05, 0.55, lit));
-      col = mix(col, uTop, smoothstep(0.6, 0.95, lit));
+      vec3 col = mix(uBottom, uMid, smoothstep(0.2, 0.7, lit));
+      col = mix(col, uTop, smoothstep(0.72, 0.98, lit));
       float rim = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 3.0);
       col += rim * 0.18;
       gl_FragColor = vec4(col, 1.0);
@@ -326,7 +326,7 @@ function tokenAtlas(): THREE.CanvasTexture {
 }
 
 /** Token face material; each instance picks its atlas cell through the `cell` attribute. */
-export const faceMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0 });
+export const faceMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0, alphaTest: 0.4 });
 if (typeof document !== 'undefined') faceMat.map = tokenAtlas();
 faceMat.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader
