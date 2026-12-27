@@ -1,9 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
 import { loadProgress, saveSoundSetting } from '../../storage/progress';
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
 import { PosterArt } from './PosterArt';
+
+/**
+ * The poster's own colours as horizontal bands, so on a window wider than the poster the sky, sea,
+ * promenade and sand carry on sideways. The poster is bottom-anchored and 76% of the window tall,
+ * so a poster row y (of 590) sits at 100 - (590 - y) / 590 * 76 percent of the window height.
+ */
+const POSTER_BANDS = `linear-gradient(to bottom,
+  #fdecc8 0 47.2%, #fbdcae 47.2% 53.9%, #ffc08a 53.9% 61.6%, #2bb7c4 61.6% 66%,
+  #14708f 66% 73.7%, #f6f1e6 73.7% 77.1%, #ebd3a0 77.1% 100%)`;
+
+// three.js stays out of the first paint: the poster shows at once and the 3D scene fades in over it.
+const HomeScene = lazy(() => import('./HomeScene'));
+
+/**
+ * Keeps the title screen usable when the 3D scene cannot start (no WebGL, lost context): the
+ * poster and the DOM wordmark simply stay.
+ */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  /** @returns the failed flag so the next render drops the scene */
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  /** @returns the scene, or nothing once it has failed */
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 /**
  * The poster lockup. SVG text with a fixed length, so both words span exactly the same width
@@ -37,6 +68,8 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
   }, []);
   const [progress] = useState(loadProgress);
   const [sound, setSound] = useState(progress.settings.sound);
+  // True once the 3D scene is drawing; until then (and if it never starts) the poster stands in.
+  const [sceneReady, setSceneReady] = useState(false);
   const stars = LEVEL_ORDER.reduce((n, id) => n + (progress.levels[id]?.stars ?? 0), 0);
   const maxStars = LEVEL_ORDER.length * 3;
 
@@ -57,11 +90,22 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
   };
 
   return (
-    <div ref={root} className="relative flex h-full flex-col items-center overflow-hidden bg-[#fdecc8] text-navy">
-      <PosterArt className="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] w-full" />
+    <div ref={root} className="relative flex h-full flex-col items-center overflow-hidden text-navy" style={{ background: POSTER_BANDS }}>
+      {/* The poster keeps its shape and is scaled by window height; bands of its own colours (above) carry it to the edges. */}
+      <PosterArt
+        truck={!sceneReady}
+        className="pointer-events-none absolute bottom-0 left-1/2 h-[76%] w-auto max-w-none -translate-x-1/2"
+      />
+      <SceneBoundary>
+        <Suspense fallback={null}>
+          <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>
+            <HomeScene onReady={() => setSceneReady(true)} />
+          </div>
+        </Suspense>
+      </SceneBoundary>
 
       {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
-      <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
+      <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
         <Pill label={`${stars} of ${maxStars} stars`}>
           <Icon name="star" className="size-6 text-gold" />
           <span>
@@ -72,7 +116,8 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
         <IconButton icon={sound ? 'soundOn' : 'soundOff'} tone="navy" aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
       </div>
 
-      <div className="relative z-10 flex w-full justify-center px-6 pt-3">
+      {/* The DOM wordmark is the logo until the 3D one is up, and stays as the heading for screen readers. */}
+      <div className={`relative z-10 flex w-full justify-center px-6 pt-3 transition-opacity duration-500 ${sceneReady ? 'opacity-0' : 'opacity-100'}`}>
         <Wordmark />
       </div>
 
