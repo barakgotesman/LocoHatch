@@ -230,7 +230,7 @@ describe('VIP customers', () => {
   });
 
   it('a regular walking out resets the streak but has no special event', () => {
-    let s = withTickets(createGame(REG, 1), [{ ...ticket(1, 'burger', { personaId: 'mrBen', kind: 'regular' }), remainingTicks: 1 }]);
+    const s = withTickets(createGame(REG, 1), [{ ...ticket(1, 'burger', { personaId: 'mrBen', kind: 'regular' }), remainingTicks: 1 }]);
     s.streak = 2;
     const r = idle(s, 2);
     expect(r.state.streak).toBe(0);

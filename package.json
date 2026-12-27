@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:fast": "vitest run --project shared",
+    "difficulty": "vitest run --project shared difficulty --reporter=verbose",
     "e2e": "playwright test"
   },
   "devDependencies": {

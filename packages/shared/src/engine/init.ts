@@ -1,4 +1,5 @@
 import { getLevel } from '../content/levels.js';
+import { isMachineKind } from '../content/machines.js';
 import { TICKS_PER_SEC } from './constants.js';
 import type { GameState, StationState } from './types.js';
 
@@ -12,7 +13,10 @@ import type { GameState, StationState } from './types.js';
 export function createGame(levelId: string, seed: number, players = 1): GameState {
   const level = getLevel(levelId);
   const stations: Record<string, StationState> = {};
-  for (const def of level.stations) stations[def.id] = { thing: null, progressTicks: 0 };
+  for (const def of level.stations) {
+    // Only machines carry `inputs`, so states of levels without machines are unchanged.
+    stations[def.id] = isMachineKind(def.kind) ? { thing: null, progressTicks: 0, inputs: [] } : { thing: null, progressTicks: 0 };
+  }
 
   return {
     levelId,

@@ -1,17 +1,22 @@
-import { getIngredient } from '../../content/ingredients.js';
+import { cookOf, getIngredient, stepsOf } from '../../content/ingredients.js';
 import { getLevel } from '../../content/levels.js';
+import { MACHINES, isMachineKind, isSubMultiset, producerOf } from '../../content/machines.js';
 import { getRecipe } from '../../content/recipes.js';
 import type { LevelDef, StationDef } from '../../content/types.js';
 import { createGame } from '../init.js';
+import { isReady, nextStep } from '../prep.js';
 import { step } from '../step.js';
 import type { Command, GameState, IngredientItem, Thing } from '../types.js';
 
 /**
  * Test-only scripted player for balance checks. It cooks for the oldest ticket one dish at a
- * time: start anything that needs heat, chop what needs chopping, grab a plate, fill it, serve.
- * It sends one tap whenever the chef is idle, so it never plays faster than a human could.
- * Not exported from the package.
+ * time: start anything that needs heat, chop what needs chopping, load machines, grab a plate,
+ * fill it, serve. It sends one tap whenever the chef is idle, so it never plays faster than a
+ * human could. Not exported from the package.
  */
+
+/** Station kinds that cook unattended. */
+const HEAT_KINDS: readonly StationDef['kind'][] = ['grill', 'fryer', 'toaster'];
 
 /**
  * Station kind that cooks an ingredient.
@@ -19,7 +24,16 @@ import type { Command, GameState, IngredientItem, Thing } from '../types.js';
  * @returns the heat station kind, or null when it needs no heat
  */
 function heatKind(id: string): StationDef['kind'] | null {
-  return getIngredient(id).cook?.station ?? null;
+  return cookOf(getIngredient(id))?.station ?? null;
+}
+
+/**
+ * Whether an ingredient is cut on a board at some point.
+ * @param id - ingredient id
+ * @returns true when one of its steps is chopping
+ */
+function needsBoard(id: string): boolean {
+  return stepsOf(getIngredient(id)).some((st) => st.kind === 'chop');
 }
 
 /**
@@ -59,14 +73,54 @@ export function botCommands(s: GameState): Command[] {
   const tap = (stationId: string): Command[] => [{ type: 'tapStation', chef: 0, stationId }];
   const stations = (kind: StationDef['kind']): StationDef[] => level.stations.filter((d) => d.kind === kind);
   const at = (def: StationDef): IngredientItem | null => looseItem(s.stations[def.id]?.thing);
-  const crateOf = (id: string): StationDef | undefined => stations('crate').find((d) => d.ingredient === id);
+  const inputsOf = (def: StationDef): string[] => (s.stations[def.id]?.inputs ?? []).map((i) => i.id);
+  /** A crate or sauce dispenser handing out this ingredient. */
+  const dispenserOf = (id: string): StationDef =>
+    [...stations('crate'), ...stations('sauce')].find((d) => d.ingredient === id)!;
   const trash = stations('trash')[0]!;
   const held = chef.held;
 
   // Clear burnt food off the heat first: it is useless and blocks the station.
-  for (const def of [...stations('grill'), ...stations('fryer')]) {
+  for (const def of HEAT_KINDS.flatMap((k) => stations(k))) {
     if (at(def)?.cook === 'burnt') return held ? tap(trash.id) : tap(def.id);
   }
+
+  /**
+   * The next tap that moves a machine-made ingredient forward, or null when nothing can be done
+   * right now (it is working, waiting to be collected, or has no free machine).
+   * @param id - the machine-made ingredient
+   * @returns a command, or null
+   */
+  const feedMachine = (id: string): Command[] | null => {
+    const prod = producerOf(id);
+    if (!prod) return null;
+    const machines = stations(prod.machine.kind);
+    if (machines.some((d) => at(d)?.id === id)) return null;
+    const mach =
+      machines.find((d) => !s.stations[d.id]?.thing && inputsOf(d).length > 0 && isSubMultiset(inputsOf(d), prod.recipe.inputs)) ??
+      machines.find((d) => !s.stations[d.id]?.thing && inputsOf(d).length === 0);
+    if (!mach) return null;
+    const remaining = [...prod.recipe.inputs];
+    for (const have of inputsOf(mach)) remaining.splice(remaining.indexOf(have), 1);
+    for (const x of remaining) {
+      const hk = heatKind(x);
+      if (hk) {
+        const heat = stations(hk).find((d) => at(d)?.id === x);
+        if (heat) {
+          if (at(heat)?.cook === 'cooked') return tap(heat.id);
+          continue;
+        }
+        return tap(dispenserOf(x).id);
+      }
+      if (needsBoard(x)) {
+        const board = stations('board').find((d) => at(d)?.id === x);
+        if (board) return tap(board.id);
+        return tap(dispenserOf(x).id);
+      }
+      return tap(dispenserOf(x).id);
+    }
+    return null;
+  };
 
   const ticket = s.tickets[0];
   if (!ticket) return held?.kind === 'ingredient' ? tap(trash.id) : [];
@@ -78,45 +132,65 @@ export function botCommands(s: GameState): Command[] {
     if (!missing) return tap(trash.id);
     if (missing.length === 0) return tap(stations('hatch')[1]?.id ?? stations('hatch')[0]!.id);
     for (const id of missing) {
+      const prod = producerOf(id);
+      if (prod) {
+        const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id);
+        if (ready) return tap(ready.id);
+        continue;
+      }
       const kind = heatKind(id);
       if (kind) {
         const heat = stations(kind).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked');
         if (heat) return tap(heat.id);
         continue;
       }
-      if (getIngredient(id).chop) {
-        const board = stations('board').find((d) => at(d)?.id === id && at(d)?.chopped);
+      if (needsBoard(id)) {
+        const board = stations('board').find((d) => at(d)?.id === id && isReady(at(d)!));
         if (board) return tap(board.id);
         continue;
       }
-      return tap(crateOf(id)!.id);
+      return tap(dispenserOf(id).id);
     }
-    // Everything left is still cooking.
+    // Everything left is still cooking or working.
     return [];
   }
 
   if (held?.kind === 'ingredient') {
-    const kind = heatKind(held.item.id);
-    if (kind && held.item.cook === 'raw') {
-      const free = stations(kind).find((d) => !s.stations[d.id]?.thing);
+    const next = nextStep(held.item);
+    if (next?.kind === 'cook' && held.item.cook === 'raw') {
+      const free = stations(next.station).find((d) => !s.stations[d.id]?.thing);
       if (free) return tap(free.id);
     }
-    if (getIngredient(held.item.id).chop && !held.item.chopped) {
+    if (next?.kind === 'chop') {
       const free = stations('board').find((d) => !s.stations[d.id]?.thing);
       if (free) return tap(free.id);
+    }
+    if (isReady(held.item)) {
+      // A finished ingredient may be an input for a machine that has room for it.
+      const target = level.stations.find((d) => {
+        if (!isMachineKind(d.kind) || s.stations[d.id]?.thing) return false;
+        const next = [...inputsOf(d), held.item.id];
+        return MACHINES[d.kind].recipes.some((r) => isSubMultiset(next, r.inputs));
+      });
+      if (target) return tap(target.id);
     }
     return tap(trash.id);
   }
 
   // Hands empty. Count what is already in progress so nothing is prepared twice.
   for (const id of want) {
+    if (producerOf(id)) {
+      const act = feedMachine(id);
+      if (act) return act;
+      continue;
+    }
     const kind = heatKind(id);
-    if (kind && !stations(kind).some((d) => at(d)?.id === id)) return tap(crateOf(id)!.id);
-    if (getIngredient(id).chop) {
+    if (kind && !stations(kind).some((d) => at(d)?.id === id)) return tap(dispenserOf(id).id);
+    if (needsBoard(id)) {
       const board = stations('board').find((d) => at(d)?.id === id);
-      if (!board) return tap(crateOf(id)!.id);
+      if (!board) return tap(dispenserOf(id).id);
       // A cut that was interrupted: go back and finish it.
-      if (!at(board)?.chopped) return tap(board.id);
+      if (!isReady(at(board)!) && nextStep(at(board)!)?.kind === 'chop') return tap(board.id);
     }
   }
   return tap(stations('plateRack')[0]!.id);
