@@ -1,6 +1,6 @@
 # Roadmap
 
-**As of 2026-12-26.** Milestones follow `docs/spec.md` section 8. This file says where we are and what comes next; the spec stays authoritative for design.
+**As of 2026-12-27.** Milestones follow `docs/spec.md` section 8. This file says where we are and what comes next; the spec stays authoritative for design.
 
 ## Where we are
 
@@ -10,13 +10,13 @@
 | 1 | Grey-box solo | Done. Tap-to-queue passed the phone feel check. |
 | 2 | Engine for levels 1-4 | Done: chopping, cheeseburger variants, fryer, dash, scoring, bot-based balance tests, per-level intro tutorials. See `docs/decisions/0002-m2-engine-rules.md`. |
 | 3 | Co-op (2 players) | Built and wired: protocol, rooms, server game loop, party flow (Together holds the party, host picks the level on the map), remote host. Proven with two simulated phones in a browser test. **Not yet tried on two real phones.** |
-| 4 | Art and audio pass | First full pass merged: rich 3D map with clouds and unlock reveal, redesigned kitchen, UI kit with Home, HUD, pause, results and lobby, original music and 29 sound effects. **Not yet judged on a real phone.** |
+| 4 | Art and audio pass | Merged: rich 3D map with clouds and unlock reveal, redesigned kitchen, UI kit, original music and 29 sound effects, a 3D title screen over the poster (3D logo and truck, wide-window layout), 9 chef skins with hat colours, living chefs (moving eyes, idle acts, reactions; see `docs/decisions/0004-chef-animation-layers.md`), per-level environments and layouts for levels 1-4 (`docs/decisions/0003-level-environments-and-layouts.md`), Settings, How to play, Terms and Privacy drafts. **Not yet judged on a real phone.** |
 | 5 | Levels 5-12, Chill mode, upgrades | Not started. |
 | 6 | Polish, onboarding, 3-4 player playtest | Not started. |
 
 ## Next: stabilise (first)
 1. **Real-phone pass (owner).** Solo and, with the co-op server running, two phones. Note speed, sound, controls and anything that looks off. Everything below is reprioritised by what this finds.
-2. **Performance.** The map and kitchen draw many triangles (about 100k-190k). Trim geometry, then measure on a mid-range phone against the budget: 60 fps (30 on mid-range), under 100 draw calls.
+2. **Performance.** The map and kitchen draw many triangles (about 110k-190k), and a 4-chef co-op kitchen is at 97 draw calls on level 2 (budget 100), so the kitchen has no headroom left; each chef costs 6 calls. Trim geometry, then measure on a mid-range phone against the budget: 60 fps (30 on mid-range), under 100 draw calls.
 3. **Visual fixes already known:** calmer kitchen floor and rug pattern; combo flame icon reads as a droplet; empty map star slots look dark purple; tickets vanish without an exit animation; food needs a rim light or outline; customers and plated dishes still unchecked on screen.
 4. **Flaky browser test:** the intro "rewatch" spec fails now and then when the machine is busy.
 
@@ -56,6 +56,9 @@ Onboarding, a 3-4 player crowding playtest, accessibility audit (reduced motion,
 - Chill mode: does the fuse still blow, or is power disabled? (spec section 10, open question 2)
 - Scoring and star thresholds: tune after real playtests.
 - Title font: keep loading from Google Fonts, or bundle it.
+- Party flow: leaving a running game from the pause menu also leaves the party (alternative: back to the party screen); joining a party that is mid-level is refused (alternatives: wait for the next level, or spectate); a page reload drops the party (needs a stored room code); the host may pick any level they have open, even one a guest has not unlocked.
+- Terms and Privacy: review the drafts and fill the contact email (`TODO(owner)` in `apps/web/src/content/legal.ts`); a lawyer's review if the game is ever monetised or aimed at children.
+- Level environments: only a thin strip of scenery shows beside the truck; a taller camera shows more but shrinks the kitchen.
 
 ## Working agreements
 - Fast checks per feature (engine tests, typecheck); the full suite (lint, build, browser tests) once per milestone.

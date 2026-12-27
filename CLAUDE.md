@@ -5,16 +5,16 @@ Mobile-first, browser-based co-op cooking game set inside a food truck. Portrait
 **Full game design: [docs/spec.md](docs/spec.md).** Read the relevant section before building any gameplay, screen or visual. Settled and open decisions are in spec section 10 and `docs/decisions/`.
 
 ## Status
-- **M1-M2 done; M3 (co-op) built and wired; M4 art and audio first pass merged.** Next: real-phone pass, performance, co-op polish, then deploys and M5 (levels 5-12). Plan and open decisions: [docs/roadmap.md](docs/roadmap.md). Rules decided in M2: `docs/decisions/0002-m2-engine-rules.md`.
+- **M1-M2 done; M3 (co-op) built and wired with the party flow; M4 art and audio merged.** Since the first art pass: 3D title screen over the poster, chef skins with hat colours, living chefs (eyes, idle acts, reactions), per-level environments and layouts for levels 1-4, Settings, How to play, and draft Terms and Privacy pages. Next: real-phone pass, performance, co-op polish, then deploys and M5 (levels 5-12). Plan and open decisions: [docs/roadmap.md](docs/roadmap.md). Rules decided in M2: `docs/decisions/0002-m2-engine-rules.md`.
 - M0 deploys (Vercel, Railway) are still not set up; ask the user before deploying. Repo: https://github.com/barakgotesman/LocoHatch (remote `origin`, branch `main`).
-- Tap-to-queue passed the M1 feel check. Co-op is only proven with simulated phones so far.
+- Tap-to-queue passed the M1 feel check. Co-op is only proven with simulated phones so far. Terms and Privacy are drafts (contact email still a `TODO(owner)`), not legal advice.
 - Update this section when a milestone is done.
 
 ## Stack
 React + TypeScript (pinned to 6.x until typescript-eslint supports 7) + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). npm workspaces monorepo.
 
 ## Commands
-`npm run dev` (web, LAN-reachable for phone testing) · `npm run dev:api` · `npm run typecheck` · `npm run lint` · `npm test` / `npm run test:fast` (engine only) · `npm run e2e` · `npm run build`. Details in README.
+`npm run dev` (web, LAN-reachable for phone testing) · `npm run dev:api` · `npm run typecheck` · `npm run lint` · `npm test` / `npm run test:fast` (engine only) · `npm run e2e` · `npm run build`. Details in README. Dev-only URLs: `?unlock=all` opens every level on the map, `?level=N` starts level N directly.
 
 ## Layout
 ```
