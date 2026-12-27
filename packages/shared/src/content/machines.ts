@@ -40,6 +40,19 @@ export const MACHINES: Record<MachineStationKind, MachineDef> = {
       { inputs: ['iceCream', 'chocolate'], output: 'chocolateShake', workSec: 4 },
     ],
   },
+  // The pizza table: rolled dough, sauce and cheese plus the toppings that name the pizza. Every
+  // pizza has at least one topping of its own, so no recipe is a part of another and the table
+  // never starts a plain pizza while a chef is still loading the toppings.
+  pizzaTable: {
+    kind: 'pizzaTable',
+    attended: true,
+    recipes: [
+      { inputs: ['dough', 'sauce', 'cheese', 'basil'], output: 'margheritaPizza', workSec: 3 },
+      { inputs: ['dough', 'sauce', 'cheese', 'pepperoni'], output: 'pepperoniPizza', workSec: 3 },
+      { inputs: ['dough', 'sauce', 'cheese', 'mushroom', 'onion'], output: 'veggiePizza', workSec: 3.5 },
+      { inputs: ['dough', 'sauce', 'cheese', 'ham', 'pineapple'], output: 'hawaiianPizza', workSec: 3.5 },
+    ],
+  },
 };
 
 /**

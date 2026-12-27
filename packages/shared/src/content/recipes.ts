@@ -21,6 +21,17 @@ export const RECIPES: Record<string, RecipeDef> = {
   salad: { id: 'salad', name: 'Salad', items: ['lettuce', 'tomato', 'onion'], value: 190 },
   strawberryShake: { id: 'strawberryShake', name: 'Strawberry shake', items: ['strawberryShake'], value: 150 },
   chocolateShake: { id: 'chocolateShake', name: 'Chocolate shake', items: ['chocolateShake'], value: 120 },
+
+  // Pizzas: whole, straight from the oven. A pizza with more toppings costs more trips and knife work.
+  margherita: { id: 'margherita', name: 'Margherita', items: ['margheritaPizza'], value: 230 },
+  pepperoniPizza: { id: 'pepperoniPizza', name: 'Pepperoni pizza', items: ['pepperoniPizza'], value: 250 },
+  veggiePizza: { id: 'veggiePizza', name: 'Veggie pizza', items: ['veggiePizza'], value: 300 },
+  hawaiianPizza: { id: 'hawaiianPizza', name: 'Hawaiian pizza', items: ['hawaiianPizza'], value: 320 },
+  // The same pizzas cut into slices: one more trip to a board, so a little more than the whole one.
+  margheritaSlices: { id: 'margheritaSlices', name: 'Margherita slices', items: ['margheritaSlices'], value: 270 },
+  pepperoniSlices: { id: 'pepperoniSlices', name: 'Pepperoni slices', items: ['pepperoniSlices'], value: 290 },
+  veggieSlices: { id: 'veggieSlices', name: 'Veggie slices', items: ['veggieSlices'], value: 340 },
+  hawaiianSlices: { id: 'hawaiianSlices', name: 'Hawaiian slices', items: ['hawaiianSlices'], value: 360 },
 };
 
 /**

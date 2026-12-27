@@ -5,10 +5,10 @@ export interface Vec {
 }
 
 /** Stations that cook food unattended (a timer that runs, then a burn window). */
-export type HeatStationKind = 'grill' | 'fryer' | 'toaster';
+export type HeatStationKind = 'grill' | 'fryer' | 'toaster' | 'oven';
 
 /** Stations that combine ingredients into a new one; their rules live in `content/machines.ts`. */
-export type MachineStationKind = 'tap' | 'blender';
+export type MachineStationKind = 'tap' | 'blender' | 'pizzaTable';
 
 /** Stations that hand out one ingredient from an endless supply. */
 export type DispenserKind = 'crate' | 'sauce';
@@ -47,6 +47,20 @@ export interface IngredientDef {
    * item's single cook state stays unambiguous.
    */
   steps?: ProcessStep[];
+  /**
+   * An optional extra cut for a ready ingredient (a baked pizza into slices). The ingredient is
+   * already plateable as it is; putting it on a board and cutting it turns it into `into`, which is
+   * what a recipe asks for when it wants the sliced version.
+   */
+  slice?: SliceDef;
+}
+
+/** The optional cut of a ready ingredient into another ingredient. */
+export interface SliceDef {
+  /** Ingredient id the item becomes once cut. */
+  into: string;
+  /** Seconds of a chef standing at the board. */
+  chopSec: number;
 }
 
 export interface RecipeDef {

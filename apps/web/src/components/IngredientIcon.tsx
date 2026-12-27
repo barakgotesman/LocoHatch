@@ -115,6 +115,31 @@ function shake(fill: string): ReactNode {
   );
 }
 
+/**
+ * A pizza seen from above. The toppings differ in SHAPE (green leaves, red discs, rings, squares),
+ * so the four read apart without colour; cut pizzas get lines across the face.
+ * @param kind - which pizza
+ * @param sliced - cut into slices
+ * @returns the icon art
+ */
+function pizzaArt(kind: 'margherita' | 'pepperoni' | 'veggie' | 'hawaiian', sliced: boolean): ReactNode {
+  const spots: [number, number][] = [[12, 12], [20, 13], [16, 20], [10, 19], [22, 20]];
+  return (
+    <g {...S}>
+      <circle cx="16" cy="16" r="12.5" fill="#e3a14f" />
+      <circle cx="16" cy="16" r="9.6" fill="#f2b92e" stroke="none" />
+      {kind === 'margherita' &&
+        spots.map(([x, y], i) => (i % 2 ? <circle key={i} cx={x} cy={y} r="2.2" fill="#fffbef" stroke="none" /> : <ellipse key={i} cx={x} cy={y} rx="2.8" ry="1.6" fill="#3e9a3a" stroke="none" transform={`rotate(${i * 40} ${x} ${y})`} />))}
+      {kind === 'pepperoni' && spots.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.6" fill="#b5301f" stroke="none" />)}
+      {kind === 'veggie' &&
+        spots.map(([x, y], i) => (i % 2 ? <circle key={i} cx={x} cy={y} r="2.3" fill="none" stroke="#8d4fa8" strokeWidth="1.3" /> : <ellipse key={i} cx={x} cy={y} rx="2.6" ry="1.8" fill="#b89a72" stroke="none" />))}
+      {kind === 'hawaiian' &&
+        spots.map(([x, y], i) => (i % 2 ? <rect key={i} x={x - 2} y={y - 2} width="4" height="4" rx="0.8" fill="#ffd84a" stroke="none" /> : <rect key={i} x={x - 2.4} y={y - 1.6} width="4.8" height="3.2" rx="0.8" fill="#f29a9a" stroke="none" />))}
+      {sliced && <path d="M16 3.5v25M5.2 9.7l21.6 12.6M26.8 9.7 5.2 22.3" fill="none" stroke="#7a5530" strokeWidth="1.5" />}
+    </g>
+  );
+}
+
 /** Ingredients added with the multi-step recipes: prep veg, steak, sauce, drinks and shakes. */
 const MORE_ART: Record<string, ReactNode> = {
   onion: (
@@ -199,6 +224,58 @@ const MORE_ART: Record<string, ReactNode> = {
   ),
   strawberryShake: shake('#ff8aa3'),
   chocolateShake: shake('#8b5a3b'),
+  dough: (
+    <g {...S}>
+      <ellipse cx="16" cy="18" rx="12" ry="8.5" fill="#f6e7c1" />
+      <path d="M9 17c2-2 4-2.5 6-1.5M18 20c2 .5 4 0 5.5-1.5" fill="none" stroke="#c9b27a" strokeWidth="1.6" />
+    </g>
+  ),
+  pepperoni: (
+    <g {...S}>
+      <rect x="3.5" y="11" width="25" height="10" rx="5" fill="#b5301f" />
+      <ellipse cx="26" cy="16" rx="2.4" ry="4.6" fill="#7e1f14" stroke="none" />
+      <circle cx="10" cy="15" r="1" fill="#fff3c4" stroke="none" />
+      <circle cx="16" cy="17.5" r="1" fill="#fff3c4" stroke="none" />
+    </g>
+  ),
+  mushroom: (
+    <g {...S}>
+      <rect x="12" y="17" width="8" height="10" rx="3" fill="#d8c3a0" />
+      <path d="M4 18c0-7 5-12 12-12s12 5 12 12Z" fill="#b89a72" />
+      <circle cx="12" cy="13" r="1.4" fill="#e4d0b0" stroke="none" />
+      <circle cx="19.5" cy="11.5" r="1.2" fill="#e4d0b0" stroke="none" />
+    </g>
+  ),
+  ham: (
+    <g {...S}>
+      <path d="M5 11c0-2 2-3 4-3h14c2 0 4 1 4 3v10c0 2-2 4-4 4H9c-2 0-4-2-4-4Z" fill="#f29a9a" />
+      <path d="M8 12.5h16" stroke="#fde3e3" strokeWidth="3" />
+      <path d="M9 19h14" stroke="#c96b6b" strokeWidth="1.4" />
+    </g>
+  ),
+  pineapple: (
+    <g {...S}>
+      <path d="M12 7c0-3 2-4 4-4s4 1 4 4M16 7V3" fill="none" stroke="#4f9d3a" strokeWidth="2.2" />
+      <ellipse cx="16" cy="19" rx="8.5" ry="10.5" fill="#ffd84a" />
+      <path d="M10 14l12 10M22 14 10 24M9 19h14" fill="none" stroke="#c99a1a" strokeWidth="1.3" />
+    </g>
+  ),
+  basil: (
+    <g {...S}>
+      <path d="M16 28V14" fill="none" stroke="#3f8f2f" strokeWidth="2" />
+      <path d="M16 15c-6 1-10-2-10-7 5-1 9 1 10 7Z" fill="#3e9a3a" />
+      <path d="M16 15c6 1 10-2 10-7-5-1-9 1-10 7Z" fill="#3e9a3a" />
+      <path d="M16 11c-4-2-3-6 0-8 3 2 4 6 0 8Z" fill="#52b34a" />
+    </g>
+  ),
+  margheritaPizza: pizzaArt('margherita', false),
+  pepperoniPizza: pizzaArt('pepperoni', false),
+  veggiePizza: pizzaArt('veggie', false),
+  hawaiianPizza: pizzaArt('hawaiian', false),
+  margheritaSlices: pizzaArt('margherita', true),
+  pepperoniSlices: pizzaArt('pepperoni', true),
+  veggieSlices: pizzaArt('veggie', true),
+  hawaiianSlices: pizzaArt('hawaiian', true),
 };
 
 /** Shown for an ingredient with no art yet, so a content addition never renders blank. */

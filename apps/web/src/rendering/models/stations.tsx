@@ -32,9 +32,11 @@ const TOPS: Record<StationKind, number> = {
   [STATION.trash]: 0.7,
   [STATION.fryer]: 0.62,
   [STATION.toaster]: 0.62,
+  [STATION.oven]: 0.62,
   [STATION.sauce]: 0.55,
   [STATION.tap]: 0.55,
   [STATION.blender]: 0.55,
+  [STATION.pizzaTable]: 0.58,
 };
 
 /**
@@ -224,6 +226,43 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     rivets(b.steel, 0.42, 0.475, [-0.36, -0.12, 0.12, 0.36]);
     const heat = new ModelBuilder().add(rbox(0.7, 0.02, 0.66, 0.008), '#FFFFFF', { pos: [0, 0.578, 0] }).build();
     return { geometry: heat, kind: HEAT.grill };
+  },
+
+  [STATION.oven]: (b, t) => {
+    // A brick pizza oven: a red-brick base, a round baking stone that glows, and a barrel-vault
+    // hood standing behind it so the pizza on the stone stays in plain view.
+    b.matte.add(rbox(0.92, 0.5, 0.92, 0.05), '#B5543A', { pos: [0, 0.25, 0] });
+    for (const y of [0.1, 0.2, 0.3, 0.4]) b.matte.add(rbox(0.94, 0.012, 0.94, 0.005), '#E8C9A8', { pos: [0, y, 0] });
+    b.matte.add(rbox(0.86, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.045, 0.45] });
+    b.steel.add(rbox(0.98, 0.08, 0.98, 0.025), t.steel, { pos: [0, 0.54, 0] });
+    b.matte.add(cyl(0.4, 0.4, 0.03, 20), '#8C6B52', { pos: [0, 0.585, 0] });
+    // The hood: two walls, a vault on top and a chimney, all behind the stone.
+    for (const x of [-0.42, 0.42]) b.matte.add(rbox(0.1, 0.5, 0.36, 0.03), '#B5543A', { pos: [x, 0.85, -0.3] });
+    b.matte.add(rbox(0.94, 0.12, 0.4, 0.04), '#B5543A', { pos: [0, 1.16, -0.3] });
+    b.matte.add(rbox(0.7, 0.4, 0.06, 0.02), t.steelDark, { pos: [0, 0.85, -0.46] });
+    b.steel.add(cyl(0.09, 0.1, 0.34, 10), t.steel, { pos: [0.3, 1.4, -0.3] });
+    // A thermometer dial and a pilot light on the front.
+    b.matte.add(cyl(0.055, 0.055, 0.02, 12), '#FFFFFF', { pos: [-0.2, 0.3, 0.47], rot: [Math.PI / 2, 0, 0] });
+    b.matte.add(rbox(0.012, 0.05, 0.012, 0.004), STATION_COLOR.knob, { pos: [-0.2, 0.31, 0.485], rot: [0, 0, 0.6] });
+    b.lamp.add(sphere(0.03, 8, 6), '#FFB02E', { pos: [0.2, 0.3, 0.475] });
+    const heat = new ModelBuilder().add(cyl(0.37, 0.37, 0.02, 20), '#FFFFFF', { pos: [0, 0.6, 0] }).build();
+    return { geometry: heat, kind: HEAT.grill };
+  },
+
+  [STATION.pizzaTable]: (b, t) => {
+    cabinet(b, t, TOPS[STATION.pizzaTable]);
+    // A marble slab dusted with flour, a rolling pin along the front and bowls of toppings at the back.
+    b.matte.add(rbox(0.84, 0.03, 0.84, 0.012), '#F2F0EA', { pos: [0, 0.57, 0] });
+    for (const [x, z, r] of [[-0.2, 0.1, 0.05], [0.18, -0.05, 0.04], [0.05, 0.22, 0.03]] as const) {
+      b.matte.add(cyl(r, r, 0.006, 8), '#FFFFFF', { pos: [x, 0.588, z] });
+    }
+    b.wood.add(cyl(0.035, 0.035, 0.5, 10), t.wood, { pos: [0, 0.625, 0.32], rot: [0, 0, Math.PI / 2] });
+    for (const x of [-0.3, 0.3]) b.wood.add(cyl(0.02, 0.02, 0.1, 8), t.woodDark, { pos: [x, 0.625, 0.32], rot: [0, 0, Math.PI / 2] });
+    const bowls = [['#E2362B', -0.3], ['#F2B92E', 0], ['#4FA844', 0.3]] as const;
+    for (const [color, x] of bowls) {
+      b.matte.add(cyl(0.11, 0.08, 0.09, 10), '#FFFFFF', { pos: [x, 0.66, -0.33] });
+      b.matte.add(sphere(0.085, 8, 5), color, { pos: [x, 0.7, -0.33], scale: [1, 0.55, 1] });
+    }
   },
 
   [STATION.sauce]: (b, t) => {

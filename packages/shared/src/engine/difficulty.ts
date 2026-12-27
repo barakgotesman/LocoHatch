@@ -1,5 +1,5 @@
 import { DIFFICULTY } from '../content/difficulty.js';
-import { cookOf, getIngredient, stepsOf } from '../content/ingredients.js';
+import { cookOf, getIngredient, slicedFrom, stepsOf } from '../content/ingredients.js';
 import { MACHINES, isMachineKind, producerOf } from '../content/machines.js';
 import { getRecipe } from '../content/recipes.js';
 import type { LevelDef, StationDef, StationKind, Vec } from '../content/types.js';
@@ -53,8 +53,12 @@ export interface DifficultyReport {
  * @returns steps
  */
 export function itemSteps(id: string): number {
+  // Cutting a ready ingredient (a pizza into slices) is one more step on top of making it whole.
+  const cut = slicedFrom(id);
+  if (cut) return itemSteps(cut.source.id) + 1;
+  // A machine's product may need more work afterwards (a raw pizza still has to bake).
   const made = producerOf(id);
-  if (made) return made.recipe.inputs.reduce((sum, input) => sum + itemSteps(input), 0) + 1;
+  if (made) return made.recipe.inputs.reduce((sum, input) => sum + itemSteps(input), 0) + 1 + stepsOf(getIngredient(id)).length;
   return 1 + stepsOf(getIngredient(id)).length;
 }
 
@@ -76,6 +80,8 @@ function menuIngredients(recipes: readonly string[]): Set<string> {
   const out = new Set<string>();
   const add = (id: string): void => {
     out.add(id);
+    const cut = slicedFrom(id);
+    if (cut) add(cut.source.id);
     const made = producerOf(id);
     if (made) made.recipe.inputs.forEach(add);
   };
@@ -90,8 +96,13 @@ function menuIngredients(recipes: readonly string[]): Set<string> {
  * @returns station selectors: a kind, optionally narrowed to the dispenser of an ingredient
  */
 function stopsFor(id: string): { kind: StationKind; ingredient?: string }[] {
+  const cut = slicedFrom(id);
+  if (cut) return [...stopsFor(cut.source.id), { kind: 'board' }];
   const made = producerOf(id);
-  if (made) return [...made.recipe.inputs.flatMap(stopsFor), { kind: made.machine.kind }];
+  if (made) {
+    const after = stepsOf(getIngredient(id)).map((step): { kind: StationKind } => ({ kind: step.kind === 'chop' ? 'board' : step.station }));
+    return [...made.recipe.inputs.flatMap(stopsFor), { kind: made.machine.kind }, ...after];
+  }
   const stops: { kind: StationKind; ingredient?: string }[] = [{ kind: 'crate', ingredient: id }];
   for (const step of stepsOf(getIngredient(id))) stops.push({ kind: step.kind === 'chop' ? 'board' : step.station });
   return stops;
@@ -170,7 +181,7 @@ export function levelDifficulty(level: LevelDef): DifficultyReport {
 
   // Clocks that tick with nobody watching: heat stations and machines declared unattended.
   const clockStations = level.stations.filter((s) => {
-    if (s.kind === 'grill' || s.kind === 'fryer' || s.kind === 'toaster') return true;
+    if (s.kind === 'grill' || s.kind === 'fryer' || s.kind === 'toaster' || s.kind === 'oven') return true;
     return isMachineKind(s.kind) && !MACHINES[s.kind].attended;
   });
   const clocks = clockStations.length;

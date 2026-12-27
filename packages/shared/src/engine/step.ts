@@ -4,7 +4,7 @@ import { getRecipe } from '../content/recipes.js';
 import { SCORING } from '../content/scoring.js';
 import { MACHINES, isMachineKind, isSubMultiset, matchesInputs } from '../content/machines.js';
 import type { MachineRecipe } from '../content/machines.js';
-import type { HeatStationKind, LevelDef, MachineStationKind, StationDef, StationKind } from '../content/types.js';
+import type { HeatStationKind, LevelDef, MachineStationKind, SliceDef, StationDef, StationKind } from '../content/types.js';
 import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { completeStep, isReady, nextStep } from './prep.js';
@@ -264,6 +264,17 @@ function needsChop(item: IngredientItem): boolean {
 }
 
 /**
+ * Whether a ready ingredient can still be cut into something else (a baked pizza into slices).
+ * Optional: it is plateable as it is, so a chef who plates it straight from the board serves it whole.
+ * @param item - the ingredient
+ * @returns the cut it offers, or null
+ */
+function sliceOf(item: IngredientItem): SliceDef | null {
+  if (!isReady(item)) return null;
+  return getIngredient(item.id).slice ?? null;
+}
+
+/**
  * Do the "obvious action" for the station a chef is standing next to.
  * @param s - working copy of the state
  * @param chef - the acting chef
@@ -316,6 +327,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'grill':
     case 'fryer':
     case 'toaster':
+    case 'oven':
       return interactHeat(chef, def, st, events, block, Boolean(getLevel(s.levelId).modifiers));
     case 'plateRack':
       if (chef.held) return block('handsFull');
@@ -340,6 +352,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'board':
     case 'tap':
     case 'blender':
+    case 'pizzaTable':
       // Handled by interactBoard / interactMachine; listed so the switch stays exhaustive.
       return;
   }
@@ -367,7 +380,7 @@ function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: Stati
 
   if (!there) {
     if (!held) return block('handsEmpty');
-    if (held.kind !== 'ingredient' || !needsChop(held.item)) return block('invalid');
+    if (held.kind !== 'ingredient' || !(needsChop(held.item) || sliceOf(held.item))) return block('invalid');
     st.thing = held;
     st.progressTicks = 0;
     chef.held = null;
@@ -384,6 +397,21 @@ function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: Stati
     if (st.progressTicks < chopTicks) return false;
     there.item.chopped = true;
     completeStep(there.item);
+    events.push({ type: 'chopped', stationId: def.id });
+    const mine = s.chefStats[chef.id];
+    if (mine) mine.chops += 1;
+    return true;
+  }
+
+  // A baked pizza lying on the board: an empty-handed tap cuts it. Plating it (below) serves it whole.
+  const cut = sliceOf(there.item);
+  if (cut && !held) {
+    st.progressTicks += 1;
+    if (st.progressTicks < Math.round(cut.chopSec * TICKS_PER_SEC)) return false;
+    // The pizza keeps its bake (perfect, cooked) but is now the sliced ingredient.
+    there.item = { ...there.item, id: cut.into, chopped: true };
+    delete there.item.stage;
+    st.progressTicks = 0;
     events.push({ type: 'chopped', stationId: def.id });
     const mine = s.chefStats[chef.id];
     if (mine) mine.chops += 1;
@@ -565,10 +593,10 @@ function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): voi
 /**
  * Whether a station kind cooks food unattended.
  * @param kind - station kind
- * @returns true for grills, fryers and toasters
+ * @returns true for grills, fryers, toasters and ovens
  */
 function isHeat(kind: StationKind): kind is HeatStationKind {
-  return kind === 'grill' || kind === 'fryer' || kind === 'toaster';
+  return kind === 'grill' || kind === 'fryer' || kind === 'toaster' || kind === 'oven';
 }
 
 /**

@@ -72,7 +72,7 @@ function load(token: string): Load {
 export function frameFor(step: IntroStep): Frame {
   const { station, item, holding, action } = step;
   const base = { station, action };
-  const heated = station === 'grill' || station === 'fryer' || station === 'toaster';
+  const heated = station === 'grill' || station === 'fryer' || station === 'toaster' || station === 'oven';
 
   if (action === 'wait' && item) {
     return { ...base, before: { on: food(item), hand: null }, after: { on: food(item, 'cooked'), hand: null } };

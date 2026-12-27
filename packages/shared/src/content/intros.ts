@@ -221,4 +221,56 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'blender', item: 'strawberryShake', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // Roll the dough, then build the pizza at the table; the chef stays until it is made.
+    id: 'pizzaTable',
+    teaches: [
+      { kind: 'station', id: 'pizzaTable' },
+      { kind: 'ingredient', id: 'dough' },
+      { kind: 'ingredient', id: 'pepperoni' },
+      { kind: 'ingredient', id: 'mushroom' },
+      { kind: 'ingredient', id: 'ham' },
+      { kind: 'ingredient', id: 'pineapple' },
+      { kind: 'ingredient', id: 'basil' },
+    ],
+    steps: [
+      { station: 'crate', item: 'dough', action: 'tap' },
+      { station: 'board', item: 'dough', action: 'chop' },
+      { station: 'pizzaTable', holding: 'dough', action: 'tap' },
+      { station: 'pizzaTable', holding: 'pepperoni', action: 'tap' },
+    ],
+  },
+  {
+    // The oven is a slow, forgiving heat timer: start the pizza and go and do something else.
+    id: 'oven',
+    teaches: [
+      { kind: 'station', id: 'oven' },
+      { kind: 'ingredient', id: 'margheritaPizza' },
+      { kind: 'ingredient', id: 'pepperoniPizza' },
+      { kind: 'ingredient', id: 'veggiePizza' },
+      { kind: 'ingredient', id: 'hawaiianPizza' },
+    ],
+    steps: [
+      { station: 'pizzaTable', item: 'pepperoniPizza', action: 'tap' },
+      { station: 'oven', holding: 'pepperoniPizza', action: 'tap' },
+      { station: 'oven', item: 'pepperoniPizza', action: 'wait' },
+      { station: 'oven', item: 'pepperoniPizza', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Slicing is optional: a baked pizza is a whole-pizza order as it is, or goes on a board for slices.
+    id: 'slicing',
+    teaches: [
+      { kind: 'ingredient', id: 'margheritaSlices' },
+      { kind: 'ingredient', id: 'pepperoniSlices' },
+      { kind: 'ingredient', id: 'veggieSlices' },
+      { kind: 'ingredient', id: 'hawaiianSlices' },
+    ],
+    steps: [
+      { station: 'oven', item: 'pepperoniPizza', action: 'tap' },
+      { station: 'board', holding: 'pepperoniPizza', action: 'tap' },
+      { station: 'board', item: 'pepperoniSlices', action: 'chop' },
+      { station: 'board', item: 'pepperoniSlices', holding: 'plate', action: 'tap' },
+    ],
+  },
 ];

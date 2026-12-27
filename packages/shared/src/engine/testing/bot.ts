@@ -16,7 +16,7 @@ import type { Command, GameState, IngredientItem, Thing } from '../types.js';
  */
 
 /** Station kinds that cook unattended. */
-const HEAT_KINDS: readonly StationDef['kind'][] = ['grill', 'fryer', 'toaster'];
+const HEAT_KINDS: readonly StationDef['kind'][] = ['grill', 'fryer', 'toaster', 'oven'];
 
 /**
  * Station kind that cooks an ingredient.
