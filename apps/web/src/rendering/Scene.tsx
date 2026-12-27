@@ -8,6 +8,7 @@ import type { LevelDef, StationDef } from '@loco/shared';
 import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
+import { SEAT_JACKET } from './jackets';
 import { ACTIVE_THEME as THEME } from './theme';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
 import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
@@ -187,6 +188,7 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
   const body = useRef<THREE.Group>(null);
   const carry = useRef<THREE.Group>(null);
   const chef = host.state.chefs[id];
+  const look = host.looks?.[id];
   useChefMotion(host, id, group, body, carry);
 
   if (!chef) return null;
@@ -194,7 +196,7 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
     <group ref={group}>
       {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
       <group ref={body} raycast={() => null}>
-        <mesh geometry={chefGeometry(CHEF_COLORS[id % CHEF_COLORS.length]!)} material={matteMat} castShadow raycast={() => null} />
+        <mesh geometry={chefGeometry(look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!, look?.skin, look?.hat)} material={matteMat} castShadow raycast={() => null} />
       </group>
       {chef.held && (
         <group ref={carry} position={[0, 1.6, 0]} raycast={() => null}>

@@ -78,7 +78,7 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     sessions.set(room.code, session);
     // Seats were compacted in the lobby; tell each phone which chef it drives for this level.
     for (const p of room.players) if (p.socketId) tellSeat(p.socketId, room.code, p.seat);
-    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs });
+    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs, looks: rooms.looks(room) });
     broadcast(room);
   };
 
@@ -149,6 +149,7 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
           seed: session.seed,
           players: room.players.length,
           countdownMs: session.countdownMs,
+          looks: rooms.looks(room),
         });
         socket.emit('game:snapshot', { tick: session.state.tick, state: session.state });
       }
@@ -172,9 +173,9 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       seated(r.room, r.seat);
     };
 
-    on('room:create', ({ color, token }) => enter(() => rooms.create(socket.id, token, color)));
+    on('room:create', ({ color, token, skin, hat }) => enter(() => rooms.create(socket.id, token, color, { skin, hat })));
 
-    on('room:join', ({ code, color, token }) => enter(() => rooms.join(code, socket.id, token, color)));
+    on('room:join', ({ code, color, token, skin, hat }) => enter(() => rooms.join(code, socket.id, token, color, { skin, hat })));
 
     on('room:ready', ({ ready }) => {
       const r = rooms.setReady(socket.id, ready);
@@ -184,6 +185,12 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
 
     on('room:color', ({ color }) => {
       const r = rooms.setColor(socket.id, color);
+      if (!r.ok) return fail(r.code);
+      broadcast(r.room);
+    });
+
+    on('room:skin', ({ skin, hat }) => {
+      const r = rooms.setSkin(socket.id, skin, hat);
       if (!r.ok) return fail(r.code);
       broadcast(r.room);
     });

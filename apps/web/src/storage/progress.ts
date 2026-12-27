@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { CHEF_SKIN_IDS, DEFAULT_LOOK, HAT_COLOR_IDS } from '@loco/shared';
+import type { ChefLook } from '@loco/shared';
 
 const STORAGE_KEY = 'lochatch.progress';
 
@@ -12,17 +14,28 @@ const ProgressV1Schema = z.object({
   settings: SettingsSchema,
 });
 
-/** Version 2: adds the ids of levels whose intro tutorial the player has already seen. */
-const ProgressSchema = z.object({
+/** Version 2 (M4): adds the ids of levels whose intro tutorial the player has already seen. Kept only to migrate from. */
+const ProgressV2Schema = z.object({
   version: z.literal(2),
   levels: LevelsSchema,
   settings: SettingsSchema,
   seenIntros: z.array(z.string()),
 });
 
+const LookSchema = z.object({ skin: z.enum(CHEF_SKIN_IDS), hat: z.enum(HAT_COLOR_IDS) });
+
+/** Version 3: adds the chef skin and hat colour the player chose (cosmetic, defaults to the classic chef). */
+const ProgressSchema = z.object({
+  version: z.literal(3),
+  levels: LevelsSchema,
+  settings: SettingsSchema,
+  seenIntros: z.array(z.string()),
+  look: LookSchema,
+});
+
 export type Progress = z.infer<typeof ProgressSchema>;
 
-const DEFAULT_PROGRESS: Progress = { version: 2, levels: {}, settings: { sound: true }, seenIntros: [] };
+const DEFAULT_PROGRESS: Progress = { version: 3, levels: {}, settings: { sound: true }, seenIntros: [], look: { ...DEFAULT_LOOK } };
 
 /**
  * Turn any saved blob into current-version progress, migrating older versions step by step.
@@ -33,11 +46,13 @@ const DEFAULT_PROGRESS: Progress = { version: 2, levels: {}, settings: { sound: 
 export function migrateProgress(raw: unknown): Progress | null {
   const current = ProgressSchema.safeParse(raw);
   if (current.success) return current.data;
+  const v2 = ProgressV2Schema.safeParse(raw);
+  if (v2.success) return { ...v2.data, version: 3, look: { ...DEFAULT_LOOK } };
   const v1 = ProgressV1Schema.safeParse(raw);
   if (v1.success) {
     // A level already played was learned without a tutorial, so its intro counts as seen and
     // returning players are not interrupted. They can still rewatch it from the pause menu.
-    return { ...v1.data, version: 2, seenIntros: Object.keys(v1.data.levels) };
+    return { ...v1.data, version: 3, seenIntros: Object.keys(v1.data.levels), look: { ...DEFAULT_LOOK } };
   }
   return null;
 }
@@ -117,5 +132,23 @@ export function markIntroSeen(levelId: string): void {
   const progress = loadProgress();
   if (progress.seenIntros.includes(levelId)) return;
   progress.seenIntros.push(levelId);
+  saveProgress(progress);
+}
+
+/**
+ * The chef look saved on this device (classic chef unless the player picked another).
+ * @returns skin and hat colour
+ */
+export function loadLook(): ChefLook {
+  return { ...loadProgress().look };
+}
+
+/**
+ * Save the chef skin and hat colour.
+ * @param look - the player's choice
+ */
+export function saveLook(look: ChefLook): void {
+  const progress = loadProgress();
+  progress.look = { skin: look.skin, hat: look.hat };
   saveProgress(progress);
 }

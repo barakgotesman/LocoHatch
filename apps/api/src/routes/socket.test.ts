@@ -66,6 +66,36 @@ function next<E extends keyof ServerMessages>(c: ClientSocket, event: E, check: 
 }
 
 describe('co-op over real sockets', () => {
+  it('skins travel with each player: lobby updates, rejected ids, and game:start looks', async () => {
+    const a = await phone();
+    const b = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa', skin: 'pirate', hat: 'blue' });
+    const { code } = await created;
+    b.emit('room:join', { code, color: 'blue', token: 'token-bbbb' });
+    // An older client sends no skin: the classic chef with its own hat colour.
+    const both = await next(a, 'room:state', (r) => r.players.length === 2);
+    expect(both.players.map((p) => [p.skin, p.hat])).toEqual([['pirate', 'blue'], ['classic', 'white']]);
+
+    b.emit('room:skin', { skin: 'viking', hat: 'purple' });
+    const changed = await next(a, 'room:state', (r) => r.players[1]?.skin === 'viking');
+    expect(changed.players[1]?.hat).toBe('purple');
+
+    // Unknown skins and hat colours are refused and change nothing.
+    const bad = next(b, 'error');
+    (b as unknown as { emit(e: string, p: unknown): void }).emit('room:skin', { skin: 'wizard' });
+    expect(await bad).toEqual({ code: 'invalid' });
+
+    b.emit('room:ready', { ready: true });
+    await next(a, 'room:state', (r) => r.players[1]?.ready === true);
+    const started = next(a, 'game:start');
+    a.emit('room:start', { levelId: '1' });
+    expect((await started).looks).toEqual([
+      { color: 'red', skin: 'pirate', hat: 'blue' },
+      { color: 'blue', skin: 'viking', hat: 'purple' },
+    ]);
+  });
+
   it('two phones create, join, start and play; each drives only its own chef', async () => {
     const a = await phone();
     const b = await phone();

@@ -14,7 +14,7 @@ import {
   stopAllLoops,
   stopMusic,
 } from '../../services/feedback';
-import { hasSeenIntro, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
+import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
 import { IntroModal } from '../tutorial/IntroModal';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
@@ -42,7 +42,7 @@ function PlayRun({
   onExit: () => void;
 }) {
   // The seed makes the order list repeatable in tests; solo play just picks a random one.
-  const host = useMemo<GameHost>(() => coopHost ?? new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31)), [levelId, coopHost]);
+  const host = useMemo<GameHost>(() => coopHost ?? new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31), loadLook()), [levelId, coopHost]);
   const paused = useHud((s) => s.paused);
   const finished = useHud((s) => s.finished);
   const [sound, setSound] = useState(() => loadProgress().settings.sound);

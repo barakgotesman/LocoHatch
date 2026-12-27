@@ -24,6 +24,18 @@ describe('protocol', () => {
     expect(ClientMessages['room:create'].safeParse({ color: 'blue', token: 'x' }).success).toBe(false);
   });
 
+  it('accepts skin and hat as optional cosmetic fields and rejects unknown ones', () => {
+    // Older clients omit both and still validate.
+    expect(ClientMessages['room:create'].safeParse({ color: 'red', token: 'abcdefgh12' }).success).toBe(true);
+    expect(ClientMessages['room:create'].safeParse({ color: 'red', token: 'abcdefgh12', skin: 'viking', hat: 'red' }).success).toBe(true);
+    expect(ClientMessages['room:join'].safeParse({ code: 'WXYZ', color: 'red', token: 'abcdefgh12', skin: 'pirate' }).success).toBe(true);
+    expect(ClientMessages['room:skin'].safeParse({ skin: 'robot' }).success).toBe(true);
+    expect(ClientMessages['room:skin'].safeParse({ skin: 'robot', hat: 'purple' }).success).toBe(true);
+    expect(ClientMessages['room:skin'].safeParse({ skin: 'wizard' }).success).toBe(false);
+    expect(ClientMessages['room:skin'].safeParse({ skin: 'robot', hat: '#ff0000' }).success).toBe(false);
+    expect(ClientMessages['room:skin'].safeParse({}).success).toBe(false);
+  });
+
   it('fills in the chef from the server-side seat', () => {
     expect(intentToCommand({ type: 'dash', to: { x: 2, y: 3 } }, 1)).toEqual({ type: 'dash', chef: 1, to: { x: 2, y: 3 } });
   });
