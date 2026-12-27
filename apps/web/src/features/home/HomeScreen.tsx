@@ -6,20 +6,14 @@ import type { ChefLook } from '@loco/shared';
 import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
 import { ChefPicker } from './ChefPicker';
-import { PosterArt } from './PosterArt';
 import { InstallButton } from '../install/InstallButton';
 
 /**
- * The poster's own colours as horizontal bands, so on a window wider than the poster the sky, sea,
- * promenade and sand carry on sideways. The poster is bottom-anchored and 76% of the window tall,
- * so a poster row y (of 590) sits at 100 - (590 - y) / 590 * 76 percent of the window height.
+ * The sunset sky shown while the 3D scene loads (and if it can never start): the scene's own
+ * colours, so the fade-in reads as the same place coming into focus, not a different picture.
  */
-const POSTER_BANDS = `linear-gradient(to bottom,
-  #fdecc8 0 47.2%, #fbdcae 47.2% 53.9%, #ffc08a 53.9% 61.6%, #2bb7c4 61.6% 66%,
-  #14708f 66% 73.7%, #f6f1e6 73.7% 77.1%, #ebd3a0 77.1% 100%)`;
+const LOADING_SKY = `linear-gradient(to bottom, #fdecc8 0%, #ffc08a 45%, #f26b3a 72%, #1d2b4f 100%)`;
 
-/** How long the 3D scene takes to crossfade in over the poster placeholder, in ms (matches the duration-700 class). */
-const SCENE_FADE_MS = 700;
 /** How long the showroom backdrop takes to fade in or out, in ms. */
 const SHOWROOM_FADE_MS = 600;
 /**
@@ -33,15 +27,20 @@ const SHOWROOM_BG = `radial-gradient(circle at 20% 22%, rgba(255,226,160,0.55) 0
   radial-gradient(ellipse at 50% 38%, rgba(0,0,0,0) 45%, rgba(17,26,51,0.65) 100%),
   radial-gradient(ellipse at 50% 38%, #ffc08a 0%, #f26b3a 38%, #1d2b4f 100%)`;
 
-// three.js stays out of the first paint: the poster placeholder shows at once and the 3D scene fades in over it.
+// three.js stays out of the first paint: the sunset sky and a loading spinner show at once and the 3D scene fades in over them.
 const HomeScene = lazy(() => import('./HomeScene'));
 
 /**
  * Keeps the title screen usable when the 3D scene cannot start (no WebGL, lost context): the
- * poster and the DOM wordmark simply stay.
+ * sunset sky and the DOM wordmark simply stay, and the loading spinner is dropped via onFail.
  */
-class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
   override state = { failed: false };
+
+  /** Tells the screen the scene is not coming, so it stops showing the loading spinner. */
+  override componentDidCatch(): void {
+    this.props.onFail();
+  }
 
   /** @returns the failed flag so the next render drops the scene */
   static getDerivedStateFromError(): { failed: boolean } {
@@ -74,7 +73,7 @@ function Wordmark() {
 }
 
 /**
- * Title screen: a 3D Tel Aviv sunset seafront (a poster stands in while it loads) with the logo, total stars, a sound toggle, and Play
+ * Title screen: a 3D Tel Aviv sunset seafront (a sunset sky and a spinner stand in while it loads) with the logo, total stars, a sound toggle, and Play
  * and co-op in the thumb zone. Levels are picked on the map after Play.
  * @param props.onPlay - open the road-trip map
  * @param props.onCoop - open the co-op lobby; the button is shown disabled until the app wires it
@@ -88,15 +87,10 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   }, []);
   const [progress] = useState(loadProgress);
   const [sound, setSound] = useState(progress.settings.sound);
-  // True once the 3D scene is drawing; until then (and if it never starts) the poster stands in.
+  // True once the 3D scene is drawing; until then the sunset sky and the loading spinner stand in.
   const [sceneReady, setSceneReady] = useState(false);
-  // The poster is only the loading placeholder: it is dropped from the DOM once the 3D scene has crossfaded in over it.
-  const [posterShown, setPosterShown] = useState(true);
-  useEffect(() => {
-    if (!sceneReady) return undefined;
-    const id = window.setTimeout(() => setPosterShown(false), SCENE_FADE_MS + 100);
-    return () => window.clearTimeout(id);
-  }, [sceneReady]);
+  // True when the scene cannot start (no WebGL): the spinner would spin forever, so it is dropped.
+  const [sceneFailed, setSceneFailed] = useState(false);
   // The wardrobe: the chef skin and hat colour used in solo runs (and offered first in co-op).
   const [look, setLook] = useState<ChefLook>(progress.look);
   // True while the camera is zoomed in on the truck's chef and the picker is showing.
@@ -126,23 +120,22 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   };
 
   return (
-    <div ref={root} className="relative flex h-full flex-col items-center overflow-hidden text-navy" style={{ background: POSTER_BANDS }}>
-      {/* The poster keeps its shape and is scaled by window height; bands of its own colours (above) carry it to the edges. */}
-      {posterShown && (
-        <PosterArt
-          truck
-          className="pointer-events-none absolute bottom-0 left-1/2 h-[76%] w-auto max-w-none -translate-x-1/2 [-webkit-mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
-        />
-      )}
-      {/* The chef showroom: a warm spotlit wall that fades in over the poster when the picker opens. */}
+    <div ref={root} className="relative flex h-full flex-col items-center overflow-hidden text-navy" style={{ background: LOADING_SKY }}>
+      {/* The chef showroom: a warm spotlit wall that fades in over the scene when the picker opens. */}
       <div className={`pointer-events-none absolute inset-0 transition-opacity motion-reduce:!duration-150 ${picking ? 'opacity-100' : 'opacity-0'}`} style={{ background: SHOWROOM_BG, transitionDuration: `${SHOWROOM_FADE_MS}ms` }} aria-hidden />
-      <SceneBoundary>
+      <SceneBoundary onFail={() => setSceneFailed(true)}>
         <Suspense fallback={null}>
           <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>
             <HomeScene onReady={() => setSceneReady(true)} look={look} zoomed={picking} onChefTap={() => setPicking(true)} />
           </div>
         </Suspense>
       </SceneBoundary>
+      {/* Wordless loading cue in the middle of the sky; the scene fades in over it. */}
+      {!sceneReady && !sceneFailed && (
+        <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center" role="status" aria-label="Loading">
+          <span className="size-12 animate-spin rounded-full border-4 border-navy/25 border-t-navy motion-reduce:animate-none" />
+        </div>
+      )}
 
       {/* While the chef picker is open the menu fades out and cannot be tapped. */}
       <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''}`}>
