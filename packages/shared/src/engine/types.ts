@@ -1,4 +1,4 @@
-import type { Vec } from '../content/types.js';
+import type { TicketModifier, Vec } from '../content/types.js';
 
 export type CookState = 'raw' | 'cooked' | 'burnt';
 
@@ -10,6 +10,8 @@ export interface IngredientItem {
   perfect: boolean;
   /** True once it has been cut on a board. Only meaningful for ingredients with a ChopDef. */
   chopped: boolean;
+  /** Set only when pulled from the heat in the well-done window, on levels with ticket twists. */
+  wellDone?: boolean;
 }
 
 /** Anything a chef can hold or a counter can carry: a loose ingredient or a plate. */
@@ -45,6 +47,8 @@ export interface Ticket {
   recipeId: string;
   patienceTicks: number;
   remainingTicks: number;
+  /** Ticket twist, present only on levels that enable modifiers. */
+  modifier?: TicketModifier;
 }
 
 export interface GameStats {
@@ -96,6 +100,8 @@ export type GameEvent =
       perfect: number;
       multiplier: number;
       inOrder: boolean;
+      /** Present only when the served ticket had a twist. */
+      modifier?: TicketModifier;
     }
   | { type: 'rejected'; chef: number }
   | { type: 'dashed'; chef: number }
@@ -105,7 +111,8 @@ export type GameEvent =
   | { type: 'burnt'; stationId: string }
   | { type: 'chopStarted'; chef: number; stationId: string }
   | { type: 'chopped'; stationId: string }
-  | { type: 'ticketNew'; ticketId: number }
+  /** `modifier` is present only when the new ticket has a twist. */
+  | { type: 'ticketNew'; ticketId: number; modifier?: TicketModifier }
   | { type: 'ticketExpired'; ticketId: number }
   | { type: 'levelEnd'; score: number; stars: number };
 
