@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { CHEF_COLORS } from '@loco/shared';
+import type { ChefColor } from '@loco/shared';
 import { cyl, dome, rbox, ring, sphere } from '../../rendering/models/build';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { Baker, bands } from './bake';
@@ -192,7 +194,7 @@ function padTap(slots: readonly MapSlot[], onPad: (slot: MapSlot) => void) {
  * @param props.slots - all pads
  * @param props.open - open level ids
  * @param props.progress - stars
- * @param props.selected - selected level id
+ * @param props.selected - level id the truck is at or driving to, or null while it is between pads
  * @param props.onPad - tap on a pad
  * @param props.shakes - shake start times by slot index
  * @param props.reveal - shared reveal state (the revealing token pops up)
@@ -209,7 +211,7 @@ export function Tokens({
   slots: readonly MapSlot[];
   open: ReadonlySet<string>;
   progress: Progress;
-  selected: string;
+  selected: string | null;
   onPad: (slot: MapSlot) => void;
   shakes: React.RefObject<Map<number, number>>;
   reveal: React.RefObject<RevealState>;
@@ -310,11 +312,13 @@ export function Tokens({
     bl.instanceMatrix.needsUpdate = true;
     st.instanceMatrix.needsUpdate = true;
     ol.instanceMatrix.needsUpdate = true;
-    const target = slots.find((s) => s.levelId === selected);
+    const target = selected === null ? undefined : slots.find((s) => s.levelId === selected);
     const ringMesh = ringRef.current;
     const flagMesh = flagRef.current;
+    if (ringMesh) ringMesh.visible = target !== undefined;
+    if (flagMesh) flagMesh.visible = target !== undefined;
     if (target) {
-      const tall = (progress.levels[selected]?.stars ?? 0) > 0 ? STARRED_SCALE_Y : 1;
+      const tall = (progress.levels[selected ?? '']?.stars ?? 0) > 0 ? STARRED_SCALE_Y : 1;
       if (ringMesh) {
         ringMesh.position.set(target.pos.x, target.pos.y + PAD_HEIGHT * tall + 0.03, target.pos.z);
         ringMesh.scale.setScalar(reduced ? 1 : 1 + 0.07 * Math.sin(now * 4));
@@ -486,72 +490,168 @@ export function Clouds({
 }
 
 /**
- * The truck: drives along the road toward the selected pad at a steady speed, facing the way it
- * goes, bouncing on its wheels; snaps there with reduced motion. Pulls the camera along unless
- * the player is dragging.
+ * The truck: drives along the road toward a road position (a pad or a spot between pads) at a
+ * steady speed, facing the way it goes, bouncing on its wheels; snaps there with reduced motion.
+ * Pulls the camera along unless the player is dragging.
  * @param props.curve - road
- * @param props.targetIndex - pad to reach
+ * @param props.at - road position to reach, in pad units (fractions lie between pads)
  * @param props.focus - shared camera focus
  * @param props.lift - ground height under a road z
- * @param props.onArrive - reached the target pad
+ * @param props.onArrive - reached the position
  */
 export function Truck({
   curve,
-  targetIndex,
+  at,
   focus,
   lift,
   onArrive,
 }: {
   curve: THREE.CatmullRomCurve3;
-  targetIndex: number;
+  at: number;
   focus: React.RefObject<Focus>;
   lift: (z: number) => number;
-  onArrive: (index: number) => void;
+  onArrive: (at: number) => void;
 }) {
   const geometry = useMemo(buildTruck, []);
   const ref = useRef<THREE.Mesh>(null);
-  const t = useRef(padT(targetIndex));
+  const t = useRef(padT(at));
   const arrived = useRef<number | null>(null);
   const reduced = usePrefersReducedMotion();
   const p = useMemo(() => new THREE.Vector3(), []);
   const tan = useMemo(() => new THREE.Vector3(), []);
+  const fwd = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     // A new target means a new drive: hand the camera back to the truck.
     focus.current.manual = false;
-  }, [targetIndex, focus]);
+  }, [at, focus]);
 
   useFrame(({ clock }, delta) => {
     const mesh = ref.current;
     if (!mesh) return;
-    const goal = padT(targetIndex);
+    const goal = padT(at);
     const diff = goal - t.current;
-    const step = (TRUCK_PADS_PER_SEC / Math.max(1, SLOT_COUNT - 1)) * delta;
+    // Clamp the frame time so a stalled tab does not teleport the truck across the map.
+    const step = (TRUCK_PADS_PER_SEC / Math.max(1, SLOT_COUNT - 1)) * Math.min(delta, 0.1);
     const moving = Math.abs(diff) > 1e-4;
     t.current = reduced || Math.abs(diff) <= step ? goal : t.current + Math.sign(diff) * step;
     curve.getPoint(t.current, p);
     // Tangent from the raw parameter matches getPoint; reverse it when driving back down.
     curve.getTangent(THREE.MathUtils.clamp(t.current, 0, 1), tan);
+    fwd.copy(tan);
     if (diff < 0) tan.negate();
     // Sits on the token when parked there (token top), on the road otherwise.
     const base = lift(p.z) + 0.12;
     // Bounce: two quick hops per wheel turn and a little pitch, only while driving and only when
     // motion is allowed; the truck still arrives, it just does not wobble.
     const bounce = moving && !reduced ? Math.abs(Math.sin(clock.elapsedTime * 15)) * 0.05 : 0;
-    // Parks on the road just before the token, so the token's number stays visible: the truck
-    // trails its pad by a fixed distance along the road direction.
-    const fwd = tan.clone();
-    if (diff < 0) fwd.negate();
-    mesh.position.set(p.x - fwd.x * TRAIL, base + bounce, p.z - fwd.z * TRAIL);
+    // Parks on the road just before a token, so the token's number stays visible: the truck trails
+    // the pad by a fixed distance, fading to none at a spot between pads (where it sits on the
+    // tapped point).
+    const padUnits = t.current * Math.max(1, SLOT_COUNT - 1);
+    const trail = TRAIL * (1 - THREE.MathUtils.smoothstep(Math.abs(padUnits - Math.round(padUnits)), 0.05, 0.4));
+    mesh.position.set(p.x - fwd.x * trail, base + bounce, p.z - fwd.z * trail);
     mesh.rotation.x = moving && !reduced ? Math.sin(clock.elapsedTime * 15) * 0.03 : 0;
     if (moving || arrived.current === null) mesh.rotation.y = Math.atan2(tan.x, tan.z);
     if (!focus.current.manual) focus.current.z = p.z;
-    if (t.current === goal && arrived.current !== targetIndex) {
-      arrived.current = targetIndex;
-      onArrive(targetIndex);
+    if (t.current === goal && arrived.current !== at) {
+      arrived.current = at;
+      onArrive(at);
     }
   });
   return <mesh ref={ref} geometry={geometry} material={glossMat} scale={0.88} rotation-order="YXZ" raycast={() => null} />;
+}
+
+/** A guest's suggestion as the map draws it: which pad, and the seat colour that picks the pin's shape. */
+export interface PadSuggestion {
+  levelId: string;
+  color: ChefColor;
+}
+
+/** Pin colours, matching the party screen's chef colours. */
+const PIN_COLOR: Record<ChefColor, string> = { red: '#e4553f', blue: '#3b8ed0', green: '#4e9a58', yellow: '#f2b632' };
+
+/**
+ * Flat pin-head outline for a chef colour: circle, square, triangle or diamond, like the party
+ * screen's chef chips, so a suggestion's owner reads by shape as well as colour.
+ * @param color - the suggesting seat's colour
+ * @returns the outline
+ */
+function pinShape(color: ChefColor): THREE.Shape {
+  const shape = new THREE.Shape();
+  const r = 0.26;
+  switch (color) {
+    case 'red':
+      shape.absarc(0, 0, r, 0, Math.PI * 2, false);
+      break;
+    case 'blue':
+      shape.moveTo(-r, -r).lineTo(r, -r).lineTo(r, r).lineTo(-r, r).closePath();
+      break;
+    case 'green':
+      shape.moveTo(-r * 1.1, -r * 0.8).lineTo(r * 1.1, -r * 0.8).lineTo(0, r * 1.1).closePath();
+      break;
+    case 'yellow':
+      shape.moveTo(0, -r * 1.2).lineTo(r * 1.1, 0).lineTo(0, r * 1.2).lineTo(-r * 1.1, 0).closePath();
+      break;
+  }
+  return shape;
+}
+
+/**
+ * Pins floating over the pads guests suggested: a pole and a flat head in the chef's colour and
+ * shape, bobbing gently. Display only; pins on one pad stand side by side.
+ * @param props.slots - all pads
+ * @param props.suggestions - what to draw (already filtered to open levels)
+ */
+export function SuggestionPins({ slots, suggestions }: { slots: readonly MapSlot[]; suggestions: readonly PadSuggestion[] }) {
+  const reduced = usePrefersReducedMotion();
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const parts = useMemo(() => {
+    const poleGeo = cyl(0.025, 0.025, 1, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: COLOR.starOutline, roughness: 0.8 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: COLOR.starOutline, roughness: 0.8 });
+    const heads = new Map<ChefColor, { head: THREE.BufferGeometry; edge: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }>();
+    for (const color of CHEF_COLORS) {
+      const opts = { depth: 0.05, bevelEnabled: false };
+      const head = new THREE.ExtrudeGeometry(pinShape(color), opts).rotateX(-0.75);
+      const edge = new THREE.ExtrudeGeometry(pinShape(color), opts).scale(1.28, 1.28, 1).rotateX(-0.75);
+      heads.set(color, { head, edge, mat: new THREE.MeshStandardMaterial({ color: PIN_COLOR[color], roughness: 0.45 }) });
+    }
+    return { poleGeo, poleMat, edgeMat, heads };
+  }, []);
+
+  useFrame(({ clock }) => {
+    suggestions.forEach((sg, i) => {
+      const g = refs.current[i];
+      const slot = slots.find((s) => s.levelId === sg.levelId);
+      if (!g || !slot) return;
+      // Pins on the same pad stand side by side, in the order the suggestions arrived.
+      const mates = suggestions.slice(0, i).filter((o) => o.levelId === sg.levelId).length;
+      const bob = reduced ? 0 : Math.sin(clock.elapsedTime * 2.4 + i * 1.7) * 0.07;
+      g.position.set(slot.pos.x + 0.62 + mates * 0.62, slot.pos.y + PAD_HEIGHT + bob, slot.pos.z - 0.25);
+    });
+  });
+
+  return (
+    <>
+      {suggestions.map((sg, i) => {
+        const h = parts.heads.get(sg.color)!;
+        return (
+          <group
+            key={`${sg.levelId}-${sg.color}`}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            scale={1.15}
+          >
+            <mesh geometry={parts.poleGeo} material={parts.poleMat} position={[0, 0.5, 0]} raycast={() => null} />
+            <mesh geometry={h.edge} material={parts.edgeMat} position={[0, 1.18, -0.04]} raycast={() => null} />
+            <mesh geometry={h.head} material={h.mat} position={[0, 1.18, 0]} raycast={() => null} />
+          </group>
+        );
+      })}
+    </>
+  );
 }
 
 /**

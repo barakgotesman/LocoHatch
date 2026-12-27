@@ -227,4 +227,77 @@ describe('rooms', () => {
     const code = hosted(svc);
     expect(JSON.stringify(svc.view(svc.store.get(code)!))).not.toMatch(/token|socket/);
   });
+
+  describe('map: truck and suggestions', () => {
+    /** A room with host "a" and guests "b" (seat 1) and "c" (seat 2). */
+    function trio() {
+      const { svc, clock } = setup();
+      const code = hosted(svc);
+      svc.join(code, 'b', 'token-bbbb', 'blue');
+      svc.join(code, 'c', 'token-cccc', 'green');
+      return { svc, clock, room: svc.store.get(code)! };
+    }
+
+    it('only the host drives; the position is stored and published', () => {
+      const { svc, room } = trio();
+      expect(svc.drive('b', 1, '2')).toEqual({ ok: false, code: 'notHost' });
+      expect(svc.drive('ghost', 1, null)).toEqual({ ok: false, code: 'notInRoom' });
+      expect(svc.view(room).truck).toBeNull();
+      expect(svc.drive('a', 1.456, null)).toMatchObject({ ok: true });
+      expect(svc.view(room).truck).toEqual({ at: 1.46, levelId: null });
+    });
+
+    it('a pad takes its exact position from the level order, and unknown levels or spots are refused', () => {
+      const { svc, room } = trio();
+      expect(svc.drive('a', 0.3, '3')).toMatchObject({ ok: true });
+      expect(svc.view(room).truck).toEqual({ at: 2, levelId: '3' });
+      expect(svc.drive('a', 0, 'nope')).toEqual({ ok: false, code: 'unknownLevel' });
+      expect(svc.drive('a', 99, null)).toEqual({ ok: false, code: 'unknownLevel' });
+      expect(svc.view(room).truck?.levelId).toBe('3');
+    });
+
+    it('guests suggest one level each; the host cannot, and null withdraws', () => {
+      const { svc, room } = trio();
+      expect(svc.suggest('a', '2')).toEqual({ ok: false, code: 'notGuest' });
+      expect(svc.suggest('b', 'nope')).toEqual({ ok: false, code: 'unknownLevel' });
+      svc.suggest('b', '2');
+      svc.suggest('c', '3');
+      svc.suggest('b', '4');
+      expect(svc.view(room).suggestions).toEqual([{ seat: 1, levelId: '4' }, { seat: 2, levelId: '3' }]);
+      svc.suggest('c', null);
+      expect(svc.view(room).suggestions).toEqual([{ seat: 1, levelId: '4' }]);
+    });
+
+    it('clears suggestions when a level starts or ends, and keeps the truck for late joiners', () => {
+      const { svc, room } = trio();
+      svc.drive('a', 1, '2');
+      svc.suggest('b', '3');
+      svc.start('a');
+      expect(svc.view(room).suggestions).toEqual([]);
+      expect(svc.suggest('b', '2')).toEqual({ ok: false, code: 'alreadyPlaying' });
+      expect(svc.drive('a', 0, '1')).toEqual({ ok: false, code: 'alreadyPlaying' });
+      svc.endGame(room.code);
+      svc.suggest('c', '2');
+      expect(svc.view(room).suggestions).toEqual([{ seat: 2, levelId: '2' }]);
+      // The truck is still where the host left it, so someone reconnecting sees it at once.
+      expect(svc.view(room).truck).toEqual({ at: 1, levelId: '2' });
+    });
+
+    it('suggestions follow the player when seats renumber, and a promoted guest is no longer a suggester', () => {
+      const { svc, clock, room } = trio();
+      svc.suggest('b', '2');
+      svc.suggest('c', '3');
+      // Guest b leaves the lobby: c moves to seat 1 and keeps its suggestion, b's is gone.
+      svc.leave('b');
+      expect(svc.view(room).suggestions).toEqual([{ seat: 1, levelId: '3' }]);
+      // The host drops for longer than the grace period: c becomes host and its suggestion is hidden.
+      svc.disconnect('a');
+      clock.t += HOST_GRACE_MS + 1;
+      svc.sweep();
+      expect(svc.view(room).hostSeat).toBe(1);
+      expect(svc.view(room).suggestions).toEqual([]);
+      // The new host can drive.
+      expect(svc.drive('c', 1, '2')).toMatchObject({ ok: true });
+    });
+  });
 });

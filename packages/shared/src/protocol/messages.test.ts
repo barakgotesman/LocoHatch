@@ -39,4 +39,24 @@ describe('protocol', () => {
   it('fills in the chef from the server-side seat', () => {
     expect(intentToCommand({ type: 'dash', to: { x: 2, y: 3 } }, 1)).toEqual({ type: 'dash', chef: 1, to: { x: 2, y: 3 } });
   });
+
+  it('validates map messages: drive and suggest', () => {
+    const drive = ClientMessages['room:drive'];
+    expect(drive.safeParse({ at: 2.5, levelId: null }).success).toBe(true);
+    expect(drive.safeParse({ at: 0, levelId: '1' }).success).toBe(true);
+    // Hostile or malformed positions and ids are refused; so is a missing field.
+    expect(drive.safeParse({ at: -1, levelId: null }).success).toBe(false);
+    expect(drive.safeParse({ at: 1e9, levelId: null }).success).toBe(false);
+    expect(drive.safeParse({ at: Number.NaN, levelId: null }).success).toBe(false);
+    expect(drive.safeParse({ at: Number.POSITIVE_INFINITY, levelId: null }).success).toBe(false);
+    expect(drive.safeParse({ at: 1 }).success).toBe(false);
+    expect(drive.safeParse({ at: 1, levelId: '' }).success).toBe(false);
+    expect(drive.safeParse({ at: 1, levelId: 'x'.repeat(17) }).success).toBe(false);
+    const suggest = ClientMessages['room:suggest'];
+    expect(suggest.safeParse({ levelId: '2' }).success).toBe(true);
+    expect(suggest.safeParse({ levelId: null }).success).toBe(true);
+    expect(suggest.safeParse({}).success).toBe(false);
+    // A client cannot name a seat: extra keys are stripped.
+    expect(suggest.parse({ levelId: '2', seat: 0 })).toEqual({ levelId: '2' });
+  });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomView, ServerMessages } from '@loco/shared';
-import { attach, browseLevel, closeParty, leaveParty, resetPartyForTests, setGameStartHandler, startLevel } from './partyService';
+import { attach, browseLevel, closeParty, driveTruck, leaveParty, resetPartyForTests, setGameStartHandler, startLevel, suggestLevel } from './partyService';
 import type { PartyTransport } from './partyService';
 import { partyCounts, selectIsHost, usePartyStore } from './partyStore';
 
@@ -26,6 +26,8 @@ function fakeTransport() {
     skin: (l: unknown) => sent.push(['skin', l]),
     start: (id: string) => sent.push(['start', id]),
     browse: (id: string | null) => sent.push(['browse', id]),
+    drive: (at: number, id: string | null) => sent.push(['drive', [at, id]]),
+    suggest: (id: string | null) => sent.push(['suggest', id]),
     closeRoom: () => sent.push(['closeRoom']),
     leave: () => sent.push(['leave']),
     close: () => sent.push(['close']),
@@ -147,5 +149,25 @@ describe('party service', () => {
     g.emit('room:state', view(0));
     leaveParty();
     expect(g.sent.map(([e]) => e)).toEqual(['leave', 'close']);
+  });
+
+  it('sends the truck once per new spot and a suggestion as an intent', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    driveTruck({ at: 1, levelId: '2' });
+    driveTruck({ at: 1, levelId: '2' });
+    driveTruck({ at: 1.5, levelId: null });
+    expect(f.sent.filter(([e]) => e === 'drive')).toEqual([['drive', [1, '2']], ['drive', [1.5, null]]]);
+    suggestLevel('3');
+    suggestLevel(null);
+    expect(f.sent.filter(([e]) => e === 'suggest')).toEqual([['suggest', '3'], ['suggest', null]]);
+  });
+
+  it('keeps the truck and suggestions from room:state in the store', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 1 });
+    f.emit('room:state', { ...view(0), truck: { at: 2, levelId: '3' }, suggestions: [{ seat: 1, levelId: '2' }] });
+    expect(usePartyStore.getState().room).toMatchObject({ truck: { at: 2, levelId: '3' }, suggestions: [{ seat: 1, levelId: '2' }] });
   });
 });

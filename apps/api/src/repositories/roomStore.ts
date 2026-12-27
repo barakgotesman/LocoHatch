@@ -1,4 +1,4 @@
-import type { ChefColor, ChefSkinId, HatColorId } from '@loco/shared';
+import type { ChefColor, ChefSkinId, HatColorId, TruckView } from '@loco/shared';
 
 /** One seat in a room. `token` lets a dropped phone reclaim it; it is never broadcast. */
 export interface Player {
@@ -11,6 +11,8 @@ export interface Player {
   /** Null while disconnected. */
   socketId: string | null;
   ready: boolean;
+  /** Level this guest suggested to the host on the map, or null. Cleared when a level starts. */
+  suggestion: string | null;
   /** Epoch ms when the connection dropped, or null while connected. */
   disconnectedAt: number | null;
 }
@@ -22,6 +24,8 @@ export interface Room {
   players: Player[];
   /** Level the host is looking at on the map (live preview for guests), or null. */
   browsing: string | null;
+  /** The party's truck on the map, set by the host; null until the host first drives. */
+  truck: TruckView | null;
   /** Epoch ms since nobody has been connected, or null. */
   emptySince: number | null;
 }

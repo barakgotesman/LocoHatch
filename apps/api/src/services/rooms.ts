@@ -1,4 +1,4 @@
-import { CHEF_SKINS, DEFAULT_SKIN, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
+import { CHEF_SKINS, DEFAULT_SKIN, LEVEL_ORDER, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ChefSkinId, ErrorCode, HatColorId, RoomView, SeatLook } from '@loco/shared';
 import { RoomStore } from '../repositories/roomStore.js';
 import type { Player, Room } from '../repositories/roomStore.js';
@@ -54,7 +54,7 @@ export class RoomService {
     // Checked before leaving, so a refused caller keeps the room they are in.
     if (this.store.size >= this.maxRooms) return { ok: false, code: 'rateLimited' };
     this.leave(socketId);
-    const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], browsing: null, emptySince: null };
+    const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], browsing: null, truck: null, emptySince: null };
     room.players.push(newPlayer(0, color, token, socketId, look));
     this.store.add(room);
     return { ok: true, room, seat: 0 };
@@ -170,6 +170,7 @@ export class RoomService {
     if (room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
     room.phase = 'playing';
     room.browsing = null;
+    clearSuggestions(room);
     return { ok: true, room };
   }
 
@@ -185,6 +186,52 @@ export class RoomService {
     if (found.player.seat !== found.room.hostSeat) return { ok: false, code: 'notHost' };
     if (found.room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
     found.room.browsing = levelId;
+    return { ok: true, room: found.room };
+  }
+
+  /**
+   * Host drives the party's truck on the map; every phone sees it. The server owns the position:
+   * a pad's exact spot comes from the level order, and anything past the last level is refused.
+   * (Which levels are open is progress kept on the host's phone, so it is the host's map that
+   * decides what may be driven to; the server only checks the level exists.)
+   * @param socketId - caller's socket
+   * @param at - road position in pad units (ignored when `levelId` is given)
+   * @param levelId - the pad driven to, or null for a spot between pads; must be a real level
+   * @returns the room
+   */
+  drive(socketId: string, at: number, levelId: string | null): Result<{ room: Room }> {
+    const found = this.find(socketId);
+    if (!found) return { ok: false, code: 'notInRoom' };
+    if (found.player.seat !== found.room.hostSeat) return { ok: false, code: 'notHost' };
+    if (found.room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
+    const last = LEVEL_ORDER.length - 1;
+    let position = at;
+    if (levelId !== null) {
+      const index = LEVEL_ORDER.indexOf(levelId);
+      if (index < 0) return { ok: false, code: 'unknownLevel' };
+      position = index;
+    } else if (at > last) {
+      return { ok: false, code: 'unknownLevel' };
+    }
+    // Hundredths of a pad are plenty and keep the broadcast small.
+    found.room.truck = { at: Math.round(position * 100) / 100, levelId };
+    return { ok: true, room: found.room };
+  }
+
+  /**
+   * A guest suggests a level to the host (or withdraws it with null). One suggestion per player,
+   * and it is shown only to the extent the host looks at the map: nothing happens until the host acts.
+   * @param socketId - caller's socket
+   * @param levelId - a real level id, or null to withdraw
+   * @returns the room
+   */
+  suggest(socketId: string, levelId: string | null): Result<{ room: Room }> {
+    const found = this.find(socketId);
+    if (!found) return { ok: false, code: 'notInRoom' };
+    if (found.player.seat === found.room.hostSeat) return { ok: false, code: 'notGuest' };
+    if (found.room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
+    if (levelId !== null && !LEVEL_ORDER.includes(levelId)) return { ok: false, code: 'unknownLevel' };
+    found.player.suggestion = levelId;
     return { ok: true, room: found.room };
   }
 
@@ -213,6 +260,7 @@ export class RoomService {
     if (!room) return null;
     room.phase = 'lobby';
     room.browsing = null;
+    clearSuggestions(room);
     for (const p of room.players) p.ready = false;
     const now = this.deps.now();
     for (const p of room.players.filter((q) => q.disconnectedAt !== null && now - q.disconnectedAt >= RECONNECT_WINDOW_MS)) {
@@ -313,6 +361,10 @@ export class RoomService {
       hostSeat: room.hostSeat,
       phase: room.phase,
       browsing: room.browsing,
+      truck: room.truck,
+      // The host drives, so a suggestion left from before a host change is not shown; seats that are
+      // gone take their suggestion with them because it lives on the player.
+      suggestions: room.players.flatMap((p) => (p.suggestion !== null && p.seat !== room.hostSeat ? [{ seat: p.seat, levelId: p.suggestion }] : [])),
       players: room.players.map((p) => ({ seat: p.seat, color: p.color, skin: p.skin, hat: p.hat, ready: p.ready, connected: p.socketId !== null })),
     };
   }
@@ -376,6 +428,14 @@ export class RoomService {
 }
 
 /**
+ * Forget every guest's level suggestion (a level started or ended).
+ * @param room - the room
+ */
+function clearSuggestions(room: Room): void {
+  for (const p of room.players) p.suggestion = null;
+}
+
+/**
  * A freshly seated, connected, not-ready player.
  * @param seat - seat index
  * @param color - chef color
@@ -386,5 +446,5 @@ export class RoomService {
  */
 function newPlayer(seat: number, color: ChefColor, token: string, socketId: string, look: LookRequest): Player {
   const skin = look.skin ?? DEFAULT_SKIN;
-  return { seat, color, skin, hat: look.hat ?? CHEF_SKINS[skin].defaultHat, token, socketId, ready: false, disconnectedAt: null };
+  return { seat, color, skin, hat: look.hat ?? CHEF_SKINS[skin].defaultHat, token, socketId, ready: false, suggestion: null, disconnectedAt: null };
 }

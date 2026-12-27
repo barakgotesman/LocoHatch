@@ -45,6 +45,15 @@ export const IntentSchema = z.discriminatedUnion('type', [
 ]);
 export type Intent = z.infer<typeof IntentSchema>;
 
+/**
+ * Largest road position a message may carry, in pad units (0 = first pad). A loose bound for
+ * hostile input; the server checks it against the real number of levels.
+ */
+export const MAX_ROAD_AT = 63;
+
+/** Where a position on the map road is: 0 is the first level's pad, 1 the second, fractions lie between. */
+const RoadAtSchema = z.number().finite().min(0).max(MAX_ROAD_AT);
+
 export const EMOTES = ['needBun', 'mine', 'thanks', 'hurry'] as const;
 export type Emote = (typeof EMOTES)[number];
 
@@ -60,6 +69,13 @@ export const ClientMessages = {
   'room:start': z.object({ levelId: z.string().min(1).max(16) }),
   /** Host only: the level currently highlighted on the map (null when not browsing), shown to guests as a live preview. */
   'room:browse': z.object({ levelId: z.string().min(1).max(16).nullable() }),
+  /**
+   * Host only, lobby only: drive the party's truck on the map to a spot on the road. `levelId` is set
+   * when the spot is a level's pad (the server then uses that pad's exact position).
+   */
+  'room:drive': z.object({ at: RoadAtSchema, levelId: z.string().min(1).max(16).nullable() }),
+  /** Guests only, lobby only: suggest a level to the host (null withdraws the suggestion). One per player. */
+  'room:suggest': z.object({ levelId: z.string().min(1).max(16).nullable() }),
   /** Host only: end the party for everyone. */
   'room:close': z.object({}),
   'room:leave': z.object({}),
@@ -87,6 +103,20 @@ export interface SeatLook {
   hat: HatColorId;
 }
 
+/** Where the party's truck is on the map (set by the host's `room:drive`). */
+export interface TruckView {
+  /** Road position in pad units; a whole number when the truck is at a level's pad. */
+  at: number;
+  /** The level whose pad the truck is driving to or parked at, or null for a spot between pads. */
+  levelId: string | null;
+}
+
+/** A guest's suggested level, shown to the host on the map. */
+export interface SuggestionView {
+  seat: number;
+  levelId: string;
+}
+
 export interface RoomView {
   code: string;
   hostSeat: number;
@@ -94,6 +124,10 @@ export interface RoomView {
   players: PublicPlayer[];
   /** The level the host has highlighted on the map right now, if any. Optional for older clients. */
   browsing?: string | null;
+  /** The party's truck on the map; null until the host first drives. Optional for older clients. */
+  truck?: TruckView | null;
+  /** Level suggestions from guests (at most one per seat), cleared when a level starts. Optional for older clients. */
+  suggestions?: SuggestionView[];
 }
 
 /** Why a party ended: the host closed it, or nobody came back within the reconnect window. */
@@ -109,7 +143,8 @@ export type ErrorCode =
   | 'notReady'
   | 'notInRoom'
   | 'alreadyPlaying'
-  | 'unknownLevel';
+  | 'unknownLevel'
+  | 'notGuest';
 
 /**
  * Server to client payloads, keyed by event name. Not validated with Zod on the server (it

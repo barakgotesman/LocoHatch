@@ -1,17 +1,21 @@
 import { Canvas, useFrame } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import '../../rendering/threeConsole';
 import { useMemo, useRef } from 'react';
 import type * as THREE from 'three';
 import type { Progress } from '../../storage/progress';
 import { usePrefersReducedMotion } from '../../rendering/motion';
-import { Birds, Clouds, Tokens, Truck } from './mapActors';
-import type { RevealState } from './mapActors';
-import { CameraRig, FOV } from './mapCamera';
+import { LEVEL_ORDER } from '@loco/shared';
+import { Birds, Clouds, SuggestionPins, Tokens, Truck } from './mapActors';
+import type { PadSuggestion, RevealState } from './mapActors';
+import { CameraRig, DRAG_TAP_PX, FOV } from './mapCamera';
 import type { Focus } from './mapCamera';
-import { WATER_Y, buildRoad, buildSlots, heightAt } from './mapLayout';
+import { GROUND_MARGIN, SLOT_COUNT, WATER_Y, buildRoad, buildSlots, heightAt, padT } from './mapLayout';
 import type { MapSlot } from './mapLayout';
 import { GROUND, glowMat, groundMat, mapTime, propMat, roadMat, waterMat, waterTexture } from './mapMaterials';
 import { SUN_OFFSET, shadowMesh } from './mapShadows';
+import { MAX_TAP_DISTANCE, SAMPLES_PER_PAD, nearestRoadPosition, padOf, reachableCount, resolveTap } from './roadPath';
+import type { MapTarget, Point2 } from './roadPath';
 import { buildProps } from './props';
 import { buildSea } from './sea';
 import { buildCoast, buildRoad as buildRoadMesh } from './terrain';
@@ -43,12 +47,23 @@ export interface MapSceneProps {
   progress: Progress;
   /** Open level ids. */
   open: ReadonlySet<string>;
-  /** Level the truck should be at (it drives there when this changes). */
-  selected: string;
-  /** A tap on an open pad. */
-  onSelect: (levelId: string) => void;
-  /** The truck reached the selected pad (or started on it). */
-  onArrive?: (levelId: string) => void;
+  /** Where the truck should be: a pad or a spot on the road (it drives there when this changes). */
+  target: MapTarget;
+  /**
+   * What a tap does. 'drive': taps on open pads and on the road send the truck there. 'suggest':
+   * the truck is not ours to move (a party guest); taps on open pads suggest that level instead.
+   */
+  mode?: 'drive' | 'suggest';
+  /** The player asked the truck to go here (mode 'drive'). */
+  onGo: (target: MapTarget) => void;
+  /** The player tapped an open pad (mode 'suggest'). */
+  onSuggest?: (levelId: string) => void;
+  /** A tap landed on a locked pad or beyond the open road (for a buzz). */
+  onDenied?: () => void;
+  /** Suggestion pins to draw over pads. */
+  suggestions?: readonly PadSuggestion[];
+  /** The truck reached its position (or started on it). */
+  onArrive?: (at: number) => void;
   /** Level whose clouds should blow away now (just unlocked). */
   revealLevelId?: string | null;
   /** The reveal animation finished. */
@@ -101,28 +116,60 @@ function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.Catmu
  * The map scene.
  * @param props - see MapSceneProps
  */
-export function MapScene({ progress, open, selected, onSelect, onArrive, revealLevelId = null, onRevealDone }: MapSceneProps) {
+export function MapScene({ progress, open, target, mode = 'drive', onGo, onSuggest, onDenied, suggestions = [], onArrive, revealLevelId = null, onRevealDone }: MapSceneProps) {
   const slots = useMemo(buildSlots, []);
   const curve = useMemo(() => buildRoad(slots), [slots]);
   const shakes = useRef(new Map<number, number>());
   const reveal = useRef<RevealState>({ index: -1, p: 0, done: false });
   const clock = useRef<THREE.Clock | null>(null);
   const light = useRef<THREE.DirectionalLight>(null);
-  const targetIndex = Math.max(0, slots.findIndex((s) => s.levelId === selected));
-  const focus = useRef<Focus>({ z: slots[targetIndex]!.pos.z, manual: false });
+  const focus = useRef<Focus>({ z: curve.getPoint(padT(target.at)).z, manual: false });
   const revealIndex = revealLevelId ? slots.findIndex((s) => s.levelId === revealLevelId) : -1;
   const covered = useMemo(
     () => slots.filter((s) => s.levelId === null || !open.has(s.levelId) || s.index === revealIndex).map((s) => s.index),
     [slots, open, revealIndex],
   );
 
+  const reachable = useMemo(() => reachableCount(LEVEL_ORDER, open), [open]);
+  /** Road points at evenly spaced positions, for turning a ground tap into a road position. */
+  const samples = useMemo(() => {
+    const out: Point2[] = [];
+    const n = (SLOT_COUNT - 1) * SAMPLES_PER_PAD;
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPoint(i / n);
+      out.push({ x: p.x, z: p.z });
+    }
+    return out;
+  }, [curve]);
+
+  /** Locked: shake that pad's lock and let the owner buzz. */
+  const deny = (slot: number): void => {
+    shakes.current.set(slot, clock.current?.elapsedTime ?? 0);
+    onDenied?.();
+  };
+
   const onPad = (slot: MapSlot) => {
     if (slot.levelId !== null && open.has(slot.levelId) && slot.index !== revealIndex) {
-      onSelect(slot.levelId);
+      if (mode === 'suggest') onSuggest?.(slot.levelId);
+      else onGo({ at: slot.index, levelId: slot.levelId });
       return;
     }
-    shakes.current.set(slot.index, clock.current?.elapsedTime ?? 0);
+    deny(slot.index);
   };
+
+  /** A tap on bare ground: drive to the nearest spot of the road if it is close enough and open. */
+  const onGround = (e: ThreeEvent<MouseEvent>) => {
+    // r3f reports how far the pointer travelled since pointerdown; a drag is not a tap.
+    if (e.delta > DRAG_TAP_PX || mode !== 'drive' || revealIndex >= 0) return;
+    const hit = nearestRoadPosition(samples, SAMPLES_PER_PAD, { x: e.point.x, z: e.point.z });
+    if (!hit || hit.distance > MAX_TAP_DISTANCE) return;
+    const outcome = resolveTap(hit.at, LEVEL_ORDER, reachable, SLOT_COUNT);
+    if (outcome.kind === 'locked') deny(outcome.slot);
+    else onGo(outcome.target);
+  };
+
+  const parkedLevel = padOf(target);
+  const groundDepth = slots[0]!.pos.z - slots[slots.length - 1]!.pos.z + 2 * GROUND_MARGIN;
 
   return (
     <div className="absolute inset-0">
@@ -145,8 +192,13 @@ export function MapScene({ progress, open, selected, onSelect, onArrive, revealL
         <CameraRig focus={focus} minZ={slots[slots.length - 1]!.pos.z} maxZ={slots[0]!.pos.z} light={light} />
         <World slots={slots} curve={curve} />
         <Clouds slots={slots} covered={covered} revealIndex={revealIndex} reveal={reveal} shakes={shakes} onRevealDone={onRevealDone} />
-        <Tokens slots={slots} open={open} progress={progress} selected={selected} onPad={onPad} shakes={shakes} reveal={reveal} />
-        <Truck curve={curve} targetIndex={targetIndex} focus={focus} lift={(z) => heightAt(slots, z)} onArrive={(i) => slots[i]?.levelId && onArrive?.(slots[i]!.levelId!)} />
+        {/* Invisible ground that catches taps on the road and the verges (pads and props sit above it). */}
+        <mesh position={[0, 0.05, slots[0]!.pos.z - groundDepth / 2 + GROUND_MARGIN]} rotation-x={-Math.PI / 2} visible={false} onClick={onGround}>
+          <planeGeometry args={[40, groundDepth]} />
+        </mesh>
+        <Tokens slots={slots} open={open} progress={progress} selected={parkedLevel} onPad={onPad} shakes={shakes} reveal={reveal} />
+        <SuggestionPins slots={slots} suggestions={suggestions} />
+        <Truck curve={curve} at={target.at} focus={focus} lift={(z) => heightAt(slots, z)} onArrive={(at) => onArrive?.(at)} />
         <Birds focus={focus} />
       </Canvas>
       {/* A soft vignette pulls the eye to the road and calms the corners. */}

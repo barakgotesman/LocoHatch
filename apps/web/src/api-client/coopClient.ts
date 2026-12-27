@@ -121,6 +121,19 @@ export class CoopClient {
     this.send('room:browse', { levelId });
   }
 
+  /**
+   * @param at - road position in pad units (host only)
+   * @param levelId - the level whose pad it is, or null for a spot between pads
+   */
+  drive(at: number, levelId: string | null): void {
+    this.send('room:drive', { at, levelId });
+  }
+
+  /** @param levelId - the level a guest suggests to the host, or null to withdraw it */
+  suggest(levelId: string | null): void {
+    this.send('room:suggest', { levelId });
+  }
+
   /** End the party for everyone (host only). */
   closeRoom(): void {
     this.send('room:close', {});

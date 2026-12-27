@@ -22,6 +22,10 @@ interface RawSocket {
 /** How often seats and rooms are checked for expiry. */
 const SWEEP_MS = 5_000;
 
+/** Extra budget for map messages (room:drive, room:suggest): a burst of taps, then a few per second. */
+const MAP_BURST = 8;
+const MAP_PER_SECOND = 4;
+
 export interface SocketDeps {
   rooms: RoomService;
   now: () => number;
@@ -133,6 +137,8 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       return;
     }
     const limiter = new RateLimiter(deps.now);
+    // Map messages come from taps and re-broadcast the whole room, so they get a tighter budget on top of the general one.
+    const mapLimiter = new RateLimiter(deps.now, MAP_BURST, MAP_PER_SECOND);
     const fail = (code: ErrorCode): void => {
       socket.emit('error', { code });
     };
@@ -224,6 +230,23 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       // Same check as room:start: only real level ids reach the room state everyone receives.
       if (levelId !== null && !Object.hasOwn(LEVELS, levelId)) return fail('unknownLevel');
       const r = rooms.browse(socket.id, levelId);
+      if (!r.ok) return fail(r.code);
+      broadcast(r.room);
+    });
+
+    on('room:drive', ({ at, levelId }) => {
+      if (!mapLimiter.take()) return fail('rateLimited');
+      // Only real level ids reach the room state everyone receives.
+      if (levelId !== null && !Object.hasOwn(LEVELS, levelId)) return fail('unknownLevel');
+      const r = rooms.drive(socket.id, at, levelId);
+      if (!r.ok) return fail(r.code);
+      broadcast(r.room);
+    });
+
+    on('room:suggest', ({ levelId }) => {
+      if (!mapLimiter.take()) return fail('rateLimited');
+      if (levelId !== null && !Object.hasOwn(LEVELS, levelId)) return fail('unknownLevel');
+      const r = rooms.suggest(socket.id, levelId);
       if (!r.ok) return fail(r.code);
       broadcast(r.room);
     });

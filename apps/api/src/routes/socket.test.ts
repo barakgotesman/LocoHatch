@@ -193,4 +193,65 @@ describe('co-op over real sockets', () => {
     a.emit('room:leave', {});
     expect(await reseated).toEqual({ code, seat: 0 });
   });
+
+  it('host drives the truck for everyone, guests suggest, a late joiner sees both, and a start clears suggestions', async () => {
+    const a = await phone();
+    const b = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa' });
+    const { code } = await created;
+    b.emit('room:join', { code, color: 'blue', token: 'token-bbbb' });
+    await next(a, 'room:state', (r) => r.players.length === 2);
+
+    // A guest cannot drive; the host can, and the guest sees the truck move.
+    const notHost = next(b, 'error');
+    b.emit('room:drive', { at: 1, levelId: null });
+    expect(await notHost).toEqual({ code: 'notHost' });
+    const moved = next(b, 'room:state', (r) => r.truck?.levelId === '2');
+    a.emit('room:drive', { at: 0, levelId: '2' });
+    expect((await moved).truck).toEqual({ at: 1, levelId: '2' });
+
+    // A guest suggests; the host sees who. The host cannot suggest.
+    const suggested = next(a, 'room:state', (r) => (r.suggestions?.length ?? 0) === 1);
+    b.emit('room:suggest', { levelId: '3' });
+    expect((await suggested).suggestions).toEqual([{ seat: 1, levelId: '3' }]);
+    const notGuest = next(a, 'error');
+    a.emit('room:suggest', { levelId: '3' });
+    expect(await notGuest).toEqual({ code: 'notGuest' });
+
+    // Garbage never reaches the room.
+    const bad = next(a, 'error');
+    (a as unknown as { emit(e: string, p: unknown): void }).emit('room:drive', { at: 'far', levelId: null });
+    expect(await bad).toEqual({ code: 'invalid' });
+    const unknown = next(a, 'error');
+    a.emit('room:drive', { at: 0, levelId: 'constructor' });
+    expect(await unknown).toEqual({ code: 'unknownLevel' });
+
+    // A third phone joining late gets the truck and the suggestions in its first room:state.
+    const c = await phone();
+    const first = next(c, 'room:state');
+    c.emit('room:join', { code, color: 'green', token: 'token-cccc' });
+    expect(await first).toMatchObject({ truck: { at: 1, levelId: '2' }, suggestions: [{ seat: 1, levelId: '3' }] });
+
+    // Starting a level clears the suggestions.
+    const started = next(b, 'room:state', (r) => r.phase === 'playing');
+    a.emit('room:start', { levelId: '2' });
+    expect((await started).suggestions).toEqual([]);
+  });
+
+  it('rate-limits map messages separately from the general budget', async () => {
+    // A frozen clock: no tokens ever refill, so the burst allowance is the whole budget.
+    stop();
+    await close();
+    await boot({ now: () => 1_000 });
+    const a = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa' });
+    await created;
+    const errors: string[] = [];
+    (a as unknown as { on(e: string, f: (p: { code: string }) => void): void }).on('error', (e) => errors.push(e.code));
+    for (let i = 0; i < 10; i++) a.emit('room:drive', { at: 0, levelId: '1' });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(errors).toEqual(['rateLimited', 'rateLimited']);
+  });
 });

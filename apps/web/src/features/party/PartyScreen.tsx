@@ -62,7 +62,7 @@ function ConfirmButton({ label, armedLabel, glyph, onConfirm }: { label: string;
  * pick a level on the map); guests wait, can tick ready (optional) and see the level the host is
  * looking at. It shows server state only and never owns the connection: leaving this screen keeps
  * the party open.
- * @param props.onPlay - host: go to the map to pick the level
+ * @param props.onPlay - go to the map: the host picks the level there, a guest watches the truck and suggests levels
  * @param props.onExit - back to Home (the party stays)
  */
 export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: () => void }) {
@@ -243,6 +243,8 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
                       </Button>
                     </div>
                     <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
+                    {/* The guest sees the host's truck on the map and can suggest levels by tapping them. */}
+                    <IconButton icon="map" tone="sea" diameter={64} aria-label="Map" onClick={onPlay} />
                   </div>
                 </div>
               )}

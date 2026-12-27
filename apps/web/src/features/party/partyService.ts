@@ -1,6 +1,7 @@
 import { DEFAULT_LOOK } from '@loco/shared';
 import type { ChefColor, ChefLook, ErrorCode, RoomView, ServerMessages } from '@loco/shared';
 import type { CoopClient } from '../../api-client/coopClient';
+import type { MapTarget } from '../map/roadPath';
 import { RemoteHost } from '../play/remoteHost';
 import { usePartyStore } from './partyStore';
 import type { PartyState } from './partyStore';
@@ -8,7 +9,7 @@ import type { PartyState } from './partyStore';
 /** The slice of CoopClient the party needs, so tests can stand in for the socket. */
 export type PartyTransport = Pick<
   CoopClient,
-  'on' | 'onConnection' | 'intent' | 'create' | 'join' | 'ready' | 'color' | 'skin' | 'start' | 'browse' | 'closeRoom' | 'leave' | 'close'
+  'on' | 'onConnection' | 'intent' | 'create' | 'join' | 'ready' | 'color' | 'skin' | 'start' | 'browse' | 'drive' | 'suggest' | 'closeRoom' | 'leave' | 'close'
 >;
 
 /** What game:start carries. */
@@ -29,6 +30,8 @@ let unsubscribe: (() => void)[] = [];
 /** Whether this phone was the host at the last room:state, to spot a promotion. */
 let wasHost = false;
 let lastBrowse: string | null | undefined;
+/** Last truck position sent, so a repeat tap on the same spot is not re-sent. */
+let lastDrive: string | undefined;
 let startLockedUntil = 0;
 let errorTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -130,6 +133,7 @@ function detach(): void {
 function reset(notice: PartyState['notice'] = null): void {
   wasHost = false;
   lastBrowse = undefined;
+  lastDrive = undefined;
   startLockedUntil = 0;
   patch({ room: null, seat: null, rejoining: false, busy: false, notice });
 }
@@ -244,6 +248,26 @@ export function browseLevel(levelId: string | null): void {
 }
 
 /**
+ * Host: drive the party's truck on the map. Every phone sees it move. Repeats are not sent.
+ * @param target - road position in pad units and the level when it is a pad
+ */
+export function driveTruck(target: MapTarget): void {
+  const key = `${target.at}|${target.levelId}`;
+  if (!client || lastDrive === key) return;
+  lastDrive = key;
+  client.drive(target.at, target.levelId);
+}
+
+/**
+ * Guest: suggest a level to the host; the host sees a marker on that level. Only the server
+ * decides whether it counts.
+ * @param levelId - the level, or null to withdraw the suggestion
+ */
+export function suggestLevel(levelId: string | null): void {
+  client?.suggest(levelId);
+}
+
+/**
  * Build the game host for a level the server started. The seat was told to this phone just
  * before game:start.
  * @param start - the game:start payload
@@ -288,4 +312,5 @@ export const PARTY_ERROR_TEXT: Record<ErrorCode, string> = {
   notInRoom: 'Not in a party',
   alreadyPlaying: 'Game in progress',
   unknownLevel: 'Unknown level',
+  notGuest: 'Host drives',
 };

@@ -13,6 +13,8 @@ Socket.IO messages between phones and the server. Every client message is valida
 | `room:skin` | `{ skin, hat? }` | Cosmetic chef skin and hat colour. Lobby only. Not unique: several players may wear the same skin. A missing `hat` becomes the skin's default. |
 | `room:start` | `{ levelId }` | Host only (`notHost`). Starts the level for everyone seated; `unknownLevel` if the id is not a real level. |
 | `room:browse` | `{ levelId \| null }` | Host only, lobby only. The level highlighted on the host's map; shown to guests as a live preview in `room:state.browsing`. Cleared on start. |
+| `room:drive` | `{ at, levelId | null }` | Host only, lobby only. Drives the party's truck on the map. `at` is a road position in pad units (0 = first level's pad; fractions lie between pads); with a `levelId` the server uses that pad's exact position. `unknownLevel` for a bad id or a position past the last level. |
+| `room:suggest` | `{ levelId | null }` | Guests only (`notGuest` for the host), lobby only. Suggests a level to the host; null withdraws. One suggestion per player. |
 | `room:close` | `{}` | Host only. Ends the party for everyone. |
 | `room:leave` | `{}` | |
 | `game:intent` | tapStation / tapFloor / clearQueue / dash | The chef index is filled in by the server. |
@@ -26,14 +28,14 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `room:state` | `{ code, hostSeat, phase, browsing?, players[] }` | Each player: `seat, color, skin, hat, ready, connected`. Never tokens. |
+| `room:state` | `{ code, hostSeat, phase, browsing?, truck?, suggestions?, players[] }` | Each player: `seat, color, skin, hat, ready, connected`. Never tokens. `truck = { at, levelId | null }` (null until the host first drives); `suggestions = [{ seat, levelId }]`. |
 | `room:joined` | `{ code, seat }` | To one socket. |
 | `room:closed` | `{ reason: 'host' \| 'expired' }` | The party is gone; the socket has left the room. |
 | `game:start` | `{ levelId, seed, players, countdownMs, looks? }` | `looks[seat] = { color, skin, hat }` so every phone draws every chef. Also sent to a phone that rejoins mid-game. |
 | `game:snapshot` | `{ tick, state }` | Full engine state, 10 Hz. |
 | `game:events` | `{ tick, events }` | |
 | `game:emote` | `{ seat, emote }` | |
-| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`. |
+| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`. |
 
 ## Party lifecycle
 
@@ -42,3 +44,12 @@ Socket.IO messages between phones and the server. Every client message is valida
 - Host: if the host leaves, the next connected player becomes host. If the host's phone is offline for 10 s the role moves to a connected player; the old host returns as a guest. A host who leaves mid-game hands over at once.
 - Joining a room that is playing fails with `alreadyPlaying`. A full room fails with `roomFull`.
 - Seats whose reconnect window ran out during a game are freed when the game ends. A room with nobody connected is deleted after the 30 s window.
+
+## Map: shared truck and suggestions
+
+- The host's truck is the party's truck. The host sends `room:drive`; the server stores it on the room and every `room:state` carries it, so guests render the same truck, and a late joiner or reconnecting phone gets it in its first `room:state`. The truck survives levels: it stays where the host left it.
+- Guests cannot drive. Tapping a level on their map sends `room:suggest`; the server keeps one suggestion per player (on the player, so seat renumbering and leaving clean it up) and publishes them in `room:state.suggestions`. The host sees a pin per suggestion (chef colour and shape) and accepts by driving there and pressing Play. A promoted guest's own suggestion is hidden.
+- Suggestions are cleared when a level starts and when it ends. Both messages are lobby-only (`alreadyPlaying` otherwise).
+- Which levels are open is progress kept on each phone, so the server validates only that the level exists and the position is on the road; the host's map decides what it may drive to, and a host ignores pins on levels not open for them.
+- Rate limits: besides the general per-socket bucket, `room:drive` and `room:suggest` share a tighter bucket (burst 8, 4 per second).
+- Solo play never touches any of this: with no party the map is local only.
