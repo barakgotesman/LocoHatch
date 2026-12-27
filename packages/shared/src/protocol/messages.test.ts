@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClientMessages, IntentSchema, RoomCodeSchema, intentToCommand } from './messages.js';
+import { ClientMessages, IntentSchema, TicketViewSchema, RoomCodeSchema, intentToCommand } from './messages.js';
 
 describe('protocol', () => {
   it('accepts room codes case-insensitively and rejects confusable letters', () => {
@@ -58,5 +58,12 @@ describe('protocol', () => {
     expect(suggest.safeParse({}).success).toBe(false);
     // A client cannot name a seat: extra keys are stripped.
     expect(suggest.parse({ levelId: '2', seat: 0 })).toEqual({ levelId: '2' });
+  });
+
+  it('tickets validate with or without the optional customer field', () => {
+    const base = { id: 1, recipeId: 'burger', patienceTicks: 100, remainingTicks: 50 };
+    expect(TicketViewSchema.safeParse(base).success).toBe(true);
+    expect(TicketViewSchema.safeParse({ ...base, customer: { personaId: 'mrBen', kind: 'regular' } }).success).toBe(true);
+    expect(TicketViewSchema.safeParse({ ...base, customer: { personaId: 'x', kind: 'boss' } }).success).toBe(false);
   });
 });

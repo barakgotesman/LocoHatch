@@ -7,6 +7,7 @@ import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QU
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { nextFloat, nextInt } from './rng.js';
 import { starsFor } from './results.js';
+import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
 import type {
   Action,
   BlockReason,
@@ -17,6 +18,7 @@ import type {
   IngredientItem,
   StationState,
   StepResult,
+  Ticket,
 } from './types.js';
 
 /**
@@ -515,7 +517,9 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const tip = Math.round(SCORING.tipMax * (ticket.remainingTicks / ticket.patienceTicks) * (rush ? 2 : 1));
   const perfect = plate.items.filter((i) => i.perfect).length;
-  const points = (recipe.value + tip + perfect * SCORING.perfectBonus) * multiplier;
+  // Regulars and VIPs: extra tip from content tunables; 0 (and no state touched) for everyone else.
+  const bonusTip = customerBonusTip(s, ticket, tip);
+  const points = (recipe.value + tip + bonusTip + perfect * SCORING.perfectBonus) * multiplier;
 
   s.score += points;
   s.streak = inOrder ? s.streak + 1 : 0;
@@ -523,7 +527,8 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   s.stats.served += 1;
   s.tickets.splice(index, 1);
   chef.held = null;
-  events.push({ type: 'served', chef: chef.id, ticketId: ticket.id, points, tip, perfect, multiplier, inOrder });
+  events.push({ type: 'served', chef: chef.id, ticketId: ticket.id, points, tip: tip + bonusTip, perfect, multiplier, inOrder });
+  recordCustomerServed(s, ticket, bonusTip, events);
 }
 
 /**
@@ -539,6 +544,7 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
     s.streak = 0;
     s.stats.expired += 1;
     events.push({ type: 'ticketExpired', ticketId: gone.id });
+    recordCustomerLeft(gone, events);
   }
   s.tickets = left;
 
@@ -554,12 +560,24 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
     return;
   }
 
-  const recipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
-  const patienceTicks = Math.round(level.patienceSec * TICKS_PER_SEC);
-  const ticket = { id: s.nextTicketId, recipeId, patienceTicks, remainingTicks: patienceTicks };
+  const randomRecipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
+  // Regulars and VIPs: null (and no RNG drawn) unless the level enables them.
+  const pick = pickCustomer(s, level);
+  const recipeId = pick?.recipeId ?? randomRecipeId;
+  const patienceTicks = Math.round(level.patienceSec * (pick?.patienceMult ?? 1) * TICKS_PER_SEC);
+  const ticket: Ticket = {
+    id: s.nextTicketId,
+    recipeId,
+    patienceTicks,
+    remainingTicks: patienceTicks,
+    ...(pick ? { customer: pick.customer } : {}),
+  };
   s.nextTicketId += 1;
   s.tickets.push(ticket);
   events.push({ type: 'ticketNew', ticketId: ticket.id });
+  if (pick) {
+    events.push({ type: 'customerArrived', ticketId: ticket.id, personaId: pick.customer.personaId, kind: pick.customer.kind });
+  }
 
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;

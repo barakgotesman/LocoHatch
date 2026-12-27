@@ -33,6 +33,25 @@ const HatSchema = z.enum(HAT_COLOR_IDS);
 /** A tile coordinate from a tap. Bounded so a hostile client cannot send huge numbers. */
 const TileSchema = z.object({ x: z.number().finite().min(-1).max(64), y: z.number().finite().min(-1).max(64) });
 
+/**
+ * Who is at the hatch for an order from a regular or a VIP (engine `Ticket.customer`). Optional on
+ * the ticket, so snapshots and event payloads from levels without regulars stay valid unchanged.
+ */
+export const CustomerRefSchema = z.object({
+  personaId: z.string().min(1).max(40),
+  kind: z.enum(['regular', 'vip']),
+});
+export type CustomerRefMessage = z.infer<typeof CustomerRefSchema>;
+
+/** The ticket shape as seen on the wire; `customer` is optional so old tickets still validate. */
+export const TicketViewSchema = z.object({
+  id: z.number().int(),
+  recipeId: z.string().min(1).max(40),
+  patienceTicks: z.number().int(),
+  remainingTicks: z.number().int(),
+  customer: CustomerRefSchema.optional(),
+});
+
 /** Opaque id the client keeps to reclaim its seat after a dropped connection. */
 const PlayerTokenSchema = z.string().min(8).max(64);
 

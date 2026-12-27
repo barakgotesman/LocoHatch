@@ -73,6 +73,66 @@ export interface LevelDef {
   maxOpenTickets: number;
   /** Score needed for 1, 2 and 3 stars. */
   starScores: [number, number, number];
+  /** Regulars and VIPs. Absent on every level that does not use them (the engine then does nothing extra). */
+  regulars?: RegularsConfig;
+}
+
+/** VIP rules of a level. A VIP is a rare, impatient, big-tipping customer. */
+export interface VipConfig {
+  /** Persona ids (see VIP_PERSONAS) that may show up. */
+  personas: string[];
+  /** Chance, per spawned order, that it is a VIP. 0 to 1. */
+  chance: number;
+  /** At most this many VIPs over the whole level. Omit for no cap. At most one is ever open at a time. */
+  maxPerLevel?: number;
+  /** Multiplier on the level's patience for a VIP. Below 1 means a shorter fuse. */
+  patienceMult: number;
+}
+
+/** Regulars and VIPs of one level. Enabled by being present, never by a level number. */
+export interface RegularsConfig {
+  /** Persona ids (see REGULAR_PERSONAS) that may show up. Each favourite must be in the level's recipes. */
+  regulars: string[];
+  /** Chance, per spawned order, that it is a regular's favourite. 0 to 1. */
+  regularChance: number;
+  /** Optional VIPs. */
+  vip?: VipConfig;
+}
+
+/** A returning customer with a favourite order. Pure data for the future renderer and UI. */
+export interface RegularPersonaDef {
+  id: string;
+  name: string;
+  /** Look id for the renderer (plain data; no art exists yet). */
+  look: string;
+  /** The dish this regular always orders. */
+  favouriteRecipeId: string;
+}
+
+/** A rare big-tipper. Orders any recipe of the level. */
+export interface VipPersonaDef {
+  id: string;
+  name: string;
+  /** Look id for the renderer (plain data; no art exists yet). */
+  look: string;
+}
+
+/** One loyalty tier: once a regular has been served this many times, they tip a little more. */
+export interface LoyaltyTier {
+  /** Times served well earlier in the run needed to reach this tier. */
+  minServed: number;
+  /** Added to the regular tip multiplier. */
+  extraTipMult: number;
+}
+
+/** Tunables of regulars and VIPs, shared by every level. */
+export interface RegularsTuning {
+  /** A regular's tip is the normal tip times this (1.5 adds half the tip as a bonus). At least 1. */
+  regularTipMult: number;
+  /** Loyalty tiers, ascending by minServed. The highest reached applies. */
+  loyaltyTiers: LoyaltyTier[];
+  /** A VIP's tip is the normal tip times this. */
+  vipTipMult: number;
 }
 
 /** Scoring tunables, shared by every level for now. */
