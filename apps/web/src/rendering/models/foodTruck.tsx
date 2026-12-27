@@ -241,11 +241,11 @@ let sharedMaterials: { body: THREE.MeshStandardMaterial; chrome: THREE.MeshStand
 
 /**
  * Glass with a fresnel rim (edges are more opaque and brighter, centres see-through), a slight
- * tint and two soft diagonal sky streaks, all computed in the shader: no textures.
+ * tint and two wide, soft diagonal sky streaks (thin ones shimmer as the camera drifts), all computed in the shader: no textures.
  * @returns the glass material
  */
 function makeGlassMaterial(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#CFEFF6', roughness: 0.04, metalness: 0.25, transparent: true, opacity: 0.14, depthWrite: false, emissive: '#9FDCEB', emissiveIntensity: 0.04 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: '#CFEFF6', roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.14, depthWrite: false, emissive: '#9FDCEB', emissiveIntensity: 0.04 });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGlassLocal;')
@@ -257,9 +257,9 @@ function makeGlassMaterial(): THREE.MeshStandardMaterial {
         `#include <opaque_fragment>
 float glassFres = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
 float glassS = (vGlassLocal.x + vGlassLocal.z) * 0.7 + vGlassLocal.y * 1.5;
-float glassStreak = smoothstep(0.07, 0.0, abs(fract(glassS * 0.9) - 0.5)) * 0.6 + smoothstep(0.03, 0.0, abs(fract(glassS * 0.9 + 0.31) - 0.5)) * 0.4;
-gl_FragColor.rgb += vec3(0.85, 0.96, 1.0) * (glassFres * 0.5 + glassStreak * 0.4);
-gl_FragColor.a = clamp(gl_FragColor.a + glassFres * 0.4 + glassStreak * 0.3, 0.0, 0.8);`,
+float glassStreak = smoothstep(0.2, 0.0, abs(fract(glassS * 0.9) - 0.5)) * 0.6 + smoothstep(0.12, 0.0, abs(fract(glassS * 0.9 + 0.31) - 0.5)) * 0.4;
+gl_FragColor.rgb += vec3(0.85, 0.96, 1.0) * (glassFres * 0.35 + glassStreak * 0.22);
+gl_FragColor.a = clamp(gl_FragColor.a + glassFres * 0.3 + glassStreak * 0.15, 0.0, 0.7);`,
       );
   };
   return m;
@@ -327,7 +327,8 @@ export function FoodTruck({ lite = false, drive, reduced, children }: { lite?: b
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     const driving = !!drive?.current;
-    if (!reduced) glow.beacon.opacity = Math.sin(t * GLOW.beacon.blinkHz * Math.PI * 2) > 0 ? GLOW.beacon.highOpacity : GLOW.beacon.lowOpacity;
+    // A smooth pulse, not an on/off step: a hard strobe on a small bright sprite reads as flicker.
+    if (!reduced) glow.beacon.opacity = GLOW.beacon.lowOpacity + (GLOW.beacon.highOpacity - GLOW.beacon.lowOpacity) * (0.5 + 0.5 * Math.sin(t * GLOW.beacon.blinkHz * Math.PI * 2));
     const goal = driving ? GLOW.pool.opacity : 0;
     glow.pool.opacity = reduced ? goal : THREE.MathUtils.damp(glow.pool.opacity, goal, GLOW.pool.easeRate, Math.min(delta, 0.05));
     if (pool.current) pool.current.visible = glow.pool.opacity > 0.01;
