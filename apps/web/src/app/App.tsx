@@ -1,6 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import type { RemoteHost } from '../features/play/remoteHost';
+import { PartyBubble } from '../features/party/PartyBubble';
+import { PartyNotices } from '../features/party/PartyNotices';
+import { leaveParty, makeRemoteHost, setGameStartHandler, startLevel } from '../features/party/partyService';
+import type { GameStart } from '../features/party/partyService';
+import { selectIsHost, usePartyStore } from '../features/party/partyStore';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
 import { loadMotion } from '../components';
@@ -18,8 +23,8 @@ setSoundOn(loadProgress().settings.sound);
  */
 const loadPlay = () => import('../features/play/PlayScreen');
 const loadMap = () => import('../features/map/MapScreen');
-const loadLobby = () => import('../features/lobby/LobbyScreen');
-const LobbyScreen = lazy(async () => ({ default: (await loadLobby()).LobbyScreen }));
+const loadParty = () => import('../features/party/PartyScreen');
+const PartyScreen = lazy(async () => ({ default: (await loadParty()).PartyScreen }));
 const PlayScreen = lazy(async () => ({ default: (await loadPlay()).PlayScreen }));
 const MapScreen = lazy(async () => ({ default: (await loadMap()).MapScreen }));
 
@@ -38,9 +43,17 @@ type Screen =
   | { kind: 'map'; reveal: string | null }
   /** openBefore: open levels when the run started, to spot a new unlock afterwards. */
   | { kind: 'play'; levelId: string; openBefore: ReadonlySet<string> }
-  | { kind: 'lobby' }
-  /** A co-op level run by the server; leaving closes its connection and goes Home. */
-  | { kind: 'coop'; host: RemoteHost };
+  /** Together: the party (create, join, seats, waiting). The party outlives this screen. */
+  | { kind: 'party' }
+  /** A co-op level run by the server. `run` tells one game from the next so results never carry over. */
+  | { kind: 'coop'; host: RemoteHost; run: number };
+
+/** Counts co-op games started on this phone, to key the play screen. */
+let coopRuns = 0;
+
+/** How often and how long a server-started level waits for a screen change already under way. */
+const START_RETRY_MS = 100;
+const START_RETRIES = 30;
 
 /**
  * First screen. Dev builds accept `?level=N` to open level N straight away, for testing a level
@@ -58,6 +71,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const wipe = useRef<WipeHandle>(null);
   const changing = useRef(false);
+  const current = useRef(screen);
+  current.current = screen;
 
   /**
    * Change screen behind the wipe: bands sweep in, the screen is swapped while they hold, then
@@ -78,6 +93,37 @@ export function App() {
     })();
   };
 
+  // A co-op game stops listening to the server when its screen goes away; the party connection stays.
+  useEffect(() => {
+    return () => {
+      if (screen.kind === 'coop') screen.host.dispose();
+    };
+  }, [screen]);
+
+  // The host starts a level from the map: every phone in the party goes into it, from any screen.
+  useEffect(() => {
+    const enter = (start: GameStart, tries = 0): void => {
+      const now = current.current;
+      // A phone that rejoined the game it is already in gets the same game:start again: ignore it.
+      if (now.kind === 'coop' && now.host.seed === start.seed && now.host.level.id === start.levelId) return;
+      if (changing.current) {
+        if (tries < START_RETRIES) setTimeout(() => enter(start, tries + 1), START_RETRY_MS);
+        return;
+      }
+      const host = makeRemoteHost(start);
+      if (host) go({ kind: 'coop', host, run: ++coopRuns });
+    };
+    setGameStartHandler((start) => enter(start));
+    return () => setGameStartHandler(null);
+    // `go` only touches refs and setScreen, so it is stable for this purpose.
+  }, []);
+
+  // The party vanished under a running game (host closed it, or the server lost it): back Home.
+  const hasParty = usePartyStore((s) => s.room !== null);
+  useEffect(() => {
+    if (!hasParty && screen.kind === 'coop') go({ kind: 'home' });
+  }, [hasParty, screen.kind]);
+
   useEffect(() => {
     // The animation library is not part of the first load; fetch it as soon as the app is up.
     void loadMotion();
@@ -92,17 +138,23 @@ export function App() {
   const view = () => {
     switch (screen.kind) {
       case 'home':
-        return <HomeScreen onPlay={() => go({ kind: 'map', reveal: null })} onCoop={() => go({ kind: 'lobby' })} />;
-      case 'lobby':
-        return <LobbyScreen onStart={(host) => go({ kind: 'coop', host })} onExit={() => go({ kind: 'home' })} />;
+        return <HomeScreen onPlay={() => go({ kind: 'map', reveal: null })} onCoop={() => go({ kind: 'party' })} />;
+      case 'party':
+        return <PartyScreen onPlay={() => go({ kind: 'map', reveal: null })} onExit={() => go({ kind: 'home' })} />;
       case 'coop':
         return (
           <PlayScreen
+            key={screen.run}
             levelId={screen.host.level.id}
             coopHost={screen.host}
+            // After the results the party carries on: the host picks the next level on the map, guests wait.
             onExit={() => {
-              // The lobby opens its own connection, so this game's one is closed rather than reused.
-              screen.host.close();
+              const p = usePartyStore.getState();
+              go(!p.room ? { kind: 'home' } : selectIsHost(p) ? { kind: 'map', reveal: null } : { kind: 'party' });
+            }}
+            // Leaving a running game also leaves the party; its chef stays put until the level ends.
+            onLeave={() => {
+              leaveParty();
               go({ kind: 'home' });
             }}
           />
@@ -112,7 +164,15 @@ export function App() {
           <MapScreen
             revealLevelId={screen.reveal}
             onHome={() => go({ kind: 'home' })}
-            onStart={(levelId) => go({ kind: 'play', levelId, openBefore: unlockedLevels(loadProgress()) })}
+            onStart={(levelId) => {
+              const p = usePartyStore.getState();
+              // In a party only the host starts, and the server starts it for everyone (game:start brings us in).
+              if (p.room) {
+                if (selectIsHost(p)) startLevel(levelId);
+                return;
+              }
+              go({ kind: 'play', levelId, openBefore: unlockedLevels(loadProgress()) });
+            }}
           />
         );
       case 'play':
@@ -128,6 +188,9 @@ export function App() {
   return (
     <div className="relative h-full overflow-hidden">
       <Suspense fallback={<Loading />}>{view()}</Suspense>
+      {screen.kind === 'home' && <PartyBubble onOpen={() => go({ kind: 'party' })} top="calc(env(safe-area-inset-top) + 76px)" />}
+      {screen.kind === 'map' && <PartyBubble onOpen={() => go({ kind: 'party' })} top="calc(env(safe-area-inset-top) + 12px)" />}
+      <PartyNotices onPartyScreen={screen.kind === 'party'} />
       <ScreenWipe ref={wipe} />
     </div>
   );

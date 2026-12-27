@@ -3,6 +3,9 @@ import { LEVEL_ORDER } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
 import { IconButton } from '../../components';
 import { StartCard } from './StartCard';
+import type { StartParty } from './StartCard';
+import { browseLevel } from '../party/partyService';
+import { selectIsHost, usePartyStore } from '../party/partyStore';
 import { playMusic, tapFeedback, unlockAudio } from '../../services/feedback';
 import { MapScene } from './MapScene';
 import { currentLevel, levelNumber, unlockedLevels } from './mapLayout';
@@ -36,6 +39,19 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
     return currentLevel(progress, open);
   });
   const [arrived, setArrived] = useState<string | null>(null);
+
+  // With a party open: the host starts for everyone, a guest only looks. The server enforces it too.
+  const hasParty = usePartyStore((s) => s.room !== null);
+  const isHost = usePartyStore(selectIsHost);
+  const partySize = usePartyStore((s) => s.room?.players.length ?? 0);
+  const party: StartParty | undefined = !hasParty ? undefined : isHost ? { role: 'host', size: partySize } : { role: 'guest' };
+  const hosting = hasParty && isHost;
+
+  // The host's highlighted level is shown live on the guests' waiting screen; cleared on leaving the map.
+  useEffect(() => {
+    if (hosting && !revealing) browseLevel(selected);
+  }, [hosting, revealing, selected]);
+  useEffect(() => () => browseLevel(null), []);
 
   // The menu loop carries on from Home, and comes back here after a level.
   useEffect(() => {
@@ -86,6 +102,7 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
           key={selected}
           level={levelNumber(selected)}
           stars={stars}
+          party={party}
           onStart={() => {
             // Audio may only start from a user gesture on mobile.
             unlockAudio();

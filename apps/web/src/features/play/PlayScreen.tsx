@@ -28,18 +28,21 @@ import { useHud } from './hudStore';
  * @param props.levelId - level to play
  * @param props.coopHost - a server-run game (co-op); omitted for solo
  * @param props.onRetry - start a fresh attempt
- * @param props.onExit - back to the home screen
+ * @param props.onExit - leave after the results
+ * @param props.onLeave - leave from the pause menu mid-game (co-op: also leaves the party); defaults to onExit
  */
 function PlayRun({
   levelId,
   coopHost,
   onRetry,
   onExit,
+  onLeave,
 }: {
   levelId: string;
   coopHost?: GameHost;
   onRetry: () => void;
   onExit: () => void;
+  onLeave?: () => void;
 }) {
   // The seed makes the order list repeatable in tests; solo play just picks a random one.
   const host = useMemo<GameHost>(() => coopHost ?? new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31), loadLook()), [levelId, coopHost]);
@@ -129,7 +132,7 @@ function PlayRun({
             setSoundOn(next);
             saveSoundSetting(next);
           }}
-          onHome={onExit}
+          onHome={onLeave ?? onExit}
         />
       )}
 
@@ -151,9 +154,10 @@ function PlayRun({
  * Play screen: owns the retry counter so each attempt gets a clean host.
  * @param props.levelId - level to play
  * @param props.coopHost - a server-run game (co-op); omitted for solo
- * @param props.onExit - back to home
+ * @param props.onExit - leave after the results
+ * @param props.onLeave - leave from the pause menu mid-game; defaults to onExit
  */
-export function PlayScreen({ levelId, coopHost, onExit }: { levelId: string; coopHost?: GameHost; onExit: () => void }) {
+export function PlayScreen({ levelId, coopHost, onExit, onLeave }: { levelId: string; coopHost?: GameHost; onExit: () => void; onLeave?: () => void }) {
   const [run, setRun] = useState(0);
   // Leaving play silences the level: its music and any grill or fryer loops still running.
   useEffect(
@@ -163,6 +167,6 @@ export function PlayScreen({ levelId, coopHost, onExit }: { levelId: string; coo
     },
     [],
   );
-  // In co-op, "again" means back to the lobby: the room starts the next level together.
-  return <PlayRun key={run} levelId={levelId} coopHost={coopHost} onRetry={coopHost ? onExit : () => setRun((r) => r + 1)} onExit={onExit} />;
+  // In co-op, "again" means back to the party: the host picks the next level and everyone starts it together.
+  return <PlayRun key={run} levelId={levelId} coopHost={coopHost} onRetry={coopHost ? onExit : () => setRun((r) => r + 1)} onExit={onExit} onLeave={onLeave} />;
 }

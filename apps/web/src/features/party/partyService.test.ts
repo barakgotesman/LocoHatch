@@ -1,0 +1,151 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RoomView, ServerMessages } from '@loco/shared';
+import { attach, browseLevel, closeParty, leaveParty, resetPartyForTests, setGameStartHandler, startLevel } from './partyService';
+import type { PartyTransport } from './partyService';
+import { partyCounts, selectIsHost, usePartyStore } from './partyStore';
+
+/** A stand-in for the socket: records what the party sends and lets a test play server messages. */
+function fakeTransport() {
+  const handlers = new Map<string, ((p: unknown) => void)[]>();
+  let connection: (up: boolean) => void = () => {};
+  const sent: [string, unknown?][] = [];
+  const transport = {
+    on: (event: string, fn: (p: unknown) => void) => {
+      handlers.set(event, [...(handlers.get(event) ?? []), fn]);
+      return () => handlers.set(event, (handlers.get(event) ?? []).filter((h) => h !== fn));
+    },
+    onConnection: (fn: (up: boolean) => void) => {
+      connection = fn;
+      return () => {};
+    },
+    intent: () => {},
+    create: (...a: unknown[]) => sent.push(['create', a]),
+    join: (...a: unknown[]) => sent.push(['join', a]),
+    ready: (r: boolean) => sent.push(['ready', r]),
+    color: (c: string) => sent.push(['color', c]),
+    skin: (l: unknown) => sent.push(['skin', l]),
+    start: (id: string) => sent.push(['start', id]),
+    browse: (id: string | null) => sent.push(['browse', id]),
+    closeRoom: () => sent.push(['closeRoom']),
+    leave: () => sent.push(['leave']),
+    close: () => sent.push(['close']),
+  } as unknown as PartyTransport;
+  /** Deliver a server message. */
+  const emit = <E extends keyof ServerMessages>(event: E, payload: ServerMessages[E]): void => {
+    for (const h of handlers.get(event) ?? []) h(payload);
+  };
+  return { transport, sent, emit, connect: (up: boolean) => connection(up) };
+}
+
+/**
+ * A room view with the given players.
+ * @param hostSeat - who hosts
+ * @param phase - lobby or playing
+ */
+function view(hostSeat = 0, phase: RoomView['phase'] = 'lobby'): RoomView {
+  return {
+    code: 'ABCD',
+    hostSeat,
+    phase,
+    browsing: null,
+    players: [
+      { seat: 0, color: 'red', skin: 'classic', hat: 'white', ready: false, connected: true },
+      { seat: 1, color: 'blue', skin: 'classic', hat: 'white', ready: true, connected: false },
+    ],
+  };
+}
+
+beforeEach(() => resetPartyForTests());
+
+describe('party service', () => {
+  it('keeps the party in the store and knows who hosts', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 0 });
+    f.emit('room:state', view(0));
+    const s = usePartyStore.getState();
+    expect(selectIsHost(s)).toBe(true);
+    expect(partyCounts(s.room!)).toEqual({ seated: 2, online: 1 });
+  });
+
+  it('tells a promoted guest once, and not the player who created the party', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 1 });
+    f.emit('room:state', view(0));
+    expect(usePartyStore.getState().notice).toBeNull();
+    f.emit('room:state', view(1));
+    expect(usePartyStore.getState().notice).toBe('youAreHost');
+  });
+
+  it('rejoins with the same seat after a drop and shows "rejoining" meanwhile', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 1 });
+    f.emit('room:state', view(0));
+    f.connect(false);
+    expect(usePartyStore.getState().rejoining).toBe(true);
+    f.connect(true);
+    expect(f.sent.at(-1)).toEqual(['join', ['ABCD', 'blue', { skin: 'classic', hat: 'white' }]]);
+    f.emit('room:state', view(0));
+    expect(usePartyStore.getState().rejoining).toBe(false);
+  });
+
+  it('clears the party when the host closes it or the server no longer knows it', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 1 });
+    f.emit('room:state', view(0));
+    f.emit('room:closed', { reason: 'host' });
+    expect(usePartyStore.getState()).toMatchObject({ room: null, seat: null, notice: 'closed' });
+
+    const g = fakeTransport();
+    attach(g.transport);
+    g.emit('room:joined', { code: 'ABCD', seat: 1 });
+    g.emit('room:state', view(0));
+    g.emit('error', { code: 'roomNotFound' });
+    expect(usePartyStore.getState()).toMatchObject({ room: null, notice: 'gone' });
+  });
+
+  it('hands game:start to the app, and starts a level only once per double tap', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    const handler = vi.fn();
+    setGameStartHandler(handler);
+    f.emit('game:start', { levelId: '1', seed: 3, players: 2, countdownMs: 0 });
+    expect(handler).toHaveBeenCalledOnce();
+
+    expect(startLevel('2')).toBe(true);
+    expect(startLevel('2')).toBe(false);
+    expect(f.sent.filter(([e]) => e === 'start')).toHaveLength(1);
+  });
+
+  it('sends the level the host is looking at once per change, and not a stale null after starting', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    browseLevel('1');
+    browseLevel('1');
+    browseLevel('2');
+    expect(f.sent.filter(([e]) => e === 'browse')).toEqual([['browse', '1'], ['browse', '2']]);
+    startLevel('2');
+    browseLevel(null);
+    expect(f.sent.filter(([e]) => e === 'browse')).toHaveLength(2);
+  });
+
+  it('leaving and closing tell the server and empty the store', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    f.emit('room:joined', { code: 'ABCD', seat: 0 });
+    f.emit('room:state', view(0));
+    closeParty();
+    expect(f.sent.map(([e]) => e)).toEqual(['closeRoom', 'close']);
+    expect(usePartyStore.getState().room).toBeNull();
+
+    const g = fakeTransport();
+    attach(g.transport);
+    g.emit('room:joined', { code: 'ABCD', seat: 1 });
+    g.emit('room:state', view(0));
+    leaveParty();
+    expect(g.sent.map(([e]) => e)).toEqual(['leave', 'close']);
+  });
+});

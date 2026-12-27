@@ -116,6 +116,16 @@ export class CoopClient {
     this.send('room:start', { levelId });
   }
 
+  /** @param levelId - the level highlighted on the host's map, or null when not browsing (host only) */
+  browse(levelId: string | null): void {
+    this.send('room:browse', { levelId });
+  }
+
+  /** End the party for everyone (host only). */
+  closeRoom(): void {
+    this.send('room:close', {});
+  }
+
   /** Leave the room. */
   leave(): void {
     this.send('room:leave', {});

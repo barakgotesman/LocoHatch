@@ -1,5 +1,8 @@
 import { useRef } from 'react';
-import { Card, IconButton, Stars, useMotion } from '../../components';
+import { Card, Icon, IconButton, Stars, useMotion } from '../../components';
+
+/** How the card relates to an open party: the host starts for everybody, guests only look. */
+export type StartParty = { role: 'host'; size: number } | { role: 'guest' };
 
 /**
  * The card for the level the truck is parked at: its number on a blue enamel house plate, the
@@ -7,8 +10,10 @@ import { Card, IconButton, Stars, useMotion } from '../../components';
  * @param props.level - level number as shown
  * @param props.stars - stars earned on it
  * @param props.onStart - start the level
+ * @param props.party - set while a party is open: the host's Play carries a party badge and starts
+ *   the level for everyone; a guest sees a read-only card, because the host decides
  */
-export function StartCard({ level, stars, onStart }: { level: number; stars: number; onStart: () => void }) {
+export function StartCard({ level, stars, onStart, party }: { level: number; stars: number; onStart: () => void; party?: StartParty }) {
   const ref = useRef<HTMLDivElement>(null);
   useMotion(ref, (gsap) => {
     gsap.from(ref.current, { yPercent: 120, duration: 0.55, ease: 'back.out(1.3)' });
@@ -24,8 +29,20 @@ export function StartCard({ level, stars, onStart }: { level: number; stars: num
           <div role="img" aria-label={`${stars} of 3 stars`}>
             <Stars earned={stars} size={36} />
           </div>
-          <div className="ml-auto">
-            <IconButton icon="play" tone="primary" diameter={76} aria-label="Start level" onClick={onStart} />
+          <div className="relative ml-auto">
+            {party?.role === 'guest' ? (
+              // Not disabled-grey: the hourglass says "wait" even to a player who cannot see the colour change.
+              <IconButton icon="hourglass" tone="navy" diameter={76} aria-label="Host decides" aria-disabled onClick={() => {}} />
+            ) : (
+              <IconButton icon="play" tone="primary" diameter={76} aria-label={party ? 'Start for the whole party' : 'Start level'} onClick={onStart} />
+            )}
+            {party?.role === 'host' && (
+              <span className="tag pointer-events-none absolute -top-2 -right-2 flex min-h-8 items-center gap-1 px-2 text-label font-black" aria-hidden>
+                <Icon name="together" className="size-5" />
+                {party.size}
+              </span>
+            )}
+            {party?.role === 'guest' && <Icon name="crown" className="pointer-events-none absolute -top-2 -right-1 size-6 text-gold" />}
           </div>
         </Card>
       </div>

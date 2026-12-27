@@ -31,6 +31,8 @@ function toIntent(command: Command): Intent {
  */
 export class RemoteHost implements GameHost {
   readonly level: LevelDef;
+  /** The server's seed for this game; tells a rejoin of the same game from a new one. */
+  readonly seed: number;
   /** What every seat looks like, from game:start (absent from an older server: default chefs). */
   readonly looks: readonly SeatLook[] | undefined;
   state: GameState;
@@ -46,16 +48,17 @@ export class RemoteHost implements GameHost {
   private readonly unsubscribe: (() => void)[] = [];
 
   /**
-   * @param client - connected co-op client
+   * @param client - the party connection (listens for snapshots, sends intents)
    * @param seat - chef this phone drives
    * @param start - the game:start payload
    */
   constructor(
-    private readonly client: CoopClient,
+    private readonly client: Pick<CoopClient, 'on' | 'intent'>,
     readonly seat: number,
     start: { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] },
   ) {
     this.looks = start.looks;
+    this.seed = start.seed;
     this.level = getLevel(start.levelId);
     // Same seed and player count as the server, so the first frame is right before any snapshot.
     this.state = createGame(start.levelId, start.seed, start.players);
@@ -114,15 +117,8 @@ export class RemoteHost implements GameHost {
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   }
 
-  /** Stop listening to the server (when leaving the play screen). */
+  /** Stop listening to the server (when leaving the play screen). The party connection stays open. */
   dispose(): void {
     for (const off of this.unsubscribe) off();
-  }
-
-  /** Leave the room for good: stop listening and close the connection this game was using. */
-  close(): void {
-    this.dispose();
-    this.client.leave();
-    this.client.close();
   }
 }
