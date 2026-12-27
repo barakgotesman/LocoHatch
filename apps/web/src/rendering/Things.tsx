@@ -1,8 +1,11 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import { getIngredient, TICKS_PER_SEC } from '@loco/shared';
 import type { Thing } from '@loco/shared';
 import { THING } from './ids';
 import { FoodMesh, PlateMesh, foodHeight } from './models/food';
+import { usePrefersReducedMotion } from './motion';
 import type { FoodItem } from './models/food';
 
 /**
@@ -51,7 +54,9 @@ const BAR_COLORS = {
   burnt: new THREE.MeshBasicMaterial({ color: '#FF3B3B' }),
   chop: new THREE.MeshBasicMaterial({ color: '#7CE38B' }),
 };
-const BAR_WIDTH = 0.84;
+const BAR_WIDTH = 1;
+/** Bar thickness: thick enough to read from the game camera on a phone and on a desktop window. */
+const BAR_HEIGHT = 0.16;
 
 /**
  * A progress bar floating above a station: dark track, colored fill, white tick marks.
@@ -62,19 +67,64 @@ const BAR_WIDTH = 0.84;
 function Bar({ frac, fill, ticks }: { frac: number; fill: THREE.Material; ticks: number[] }) {
   const f = Math.max(0.001, Math.min(1, frac));
   return (
-    <group position={[0, 0.95, 0.38]} raycast={() => null}>
-      <mesh geometry={unitBox} material={barBackMat} scale={[BAR_WIDTH + 0.04, 0.09, 0.1]} raycast={() => null} />
-      <mesh geometry={unitBox} material={fill} position={[-BAR_WIDTH / 2 + (BAR_WIDTH * f) / 2, 0.01, 0.01]} scale={[BAR_WIDTH * f, 0.07, 0.1]} raycast={() => null} />
+    <group position={[0, 1.0, 0.38]} raycast={() => null}>
+      <mesh geometry={unitBox} material={barBackMat} scale={[BAR_WIDTH + 0.06, BAR_HEIGHT + 0.04, 0.1]} raycast={() => null} />
+      <mesh geometry={unitBox} material={fill} position={[-BAR_WIDTH / 2 + (BAR_WIDTH * f) / 2, 0.01, 0.01]} scale={[BAR_WIDTH * f, BAR_HEIGHT, 0.1]} raycast={() => null} />
       {ticks.map((t) => (
-        <mesh key={t} geometry={unitBox} material={barTickMat} position={[-BAR_WIDTH / 2 + BAR_WIDTH * t, 0.04, 0.02]} scale={[0.04, 0.14, 0.12]} raycast={() => null} />
+        <mesh key={t} geometry={unitBox} material={barTickMat} position={[-BAR_WIDTH / 2 + BAR_WIDTH * t, 0.04, 0.02]} scale={[0.05, BAR_HEIGHT + 0.1, 0.12]} raycast={() => null} />
       ))}
     </group>
   );
 }
 
+// A flat arrow pointing down at food that is ready (or about to burn): the shape says "take me",
+// so the signal never depends on colour or sound alone. It is a plate tilted toward the game
+// camera (a pyramid would look like a plain square from above), with a dark backing for contrast.
+const ARROW_SHAPE = new THREE.Shape([
+  new THREE.Vector2(-0.14, 0.7),
+  new THREE.Vector2(0.14, 0.7),
+  new THREE.Vector2(0.14, 0.36),
+  new THREE.Vector2(0.38, 0.36),
+  new THREE.Vector2(0, 0),
+  new THREE.Vector2(-0.38, 0.36),
+  new THREE.Vector2(-0.14, 0.36),
+]);
+const arrowGeo = new THREE.ExtrudeGeometry(ARROW_SHAPE, { depth: 0.06, bevelEnabled: false });
+const ARROW_MATS = {
+  done: new THREE.MeshBasicMaterial({ color: '#FFD23F' }),
+  late: new THREE.MeshBasicMaterial({ color: '#FF7A1A' }),
+  back: new THREE.MeshBasicMaterial({ color: '#1D2B4F' }),
+};
+const ARROW_BASE_Y = 1.45;
+/** Game camera elevation, so the arrow plate faces the lens (see Scene's CameraRig). */
+const ARROW_TILT = -(66 * Math.PI) / 180;
+
 /**
- * Cooking progress above a grill: a bar with a notch at "done" and a gold window right after it.
- * Shape (notch, window) and color both carry the state.
+ * Bobbing "ready" arrow. Bobs slowly while the food is in its good window and fast once it is
+ * late, so urgency also shows in the motion. Holds still (but stays visible) under reduced motion.
+ * @param props.late - the good window has passed and the food is about to burn
+ */
+function ReadyMarker({ late }: { late: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const reduced = usePrefersReducedMotion();
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g || reduced) return;
+    const speed = late ? 14 : 6;
+    g.position.y = ARROW_BASE_Y + Math.abs(Math.sin(clock.elapsedTime * speed)) * 0.18;
+    g.scale.setScalar(1 + Math.sin(clock.elapsedTime * speed * 2) * 0.06);
+  });
+  return (
+    <group ref={ref} position={[0, ARROW_BASE_Y, 0.38]} rotation={[ARROW_TILT, 0, 0]} raycast={() => null}>
+      <mesh geometry={arrowGeo} material={ARROW_MATS.back} scale={1.32} position={[0, -0.12, -0.05]} raycast={() => null} />
+      <mesh geometry={arrowGeo} material={late ? ARROW_MATS.late : ARROW_MATS.done} raycast={() => null} />
+    </group>
+  );
+}
+
+/**
+ * Cooking progress above a grill: a bar with a notch at "done" and a gold window right after it,
+ * and a bobbing arrow once the food is ready. Shape (notch, window, arrow) and color both carry the state.
  * @param props.itemId - ingredient on the heat
  * @param props.ticks - ticks it has been cooking
  */
@@ -85,7 +135,13 @@ export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
   const done = cook.cookSec * TICKS_PER_SEC;
   const perfect = cook.perfectSec * TICKS_PER_SEC;
   const fill = ticks >= total ? BAR_COLORS.burnt : ticks >= done + perfect ? BAR_COLORS.late : ticks >= done ? BAR_COLORS.done : BAR_COLORS.cooking;
-  return <Bar frac={ticks / total} fill={fill} ticks={[done / total, (done + perfect) / total]} />;
+  const ready = ticks >= done && ticks < total;
+  return (
+    <>
+      <Bar frac={ticks / total} fill={fill} ticks={[done / total, (done + perfect) / total]} />
+      {ready && <ReadyMarker late={ticks >= done + perfect} />}
+    </>
+  );
 }
 
 /**
