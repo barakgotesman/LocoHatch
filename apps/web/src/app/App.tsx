@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { RemoteHost } from '../features/play/remoteHost';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
@@ -6,6 +6,7 @@ import { loadMotion } from '../components';
 import { setSoundOn } from '../services/feedback';
 import { loadProgress } from '../storage/progress';
 import { ScreenWipe } from './ScreenWipe';
+import type { WipeHandle } from './ScreenWipe';
 
 // Apply the saved sound setting before any screen asks for music.
 setSoundOn(loadProgress().settings.sound);
@@ -43,6 +44,27 @@ type Screen =
 /** App shell: Home, then the road-trip map, then a level, then back to the map. */
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  const wipe = useRef<WipeHandle>(null);
+  const changing = useRef(false);
+
+  /**
+   * Change screen behind the wipe: bands sweep in, the screen is swapped while they hold, then
+   * they sweep off. A second tap during the change is ignored, so two wipes never overlap.
+   * @param next - the screen to show
+   */
+  const go = (next: Screen): void => {
+    if (changing.current) return;
+    changing.current = true;
+    void (async () => {
+      await wipe.current?.cover();
+      setScreen(next);
+      // After the new screen has had a frame to mount.
+      requestAnimationFrame(() => {
+        wipe.current?.reveal();
+        changing.current = false;
+      });
+    })();
+  };
 
   useEffect(() => {
     // The animation library is not part of the first load; fetch it as soon as the app is up.
@@ -58,9 +80,9 @@ export function App() {
   const view = () => {
     switch (screen.kind) {
       case 'home':
-        return <HomeScreen onPlay={() => setScreen({ kind: 'map', reveal: null })} onCoop={() => setScreen({ kind: 'lobby' })} />;
+        return <HomeScreen onPlay={() => go({ kind: 'map', reveal: null })} onCoop={() => go({ kind: 'lobby' })} />;
       case 'lobby':
-        return <LobbyScreen onStart={(host) => setScreen({ kind: 'coop', host })} onExit={() => setScreen({ kind: 'home' })} />;
+        return <LobbyScreen onStart={(host) => go({ kind: 'coop', host })} onExit={() => go({ kind: 'home' })} />;
       case 'coop':
         return (
           <PlayScreen
@@ -69,7 +91,7 @@ export function App() {
             onExit={() => {
               // The lobby opens its own connection, so this game's one is closed rather than reused.
               screen.host.close();
-              setScreen({ kind: 'home' });
+              go({ kind: 'home' });
             }}
           />
         );
@@ -77,15 +99,15 @@ export function App() {
         return (
           <MapScreen
             revealLevelId={screen.reveal}
-            onHome={() => setScreen({ kind: 'home' })}
-            onStart={(levelId) => setScreen({ kind: 'play', levelId, openBefore: unlockedLevels(loadProgress()) })}
+            onHome={() => go({ kind: 'home' })}
+            onStart={(levelId) => go({ kind: 'play', levelId, openBefore: unlockedLevels(loadProgress()) })}
           />
         );
       case 'play':
         return (
           <PlayScreen
             levelId={screen.levelId}
-            onExit={() => setScreen({ kind: 'map', reveal: newlyUnlocked(screen.openBefore, unlockedLevels(loadProgress())) })}
+            onExit={() => go({ kind: 'map', reveal: newlyUnlocked(screen.openBefore, unlockedLevels(loadProgress())) })}
           />
         );
     }
@@ -94,7 +116,7 @@ export function App() {
   return (
     <div className="relative h-full overflow-hidden">
       <Suspense fallback={<Loading />}>{view()}</Suspense>
-      <ScreenWipe screen={screen.kind} />
+      <ScreenWipe ref={wipe} />
     </div>
   );
 }
