@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import * as THREE from 'three';
-import { buildGlowTexture } from '../glow';
+import { buildSoftGlowTexture } from '../glow';
 import { lampMat } from '../materials';
 import { ModelBuilder, cyl, flag, rbox, sphere } from './build';
 
@@ -31,24 +31,43 @@ const TREAD_BLOCKS = 10;
 
 /** Glow and light tunables, in truck units (the model is ~3 long). */
 const GLOW = {
-  headlight: { color: '#FFF1C8', scale: 0.85, opacity: 0.8 },
-  tail: { color: '#FF4A3A', scale: 0.55, opacity: 0.7 },
-  interior: { color: '#FFD890', scale: 2.2, opacity: 0.35 },
-  beacon: { color: '#FFB347', scale: 0.7, lowOpacity: 0.15, highOpacity: 0.95, blinkHz: 1.3 },
+  // Soft and warm, like real lamps seen through a little haze: small, low-strength glows over a smooth falloff.
+  headlight: { color: '#FFE6B0', scale: 0.62, opacity: 0.42 },
+  tail: { color: '#F2493A', scale: 0.4, opacity: 0.34 },
+  interior: { color: '#FFD08A', scale: 1.7, opacity: 0.16 },
+  beacon: { color: '#F5A940', scale: 0.42, lowOpacity: 0.1, highOpacity: 0.5, blinkHz: 0.9 },
   /** Ground light pool in front of the truck while it drives. */
-  pool: { color: '#FFE6A8', opacity: 0.45, length: 4.2, width: 2.4, ahead: 3.4, easeRate: 6 },
-  /** Exhaust puffs: how many, how long one lives, how high it climbs and how big it gets. */
-  puff: { count: 3, life: 1.2, rise: 0.8, grow: 0.5, color: '#E6E0D6', opacity: 0.45 },
+  pool: { color: '#FFE0A0', opacity: 0.26, length: 4.2, width: 2.2, ahead: 3.4, easeRate: 6 },
+  /** Exhaust trail: how many puffs, how long one lives, how high it climbs and how big it gets. Each stays where it was left, so a moving truck leaves a trail. */
+  puff: { count: 10, life: 1.3, rise: 0.45, grow: 0.34, start: 0.1, color: '#DAD5CC', opacity: 0.3 },
 } as const;
+/**
+ * The four wheels, each turning on its own axis: centre positions (x, y, z) in truck units, the
+ * radius a tyre rolls on (tread tops included) and the spin in radians per second used when a
+ * truck is driving without a known distance (the map).
+ */
+const WHEEL_SIDES = [-1, 1] as const;
+const WHEEL_ZS = [-0.9, 1.05] as const;
+const WHEEL_Y = 0.36;
+const WHEEL_X = 0.8;
+const WHEEL_ROLL_RADIUS = 0.4;
+const WHEEL_DEFAULT_SPIN = 9;
+/** Reused every frame when the wheels turn, so no allocation happens per frame. */
+const WHEEL_EULER = new THREE.Euler();
+const WHEEL_QUAT = new THREE.Quaternion();
+const WHEEL_POS = new THREE.Vector3();
+const WHEEL_ONE = new THREE.Vector3(1, 1, 1);
+const WHEEL_MATRIX = new THREE.Matrix4();
 /** Where the exhaust stack stands on the roof. */
 const EXHAUST_POS: [number, number, number] = [0.55, 2.2, -1.3];
 
 /**
  * Build the painted body (everything opaque and matte).
  * @param lite - skip tiny details (treads, spokes, interior props, bunting, valance, seams)
+ * @param withWheels - include the tyres, hubs and treads (the default); the live truck leaves them out and draws turning wheels instead
  * @returns merged geometry with vertex colours
  */
-export function buildFoodTruckBody(lite: boolean): THREE.BufferGeometry {
+export function buildFoodTruckBody(lite: boolean, withWheels = true): THREE.BufferGeometry {
   const b = new ModelBuilder();
   // Chassis and the box shell: floor, ceiling, back and front walls, side walls with a hatch
   // opening (z -1.15..0.15, y 1.0..1.6), livery stripes and the cream roof.
@@ -136,16 +155,17 @@ export function buildFoodTruckBody(lite: boolean): THREE.BufferGeometry {
     b.add(sphere(0.09, 8, 6), '#4A9A3A', { pos: [side * 0.98, 1.13, -0.95] });
     b.add(cyl(0.04, 0.03, 0.08, 8), CREAM, { pos: [side * 0.98, 1.0, -0.3] });
     b.add(cyl(0.04, 0.03, 0.08, 8), CORAL, { pos: [side * 0.98, 1.0, -0.2] });
-    // Wheels with fender flares; tyres get treads at full detail.
-    for (const z of [-0.9, 1.05]) {
-      b.add(cyl(0.36, 0.36, 0.26, 18), NAVY, { pos: [side * 0.8, 0.36, z], rot: [0, 0, Math.PI / 2] });
-      b.add(cyl(0.17, 0.17, 0.28, 12), CREAM, { pos: [side * 0.8, 0.36, z], rot: [0, 0, Math.PI / 2] });
-      b.add(sphere(0.045, 8, 6), GOLD, { pos: [side * 0.95, 0.36, z], scale: [0.5, 1, 1] });
-      b.add(new THREE.TorusGeometry(0.43, 0.05, 5, 14, Math.PI), NAVY_DEEP, { pos: [side * 0.8, 0.36, z], rot: [0, Math.PI / 2, 0] });
+    // Fender flares always; the tyres, hubs and treads only when the wheels are not drawn separately.
+    for (const z of WHEEL_ZS) {
+      b.add(new THREE.TorusGeometry(0.43, 0.05, 5, 14, Math.PI), NAVY_DEEP, { pos: [side * WHEEL_X, WHEEL_Y, z], rot: [0, Math.PI / 2, 0] });
+      if (!withWheels) continue;
+      b.add(cyl(0.36, 0.36, 0.26, 18), NAVY, { pos: [side * WHEEL_X, WHEEL_Y, z], rot: [0, 0, Math.PI / 2] });
+      b.add(cyl(0.17, 0.17, 0.28, 12), CREAM, { pos: [side * WHEEL_X, WHEEL_Y, z], rot: [0, 0, Math.PI / 2] });
+      b.add(sphere(0.045, 8, 6), GOLD, { pos: [side * 0.95, WHEEL_Y, z], scale: [0.5, 1, 1] });
       if (lite) continue;
       for (let k = 0; k < TREAD_BLOCKS; k++) {
         const a = (k / TREAD_BLOCKS) * Math.PI * 2;
-        b.add(rbox(0.27, 0.07, 0.12, 0.015), NAVY_DEEP, { pos: [side * 0.8, 0.36 + Math.cos(a) * 0.37, z + Math.sin(a) * 0.37], rot: [a, 0, 0] });
+        b.add(rbox(0.27, 0.07, 0.12, 0.015), NAVY_DEEP, { pos: [side * WHEEL_X, WHEEL_Y + Math.cos(a) * 0.37, z + Math.sin(a) * 0.37], rot: [a, 0, 0] });
       }
     }
     if (lite) continue;
@@ -174,26 +194,62 @@ export function buildFoodTruckBody(lite: boolean): THREE.BufferGeometry {
 /**
  * Build the chrome parts: bumpers, grille slats, hubcap spokes, vent grille and mirror arms.
  * @param lite - skip the spokes and slats
+ * @param withWheels - include the hubcap spokes (the default); the live truck draws them on the turning wheels
  * @returns merged geometry with vertex colours (drawn with a metallic material)
  */
-export function buildFoodTruckChrome(lite: boolean): THREE.BufferGeometry {
+export function buildFoodTruckChrome(lite: boolean, withWheels = true): THREE.BufferGeometry {
   const b = new ModelBuilder();
   b.add(rbox(1.78, 0.1, 0.16, 0.05), CHROME, { pos: [0, 0.47, 1.62] });
   b.add(rbox(1.78, 0.12, 0.14, 0.05), CHROME, { pos: [0, 0.48, -1.62] });
   for (const side of [-1, 1]) {
     b.add(cyl(0.14, 0.14, 0.03, 14), CHROME, { pos: [side * 0.5, 0.72, 1.55], rot: [Math.PI / 2, 0, 0] });
     b.add(rbox(0.06, 0.03, 0.1, 0.01), CHROME, { pos: [side * 0.92, 1.2, 1.3] });
-    if (lite) continue;
-    for (const z of [-0.9, 1.05]) {
+    if (lite || !withWheels) continue;
+    for (const z of WHEEL_ZS) {
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
-        b.add(rbox(0.03, 0.2, 0.03, 0.01), CHROME, { pos: [side * 0.945, 0.36 + Math.cos(a) * 0.09, z + Math.sin(a) * 0.09], rot: [a, 0, 0] });
+        b.add(rbox(0.03, 0.2, 0.03, 0.01), CHROME, { pos: [side * 0.945, WHEEL_Y + Math.cos(a) * 0.09, z + Math.sin(a) * 0.09], rot: [a, 0, 0] });
       }
     }
   }
   if (!lite) {
     for (let i = 0; i < 4; i++) b.add(rbox(0.8, 0.02, 0.03, 0.008), CHROME, { pos: [0, 0.68 + i * 0.045, 1.575] });
     for (let i = 0; i < 4; i++) b.add(rbox(0.5, 0.02, 0.03, 0.008), CHROME, { pos: [-0.3, 2.075, -1.14 + i * 0.1] });
+  }
+  return b.build();
+}
+
+/**
+ * Build one wheel on its own, centred on its axle (the x axis), so it can turn. It is the same on
+ * both faces (gold caps and spokes both sides), so one geometry serves the left and the right wheels.
+ * @param lite - skip the treads
+ * @returns the painted parts (tyre, hub, caps, treads), drawn with the body material
+ */
+export function buildFoodTruckWheel(lite: boolean): THREE.BufferGeometry {
+  const b = new ModelBuilder();
+  b.add(cyl(0.36, 0.36, 0.26, 18), NAVY, { rot: [0, 0, Math.PI / 2] });
+  b.add(cyl(0.17, 0.17, 0.28, 12), CREAM, { rot: [0, 0, Math.PI / 2] });
+  for (const side of [-1, 1]) b.add(sphere(0.045, 8, 6), GOLD, { pos: [side * 0.15, 0, 0], scale: [0.5, 1, 1] });
+  if (!lite) {
+    for (let k = 0; k < TREAD_BLOCKS; k++) {
+      const a = (k / TREAD_BLOCKS) * Math.PI * 2;
+      b.add(rbox(0.27, 0.07, 0.12, 0.015), NAVY_DEEP, { pos: [0, Math.cos(a) * 0.37, Math.sin(a) * 0.37], rot: [a, 0, 0] });
+    }
+  }
+  return b.build();
+}
+
+/**
+ * Build the chrome hubcap spokes of one wheel, centred on its axle, on both faces.
+ * @returns the spokes, drawn with the metallic material (the lite truck has none)
+ */
+export function buildFoodTruckWheelSpokes(): THREE.BufferGeometry {
+  const b = new ModelBuilder();
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      b.add(rbox(0.03, 0.2, 0.03, 0.01), CHROME, { pos: [side * 0.145, Math.cos(a) * 0.09, Math.sin(a) * 0.09], rot: [a, 0, 0] });
+    }
   }
   return b.build();
 }
@@ -222,18 +278,18 @@ export function buildFoodTruckGlass(): THREE.BufferGeometry {
 export function buildFoodTruckLamps(lite: boolean): THREE.BufferGeometry {
   const b = new ModelBuilder();
   for (const side of [-1, 1]) {
-    b.add(sphere(0.1, 8, 6), '#FFF3CF', { pos: [side * 0.5, 0.72, 1.56], scale: [1, 1, 0.6] });
-    b.add(rbox(0.16, 0.2, 0.04, 0.02), '#FF5A44', { pos: [side * 0.66, 0.9, -1.64] });
+    b.add(sphere(0.1, 8, 6), '#FFE8B4', { pos: [side * 0.5, 0.72, 1.56], scale: [1, 1, 0.6] });
+    b.add(rbox(0.16, 0.2, 0.04, 0.02), '#E8493A', { pos: [side * 0.66, 0.9, -1.64] });
     for (let i = 0; i < 6; i++) b.add(sphere(0.045, 6, 5), WARM_LIGHT, { pos: [side * 1.16, 1.6, -1.1 + i * 0.2] });
   }
-  b.add(rbox(0.9, 0.03, 0.02, 0.008), '#5CEBFF', { pos: [0, 2.28, 0.36] });
-  b.add(rbox(0.9, 0.03, 0.02, 0.008), '#FFB44D', { pos: [0, 2.0, 0.36] });
-  b.add(sphere(0.07, 8, 6), '#FFB347', { pos: [-0.6, 2.0, 0.3] });
-  b.add(sphere(0.07, 8, 6), '#FFB347', { pos: [0.6, 2.0, 0.3] });
+  b.add(rbox(0.9, 0.03, 0.02, 0.008), '#74D6E6', { pos: [0, 2.28, 0.36] });
+  b.add(rbox(0.9, 0.03, 0.02, 0.008), '#F2A64A', { pos: [0, 2.0, 0.36] });
+  b.add(sphere(0.07, 8, 6), '#F0A23F', { pos: [-0.6, 2.0, 0.3] });
+  b.add(sphere(0.07, 8, 6), '#F0A23F', { pos: [0.6, 2.0, 0.3] });
   b.add(sphere(0.025, 6, 5), '#FF4A3A', { pos: [-0.7, 2.2, 0.85] });
   if (!lite) {
-    b.add(sphere(0.07, 8, 6), '#FFE3A0', { pos: [0, 1.73, -0.5] });
-    b.add(sphere(0.07, 8, 6), '#FFE3A0', { pos: [0, 1.73, -1.1] });
+    b.add(sphere(0.07, 8, 6), '#F7D58C', { pos: [0, 1.73, -0.5] });
+    b.add(sphere(0.07, 8, 6), '#F7D58C', { pos: [0, 1.73, -1.1] });
     b.add(rbox(0.4, 0.015, 0.45, 0.005), '#FF7A3A', { pos: [-0.45, 1.01, -1.2] });
   }
   return b.build();
@@ -285,6 +341,12 @@ export function truckMaterials(): NonNullable<typeof sharedMaterials> {
 export interface TruckDrive {
   /** True while the truck is moving (map); read every frame without re-rendering. */
   current: boolean;
+  /**
+   * Distance the truck has rolled so far, in truck units, if the host knows it. The wheels turn
+   * by exactly that distance, so they slow down as the truck brakes. Without it, the wheels spin
+   * at a steady rate while `current` is true.
+   */
+  roll?: number;
 }
 
 /**
@@ -301,10 +363,21 @@ export interface TruckDrive {
 export function FoodTruck({ lite = false, drive, reduced, children }: { lite?: boolean; drive?: TruckDrive; reduced: boolean; children?: ReactNode }) {
   const mats = truckMaterials();
   const geos = useMemo(
-    () => ({ body: buildFoodTruckBody(lite), chrome: buildFoodTruckChrome(lite), glass: buildFoodTruckGlass(), lamps: buildFoodTruckLamps(lite) }),
+    () => ({
+      body: buildFoodTruckBody(lite, false),
+      chrome: buildFoodTruckChrome(lite, false),
+      glass: buildFoodTruckGlass(),
+      lamps: buildFoodTruckLamps(lite),
+      wheel: buildFoodTruckWheel(lite),
+      spokes: lite ? null : buildFoodTruckWheelSpokes(),
+    }),
     [lite],
   );
-  const glowTex = useMemo(buildGlowTexture, []);
+  // The wheels are two instanced meshes (paint and chrome) of four wheels each, turned by rewriting the instance matrices.
+  const wheelPaint = useRef<THREE.InstancedMesh>(null);
+  const wheelChrome = useRef<THREE.InstancedMesh>(null);
+  const wheelAngle = useRef({ now: 0, written: Number.NaN });
+  const glowTex = useMemo(buildSoftGlowTexture, []);
   const glow = useMemo(() => {
     const make = (color: string, opacity: number): THREE.SpriteMaterial => new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
     return {
@@ -318,9 +391,12 @@ export function FoodTruck({ lite = false, drive, reduced, children }: { lite?: b
   }, [glowTex, reduced]);
   const pool = useRef<THREE.Mesh>(null);
   const puffs = useRef<(THREE.Sprite | null)[]>([]);
+  // Per puff: when it was born (-1 when free) and how far the truck had rolled then; plus the rate limit and the map's stand-in distance.
+  const puffState = useRef(Array.from({ length: GLOW.puff.count }, () => ({ born: -1, roll0: 0 })));
+  const trail = useRef({ lastSpawn: -10, virtualRoll: 0 });
   useEffect(
     () => () => {
-      Object.values(geos).forEach((g) => g.dispose());
+      Object.values(geos).forEach((g) => g?.dispose());
       [glow.head, glow.tail, glow.interior, glow.beacon, glow.pool, ...glow.puffs].forEach((m) => m.dispose());
       glowTex.dispose();
     },
@@ -330,23 +406,66 @@ export function FoodTruck({ lite = false, drive, reduced, children }: { lite?: b
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     const driving = !!drive?.current;
+    // Wheels: by the distance rolled when the host reports it, else at a steady rate while driving.
+    const w = wheelAngle.current;
+    if (!reduced) {
+      if (drive?.roll !== undefined) w.now = drive.roll / WHEEL_ROLL_RADIUS;
+      else if (driving) w.now += WHEEL_DEFAULT_SPIN * Math.min(delta, 0.05);
+    }
+    if (w.now !== w.written) {
+      w.written = w.now;
+      for (const mesh of [wheelPaint.current, wheelChrome.current]) {
+        if (!mesh) continue;
+        let i = 0;
+        for (const side of WHEEL_SIDES) {
+          for (const z of WHEEL_ZS) {
+            // Rolling forward (+z) is a positive turn about the x axis; both sides turn the same way.
+            WHEEL_EULER.set(w.now, 0, 0);
+            WHEEL_MATRIX.compose(WHEEL_POS.set(side * WHEEL_X, WHEEL_Y, z), WHEEL_QUAT.setFromEuler(WHEEL_EULER), WHEEL_ONE);
+            mesh.setMatrixAt(i, WHEEL_MATRIX);
+            i += 1;
+          }
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
     // A smooth pulse, not an on/off step: a hard strobe on a small bright sprite reads as flicker.
     if (!reduced) glow.beacon.opacity = GLOW.beacon.lowOpacity + (GLOW.beacon.highOpacity - GLOW.beacon.lowOpacity) * (0.5 + 0.5 * Math.sin(t * GLOW.beacon.blinkHz * Math.PI * 2));
     const goal = driving ? GLOW.pool.opacity : 0;
     glow.pool.opacity = reduced ? goal : THREE.MathUtils.damp(glow.pool.opacity, goal, GLOW.pool.easeRate, Math.min(delta, 0.05));
     if (pool.current) pool.current.visible = glow.pool.opacity > 0.01;
+    // Smoke trail. A puff is born at the exhaust and then stays where it is in the world, so as the
+    // truck rolls on (forward is +z in its own frame) the puff slides back along -z. The distance is
+    // the host's `roll`, or a stand-in that grows at the wheels' steady rate (the map). Puffs finish
+    // their fade after the truck stops, so the trail thins out instead of vanishing.
+    const tr = trail.current;
+    if (drive?.roll === undefined && driving && !reduced) tr.virtualRoll += WHEEL_DEFAULT_SPIN * WHEEL_ROLL_RADIUS * Math.min(delta, 0.05);
+    const rolled = drive?.roll ?? tr.virtualRoll;
+    const emit = driving && !reduced;
     glow.puffs.forEach((m, i) => {
       const s = puffs.current[i];
-      if (!s) return;
-      if (!driving || reduced) {
+      const st = puffState.current[i];
+      if (!s || !st) return;
+      if (st.born < 0) {
+        if (!emit || t - tr.lastSpawn < GLOW.puff.life / GLOW.puff.count) {
+          m.opacity = 0;
+          return;
+        }
+        st.born = t;
+        st.roll0 = rolled;
+        tr.lastSpawn = t;
+      }
+      const age = (t - st.born) / GLOW.puff.life;
+      if (age >= 1) {
+        st.born = -1;
         m.opacity = 0;
         return;
       }
-      const age = ((t / GLOW.puff.life + i / GLOW.puff.count) % 1 + 1) % 1;
-      s.position.set(EXHAUST_POS[0], EXHAUST_POS[1] + age * GLOW.puff.rise, EXHAUST_POS[2] - age * 0.3);
-      const size = 0.15 + age * GLOW.puff.grow;
+      s.position.set(EXHAUST_POS[0], EXHAUST_POS[1] + age * GLOW.puff.rise, EXHAUST_POS[2] - (rolled - st.roll0));
+      const size = GLOW.puff.start + age * GLOW.puff.grow;
       s.scale.set(size, size, 1);
-      m.opacity = GLOW.puff.opacity * (1 - age);
+      // Fades in over the first moments (no pop), then thins out.
+      m.opacity = GLOW.puff.opacity * (1 - age) * Math.min(1, age * 8);
     });
   });
 
@@ -355,6 +474,8 @@ export function FoodTruck({ lite = false, drive, reduced, children }: { lite?: b
       <mesh geometry={geos.body} material={mats.body} raycast={() => null} />
       <mesh geometry={geos.chrome} material={mats.chrome} raycast={() => null} />
       <mesh geometry={geos.lamps} material={lampMat} raycast={() => null} />
+      <instancedMesh ref={wheelPaint} args={[geos.wheel, mats.body, 4]} frustumCulled={false} raycast={() => null} />
+      {geos.spokes && <instancedMesh ref={wheelChrome} args={[geos.spokes, mats.chrome, 4]} frustumCulled={false} raycast={() => null} />}
       <mesh geometry={geos.glass} material={mats.glass} renderOrder={2} raycast={() => null} />
       {[-0.5, 0.5].map((x) => (
         <sprite key={`h${x}`} material={glow.head} position={[x, 0.72, 1.62]} scale={[GLOW.headlight.scale, GLOW.headlight.scale, 1]} raycast={() => null} />
