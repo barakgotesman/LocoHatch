@@ -20,7 +20,8 @@ const SHORE_X = -2.75;
 /** Width of the promenade behind the sand. */
 export const PROMENADE_WIDTH = 0.6;
 /** How far inland the paving reaches (past the edge of any phone screen). */
-const LAND_EDGE_X = 9;
+/** East edge of the land. Wide desktop windows see well past the road, so it reaches beyond the fog. */
+const LAND_EDGE_X = 20;
 /** Width of the slope from the water up to dry sand. */
 const BEACH_SLOPE = 0.45;
 /** Row length of the terrain strips along z. */
