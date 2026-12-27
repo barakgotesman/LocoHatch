@@ -60,10 +60,6 @@ const HOP_HEIGHT = 0.07;
 const HOP_PERIOD = 3.2;
 const HOP_LENGTH = 0.5;
 /** Showroom turntable under the truck: radius, and spin in radians per second. */
-const PODIUM_RADIUS = 2.5;
-const PODIUM_SPIN = 0.25;
-const PODIUM_COLOR = '#F26B3A';
-const PODIUM_INNER = '#F6F1E6';
 /** Zoom progress below which the floating food and the hint arrow show; above it they hide. */
 const HIDE_ABOVE = 0.35;
 const NAVY = '#1D2B4F';
@@ -240,7 +236,6 @@ function Logo({ reduced }: { reduced: boolean }) {
 function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; onChefTap: () => void }) {
   const hint = useRef<THREE.Group>(null);
   const hop = useRef<THREE.Group>(null);
-  const podium = useRef<THREE.Group>(null);
   const glowTex = useMemo(buildGlowTexture, []);
   const glowMat = useMemo(() => new THREE.SpriteMaterial({ map: glowTex, color: CHEF_GLOW_COLOR, transparent: true, opacity: CHEF_GLOW_RANGE[0], depthWrite: false, blending: THREE.AdditiveBlending }), [glowTex]);
   // A small gold arrow bobbing over the chef says "tap me" without any text.
@@ -255,13 +250,9 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
     },
     [hintGeo, hintMat, glowMat, glowTex],
   );
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock }) => {
     const shown = anchors.zoom.current < HIDE_ABOVE;
     if (hint.current) hint.current.visible = shown;
-    if (podium.current) {
-      podium.current.visible = anchors.zoom.current > 0.02;
-      if (!reduced) podium.current.rotation.y += delta * PODIUM_SPIN;
-    }
     if (reduced) return;
     const t = clock.elapsedTime;
     if (hint.current) hint.current.position.y = Math.sin(t * 3) * 0.05;
@@ -277,17 +268,6 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
         <circleGeometry args={[1, 32]} />
         <meshBasicMaterial color={NAVY} transparent opacity={0.2} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
-      {/* The showroom turntable: only seen once zoomed in; its facets turn slowly. */}
-      <group ref={podium} position={[0, -0.02, 0]} visible={false}>
-        <mesh>
-          <cylinderGeometry args={[PODIUM_RADIUS, PODIUM_RADIUS + 0.08, 0.08, 14]} />
-          <meshStandardMaterial color={PODIUM_COLOR} flatShading roughness={0.8} />
-        </mesh>
-        <mesh position={[0, 0.045, 0]}>
-          <cylinderGeometry args={[PODIUM_RADIUS * 0.8, PODIUM_RADIUS * 0.8, 0.02, 14]} />
-          <meshStandardMaterial color={PODIUM_INNER} flatShading roughness={0.9} />
-        </mesh>
-      </group>
       <group rotation={[0, TRUCK_YAW, 0]}>
         <FoodTruck reduced={reduced}>
         {/* The chef at the +x serving hatch; a new look remounts him, which plays his happy wiggle. */}
@@ -357,7 +337,7 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
       <ModelLights />
       {/* The logo faces the camera, and the sun is high: add a soft light from the front. */}
       <directionalLight position={[1.5, 2, 9]} intensity={1} color="#FFF1DC" />
-      <HomeBackdrop reduced={reduced} zoom={anchors.zoom} />
+      <HomeBackdrop reduced={reduced} />
       <CameraRig zoomed={zoomed} anchors={anchors} reduced={reduced} />
       <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]} scale={LOGO_SCALE}>
         <Logo reduced={reduced} />

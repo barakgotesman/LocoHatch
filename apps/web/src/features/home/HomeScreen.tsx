@@ -17,19 +17,6 @@ const LOADING_SKY = `linear-gradient(to bottom, #fdecc8 0%, #ffc08a 45%, #f26b3a
 
 /** How long the loading screen takes to fade away once the scene is up, in ms (matches the duration-500 class). */
 const LOADER_FADE_MS = 500;
-/** How long the showroom backdrop takes to fade in or out, in ms. */
-const SHOWROOM_FADE_MS = 600;
-/**
- * The showroom backdrop in the poster's colours: a sunset spotlight on a coral-to-navy wall, soft
- * bokeh dots, and a vignette. One element, no images.
- */
-const SHOWROOM_BG = `radial-gradient(circle at 20% 22%, rgba(255,226,160,0.55) 0 3%, transparent 3.5%),
-  radial-gradient(circle at 82% 30%, rgba(255,226,160,0.4) 0 4.5%, transparent 5%),
-  radial-gradient(circle at 70% 12%, rgba(43,183,196,0.5) 0 2.5%, transparent 3%),
-  radial-gradient(circle at 12% 60%, rgba(255,192,138,0.45) 0 5%, transparent 5.5%),
-  radial-gradient(ellipse at 50% 38%, rgba(0,0,0,0) 45%, rgba(17,26,51,0.65) 100%),
-  radial-gradient(ellipse at 50% 38%, #ffc08a 0%, #f26b3a 38%, #1d2b4f 100%)`;
-
 // three.js stays out of the first paint: the loading screen (logo and a chopping tomato) shows at once and the 3D scene fades in over it.
 const HomeScene = lazy(() => import('./HomeScene'));
 
@@ -139,8 +126,6 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
 
   return (
     <div ref={root} className="relative flex h-full flex-col items-center overflow-hidden text-navy" style={{ background: LOADING_SKY }}>
-      {/* The chef showroom: a warm spotlit wall that fades in over the scene when the picker opens. */}
-      <div className={`pointer-events-none absolute inset-0 transition-opacity motion-reduce:!duration-150 ${picking ? 'opacity-100' : 'opacity-0'}`} style={{ background: SHOWROOM_BG, transitionDuration: `${SHOWROOM_FADE_MS}ms` }} aria-hidden />
       <SceneBoundary onFail={() => setSceneFailed(true)}>
         <Suspense fallback={null}>
           <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>

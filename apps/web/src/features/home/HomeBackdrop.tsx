@@ -7,8 +7,8 @@ import { SKY_Z, buildBackdrop, buildSeaTexture, depthK } from './backdropGeo';
 /**
  * The title screen's 3D seafront: sky and sun, the drifting sea, the Jaffa and White City skylines
  * in layers, the beach and promenade. Four meshes and a glow sprite in all (see backdropGeo.ts).
- * It is not lit by the scene's lights except the solid mesh, and it fades out as the camera zooms in
- * on the chef so the showroom backdrop behind the canvas takes over.
+ * It is not lit by the scene's lights except the solid mesh. It stays fully visible when the camera zooms in
+ * on the chef, so the picker is shown against the same seafront as the menu.
  */
 
 /** Sea foam scrolls this many tiles per second. */
@@ -25,9 +25,8 @@ const PATH_COLOR = '#FF9F7A';
 const PATH_OPACITY = 0.5;
 /**
  * @param props.reduced - no waves and no cloud drift
- * @param props.zoom - the camera rig's zoom progress 0..1; the backdrop fades out as it rises
  */
-export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { current: number } }) {
+export function HomeBackdrop({ reduced }: { reduced: boolean }) {
   const geos = useMemo(buildBackdrop, []);
   const seaTex = useMemo(buildSeaTexture, []);
   const glowTex = useMemo(buildGlowTexture, []);
@@ -48,7 +47,6 @@ export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { curr
     };
   }, [seaTex, glowTex]);
   const clouds = useRef<THREE.Mesh>(null);
-  const lastFade = useRef(-1);
   useEffect(
     () => () => {
       Object.values(geos).forEach((g) => g instanceof THREE.BufferGeometry && g.dispose());
@@ -62,20 +60,6 @@ export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { curr
     const t = reduced ? 0 : clock.elapsedTime;
     seaTex.offset.x = (t * SEA_SCROLL) % 1;
     if (clouds.current) clouds.current.position.x = Math.sin(t * CLOUD_RATE) * CLOUD_SWING * depthK(SKY_Z);
-    // Fade everything while zoomed in; only the materials that must blend are made transparent, and only while fading.
-    const fade = 1 - zoom.current;
-    if (fade === lastFade.current) return;
-    lastFade.current = fade;
-    const blend = fade < 0.999;
-    for (const [key, m] of Object.entries(mats)) {
-      if (key === 'sun' || key === 'path') {
-        m.opacity = (key === 'sun' ? SUN_GLOW_OPACITY : PATH_OPACITY) * fade;
-        continue;
-      }
-      m.transparent = blend;
-      m.opacity = fade;
-      m.needsUpdate = true;
-    }
   });
   const sun = geos.sunAt;
   return (
