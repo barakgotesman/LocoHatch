@@ -6,7 +6,8 @@ import type { HeatStationKind, LevelDef, StationDef, StationKind } from '../cont
 import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { nextFloat, nextInt } from './rng.js';
-import { starsFor } from './results.js';
+import { AWARDS } from '../content/awards.js';
+import { computeAwards, starsFor } from './results.js';
 import type {
   Action,
   BlockReason,
@@ -45,13 +46,60 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   for (const chef of s.chefs) updateChef(s, level, chef, events);
   updateHeat(s, level, events);
   updateTickets(s, level, events);
+  tally(s, events);
 
   s.tick += 1;
   if (s.tick >= level.durationSec * TICKS_PER_SEC) {
     s.phase = 'finished';
-    events.push({ type: 'levelEnd', score: s.score, stars: starsFor(level, s.score) });
+    events.push({ type: 'levelEnd', score: s.score, stars: starsFor(level, s.score), awards: computeAwards(s.chefStats, AWARDS) });
   }
   return { state: s, events };
+}
+
+/**
+ * Update the award tallies from this tick's events. Runs after all rules, reads events only, and
+ * never changes anything the rules look at. Events arrive in the order they happened, so a chef
+ * leaving a plate on a counter and a teammate lifting it in the same tick still counts as a pass.
+ * @param s - working copy of the state
+ * @param events - this tick's events
+ */
+function tally(s: GameState, events: readonly GameEvent[]): void {
+  for (const e of events) {
+    switch (e.type) {
+      case 'plated': {
+        const mine = s.chefStats[e.chef];
+        if (mine) mine.plated += 1;
+        // An ingredient added from a counter leaves nothing behind to pass on.
+        delete s.placedBy[e.stationId];
+        break;
+      }
+      case 'placed':
+        s.placedBy[e.stationId] = e.chef;
+        break;
+      case 'took': {
+        const from = s.placedBy[e.stationId];
+        if (from !== undefined) {
+          const giver = s.chefStats[from];
+          if (from !== e.chef && giver) giver.passed += 1;
+          delete s.placedBy[e.stationId];
+        }
+        break;
+      }
+      case 'trashed': {
+        const mine = s.chefStats[e.chef];
+        if (mine && e.burnt) mine.burntTrashed += 1;
+        break;
+      }
+      case 'served': {
+        const mine = s.chefStats[e.chef];
+        if (mine) {
+          mine.served += 1;
+          mine.perfect += e.perfect;
+        }
+        break;
+      }
+    }
+  }
 }
 
 /**
@@ -224,7 +272,7 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
   const st = s.stations[def.id];
   if (!st) return true;
   // A board can keep the chef busy; every other station acts once.
-  if (def.kind === 'board') return interactBoard(chef, def, st, events);
+  if (def.kind === 'board') return interactBoard(s, chef, def, st, events);
   interactOnce(s, chef, def, st, events);
   return true;
 }
@@ -293,13 +341,14 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
  * (or plate) a finished one. Chopping progresses only while the chef stays here: the action
  * stays at the head of the queue, so walking away (long-press clear) pauses it and a new tap
  * on the board resumes it.
+ * @param s - working copy of the state (for award tallies)
  * @param chef - the acting chef
  * @param def - the board
  * @param st - its runtime state
  * @param events - event sink
  * @returns true when the action is over, false while still chopping
  */
-function interactBoard(chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
+function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
   const held = chef.held;
   const there = st.thing;
   const block = (reason: BlockReason): boolean => {
@@ -326,6 +375,8 @@ function interactBoard(chef: ChefState, def: StationDef, st: StationState, event
     if (st.progressTicks < chopTicks) return false;
     there.item.chopped = true;
     events.push({ type: 'chopped', stationId: def.id });
+    const mine = s.chefStats[chef.id];
+    if (mine) mine.chops += 1;
     return true;
   }
 

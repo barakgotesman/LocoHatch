@@ -1,3 +1,4 @@
+import type { AwardResult } from '../content/awards.js';
 import type { Vec } from '../content/types.js';
 
 export type CookState = 'raw' | 'cooked' | 'burnt';
@@ -54,6 +55,27 @@ export interface GameStats {
   bestStreak: number;
 }
 
+/**
+ * Small per-chef tallies, used only for the end-of-level awards. They never feed back into the
+ * rules. Counters are plain integers, so state stays JSON and replays stay identical.
+ */
+export interface ChefStats {
+  /** Ingredients this chef finished cutting. */
+  chops: number;
+  /** Times this chef put something onto a plate (any station). */
+  plated: number;
+  /** Plates this chef delivered to the hatch for a waiting order. */
+  served: number;
+  /** Golden-window items on plates this chef served. */
+  perfect: number;
+  /** Things this chef left on a counter that a teammate then picked up. */
+  passed: number;
+  /** Burnt food this chef cleared into the trash. */
+  burntTrashed: number;
+  /** Fires put out. Only incremented by levels that have fire; absent in older states. */
+  fires?: number;
+}
+
 export interface GameState {
   levelId: string;
   tick: number;
@@ -69,6 +91,10 @@ export interface GameState {
   score: number;
   streak: number;
   stats: GameStats;
+  /** One entry per chef, same order as `chefs`. Award tallies only. */
+  chefStats: ChefStats[];
+  /** Counter id -> chef who last put something there; lets a teammate's pickup count as a pass. */
+  placedBy: Record<string, number>;
 }
 
 /** What a player asks for. Intents only: never positions or scores. */
@@ -107,7 +133,7 @@ export type GameEvent =
   | { type: 'chopped'; stationId: string }
   | { type: 'ticketNew'; ticketId: number }
   | { type: 'ticketExpired'; ticketId: number }
-  | { type: 'levelEnd'; score: number; stars: number };
+  | { type: 'levelEnd'; score: number; stars: number; awards?: AwardResult[] };
 
 export interface StepResult {
   state: GameState;
