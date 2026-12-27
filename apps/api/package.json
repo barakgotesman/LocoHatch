@@ -10,7 +10,7 @@
     "start": "tsx src/server.ts"
   },
   "dependencies": {
-    "@loco/shared": "workspace:*",
+    "@loco/shared": "*",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },

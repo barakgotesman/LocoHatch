@@ -11,10 +11,10 @@ Mobile-first, browser-based co-op cooking game set inside a food truck. Portrait
 - Update this section when a milestone is done.
 
 ## Stack
-React + TypeScript (pinned to 6.x until typescript-eslint supports 7) + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). pnpm workspaces monorepo.
+React + TypeScript (pinned to 6.x until typescript-eslint supports 7) + Vite + Tailwind + Zustand · Three.js via `@react-three/fiber` · Node + Socket.IO on Railway · Vercel for the web app · Zod shared by client and server · Vitest + Playwright (mobile viewport). npm workspaces monorepo.
 
 ## Commands
-`pnpm dev` (web, LAN-reachable for phone testing) · `pnpm dev:api` · `pnpm typecheck` · `pnpm lint` · `pnpm test` / `pnpm test:fast` (engine only) · `pnpm e2e` · `pnpm build`. Details in README.
+`npm run dev` (web, LAN-reachable for phone testing) · `npm run dev:api` · `npm run typecheck` · `npm run lint` · `npm test` / `npm run test:fast` (engine only) · `npm run e2e` · `npm run build`. Details in README.
 
 ## Layout
 ```
@@ -55,7 +55,7 @@ docs/             spec.md, architecture.md, protocol.md, decisions/
 - Tunables (timings, patience, power draw, scores) live in `content/` or engine config, never as magic numbers in components.
 - Storage is versioned; never silently change a persisted shape, add a migration.
 - No new dependency without a stated reason.
-- Keep testing short. While building a feature: typecheck and engine tests (`pnpm test:fast`) only. Before a merge: typecheck, lint, unit tests and build, once. Run Playwright e2e only when the user asks. Report anything not run. Check gameplay changes visually on a mobile viewport with a few screenshots, not repeated captures.
+- Keep testing short. While building a feature: typecheck and engine tests (`npm run test:fast`) only. Before a merge: typecheck, lint, unit tests and build, once. Run Playwright e2e only when the user asks. Report anything not run. Check gameplay changes visually on a mobile viewport with a few screenshots, not repeated captures.
 
 ## Git
 - Never commit or push unless explicitly asked.

@@ -1,6 +1,6 @@
 # Dependencies
 node_modules/
-.pnpm-store/
+.npm/
 
 # Build output
 dist/
@@ -23,7 +23,6 @@ blob-report/
 # Logs
 *.log
 npm-debug.log*
-pnpm-debug.log*
 
 # OS / editor
 .DS_Store

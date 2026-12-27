@@ -3,7 +3,7 @@ import type { Socket } from 'socket.io-client';
 import type { ChefColor, ClientEvent, ClientPayload, Emote, Intent, ServerMessages } from '@loco/shared';
 import { playerToken } from '../storage/playerToken';
 
-/** Default co-op port of `pnpm dev:api`. */
+/** Default co-op port of `npm run dev:api`. */
 const DEV_API_PORT = 3001;
 
 /**

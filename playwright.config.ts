@@ -20,8 +20,8 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   webServer: [
-    { command: 'pnpm dev', url: web, reuseExistingServer: true, timeout: 60_000 },
+    { command: 'npm run dev', url: web, reuseExistingServer: true, timeout: 60_000 },
     // The co-op server, for the two-player spec.
-    { command: 'pnpm dev:api', url: `${api}/health`, reuseExistingServer: true, timeout: 60_000 },
+    { command: 'npm run dev:api', url: `${api}/health`, reuseExistingServer: true, timeout: 60_000 },
   ],
 });
