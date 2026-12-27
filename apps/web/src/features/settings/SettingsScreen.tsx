@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Button, Card, Icon, Modal, PageShell, Slider, Toast } from '../../components';
-import { AUDIO_CREDIT, FONT_CREDIT, GAME_NAME, LIBRARIES, MADE_BY } from '../../content/credits';
+import { AUDIO_CREDIT, GAME_NAME, MADE_BY } from '../../content/credits';
 import { applySettings } from '../../services/applySettings';
 import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
 import { loadProgress, resetProgress, resetTutorials, saveSettings } from '../../storage/progress';
@@ -167,7 +167,7 @@ export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack
 }
 
 /**
- * Footer: name and version, links to the guide and the legal pages, and credits.
+ * Footer: name and version, links to the guide and the legal pages, and who made the game.
  * @param props.onHowTo - open How to play
  * @param props.onTerms - open the Terms of Use
  * @param props.onPrivacy - open the Privacy Policy
@@ -192,23 +192,6 @@ function Footer({ onHowTo, onTerms, onPrivacy }: { onHowTo: () => void; onTerms:
       </p>
       <p className="m-0 text-[1.25rem] leading-snug text-stucco">Made by {MADE_BY}</p>
       <p className="m-0 max-w-md text-[1.125rem] leading-snug text-stucco/80">{AUDIO_CREDIT}</p>
-      <div className="max-w-md">
-        <p className="m-0 mb-2 text-note font-black uppercase tracking-wide text-turquoise">Open source</p>
-        <ul className="m-0 flex list-none flex-wrap justify-center gap-x-4 gap-y-1 p-0 text-[1.125rem]">
-          {LIBRARIES.map((lib) => (
-            <li key={lib.name}>
-              <a className="underline decoration-stucco/40 underline-offset-4" href={lib.url} target="_blank" rel="noopener noreferrer" title={lib.licence}>
-                {lib.name}
-              </a>
-            </li>
-          ))}
-          <li>
-            <a className="underline decoration-stucco/40 underline-offset-4" href={FONT_CREDIT.url} target="_blank" rel="noopener noreferrer" title={FONT_CREDIT.licence}>
-              {FONT_CREDIT.name}
-            </a>
-          </li>
-        </ul>
-      </div>
     </footer>
   );
 }
