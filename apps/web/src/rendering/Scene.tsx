@@ -17,7 +17,6 @@ import { matteMat } from './materials';
 import { chefGeometry, customerGeometry } from './models/characters';
 import { CrateContents } from './models/food';
 import { Lighting } from './models/lighting';
-import { StationSigns } from './models/signs';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
@@ -353,7 +352,7 @@ export function GameScene({ host }: { host: GameHost }) {
       {import.meta.env.DEV && <DevHooks host={host} />}
       <TruckDressing level={level} theme={THEME} />
       <StationModels level={level} host={host} theme={THEME} />
-      <StationSigns level={level} />
+      {/* No floating badges: each station is recognisable from its own model. */}
       <Stations host={host} onTap={onStation} />
       {/* Every chef is drawn; in co-op the others are teammates. Long-press clears only your own queue. */}
       {host.state.chefs.map((c) => (
