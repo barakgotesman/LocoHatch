@@ -48,80 +48,85 @@ export const LEVEL_1: LevelDef = {
 };
 
 /**
- * Level 2, Office Park: the cutting board. Lettuce and tomato must be chopped, which pins the
- * chef to a board while the grill keeps cooking, the first taste of juggling. The boards sit in a
- * middle row between the produce crates and the grills, so the patty stays in view while chopping.
+ * Level 2, Office Park: the cutting board, on a wide galley (9 x 8). Two serving ends (hatches
+ * at x = 1-2 and 6-7) mean orders pull the chef in both directions; the crates stand on the left
+ * wall while the grills and the two boards stand by the right wall, so every lettuce burger is a
+ * real cross-truck trip and chopping pins the chef far from the grill. A small island in the
+ * middle splits the walkway into two lanes, and the trash sits in the far bottom-left corner.
  */
 export const LEVEL_2: LevelDef = {
   id: '2',
   name: 'Office Park: Salad Days',
-  cols: 7,
-  rows: 9,
+  cols: 9,
+  rows: 8,
   stations: [
-    ...hatches([2, 3, 4]),
+    ...hatches([1, 2, 6, 7]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 4 } },
     { id: 'crate-lettuce', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'lettuce' },
     { id: 'crate-tomato', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'tomato' },
-    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 2 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 2 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 2 } },
-    { id: 'board-0', kind: 'board', pos: { x: 2, y: 5 } },
-    { id: 'board-1', kind: 'board', pos: { x: 4, y: 5 } },
-    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 3 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 5 } },
-    { id: 'trash', kind: 'trash', pos: { x: 6, y: 6 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 3, y: 3 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 3 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 5, y: 3 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 5 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 8, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 8, y: 3 } },
+    { id: 'counter-4', kind: 'counter', pos: { x: 8, y: 4 } },
+    { id: 'board-0', kind: 'board', pos: { x: 7, y: 5 } },
+    { id: 'board-1', kind: 'board', pos: { x: 7, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 0, y: 7 } },
   ],
   chefSpawns: [
-    { x: 3, y: 7 },
-    { x: 2, y: 7 },
-    { x: 4, y: 7 },
-    { x: 1, y: 7 },
+    { x: 4, y: 6 },
+    { x: 3, y: 6 },
+    { x: 5, y: 6 },
+    { x: 2, y: 6 },
   ],
   durationSec: 150,
   recipes: ['burger', 'lettuceBurger', 'tomatoBurger'],
-  patienceSec: 75,
+  patienceSec: 72,
   firstTicketSec: 3,
-  spawnIntervalSec: 18,
+  spawnIntervalSec: 17,
   rushSec: 30,
-  rushSpawnIntervalSec: 11,
+  rushSpawnIntervalSec: 10,
   maxOpenTickets: 3,
-  starScores: [600, 2400, 5200],
+  starScores: [550, 2200, 4300],
 };
 
 /**
- * Level 3, Office Park: cheeseburger variants. Four dishes that share a base and differ by one
- * topping, so the skill is reading the ticket, not new equipment. The no-prep crates sit together
- * by the island; lettuce and its single board are one short detour.
+ * Level 3, Office Park: cheeseburger variants on a long, thin truck (5 x 10). The island runs
+ * down the middle, so there are only two one-tile lanes: chefs must queue and pass, which is the
+ * lesson for co-op. The no-prep crates and the grills crowd the hatch end, while the plate rack
+ * is a long walk away at the bottom, so every dish starts far from where it is served. Lettuce
+ * and its single board are a detour on the lower half.
  */
 export const LEVEL_3: LevelDef = {
   id: '3',
   name: 'Office Park: Say Cheese',
-  cols: 7,
-  rows: 9,
+  cols: 5,
+  rows: 10,
   stations: [
-    ...hatches([2, 3, 4]),
+    ...hatches([1, 2, 3]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
     { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 4 }, ingredient: 'cheese' },
-    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 5 } },
     { id: 'crate-lettuce', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'lettuce' },
-    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 2 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 2 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 2 } },
-    { id: 'board-0', kind: 'board', pos: { x: 2, y: 5 } },
-    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 3 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 5 } },
-    { id: 'trash', kind: 'trash', pos: { x: 6, y: 6 } },
+    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 7 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 3 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 2, y: 4 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 2, y: 5 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 4, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 4, y: 3 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 5 } },
+    { id: 'board-0', kind: 'board', pos: { x: 4, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 4, y: 9 } },
   ],
   chefSpawns: [
-    { x: 3, y: 7 },
-    { x: 2, y: 7 },
-    { x: 4, y: 7 },
-    { x: 1, y: 7 },
+    { x: 2, y: 8 },
+    { x: 1, y: 8 },
+    { x: 3, y: 8 },
+    { x: 1, y: 9 },
   ],
   durationSec: 150,
   recipes: ['burger', 'cheeseburger', 'lettuceBurger', 'deluxe'],
@@ -131,54 +136,56 @@ export const LEVEL_3: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 10,
   maxOpenTickets: 3,
-  starScores: [700, 2600, 5600],
+  starScores: [800, 3200, 6800],
 };
 
 /**
- * Level 4, Office Park: the fryer. Grills top-right and fryers bottom-right put two clocks at
- * opposite ends of one wall. The fries crate and a second plate rack sit in the fryer corner, and
- * the trash moved away from the busy wall so a burnt item costs a real trip.
+ * Level 4, Office Park: the fryer, on a wide night-market truck (8 x 9). Grills sit on the left
+ * wall and fryers on the right, so two clocks tick at opposite ends and a chef cannot watch both
+ * at once. Burger parts (patty, bun, cheese, plates) line the left wall and the fries crate with
+ * its own plate rack lines the right, two islands in the middle block straight diagonals, and the
+ * trash is in the far bottom-right corner, so a burnt item costs a real trip.
  */
 export const LEVEL_4: LevelDef = {
   id: '4',
   name: 'Office Park: Fry Day',
-  cols: 7,
+  cols: 8,
   rows: 9,
   stations: [
-    ...hatches([2, 3, 4]),
-    { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
-    { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
-    { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 4 }, ingredient: 'cheese' },
-    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 5 } },
-    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 2 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 2 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 2 } },
-    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 3 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 5 } },
-    { id: 'fryer-0', kind: 'fryer', pos: { x: 6, y: 6 } },
-    { id: 'fryer-1', kind: 'fryer', pos: { x: 6, y: 7 } },
-    { id: 'crate-fries', kind: 'crate', pos: { x: 6, y: 8 }, ingredient: 'fries' },
-    // A second rack in the fryer corner: fries are plated like every dish, so the corner stays a
-    // short loop of its own. (5, 8) is left free so the fries crate can be reached.
-    { id: 'plates-fries', kind: 'plateRack', pos: { x: 4, y: 8 } },
-    { id: 'trash', kind: 'trash', pos: { x: 0, y: 8 } },
+    ...hatches([2, 3, 4, 5]),
+    { id: 'grill-0', kind: 'grill', pos: { x: 0, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 0, y: 3 } },
+    { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 4 }, ingredient: 'patty' },
+    { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'bun' },
+    { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'cheese' },
+    { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 7 } },
+    { id: 'fryer-0', kind: 'fryer', pos: { x: 7, y: 2 } },
+    { id: 'fryer-1', kind: 'fryer', pos: { x: 7, y: 3 } },
+    { id: 'crate-fries', kind: 'crate', pos: { x: 7, y: 4 }, ingredient: 'fries' },
+    // Fries are plated like every dish, so the right wall gets a rack of its own. (7, 5) is left
+    // free so the fries crate can be reached from below as well.
+    { id: 'plates-fries', kind: 'plateRack', pos: { x: 7, y: 6 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 3, y: 3 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 3 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 3, y: 6 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 7, y: 8 } },
   ],
   chefSpawns: [
-    { x: 3, y: 7 },
-    { x: 2, y: 7 },
-    { x: 4, y: 7 },
-    { x: 1, y: 7 },
+    { x: 3, y: 8 },
+    { x: 4, y: 8 },
+    { x: 2, y: 8 },
+    { x: 5, y: 8 },
   ],
   durationSec: 150,
   recipes: ['burger', 'cheeseburger', 'fries'],
-  patienceSec: 70,
+  patienceSec: 68,
   firstTicketSec: 3,
   spawnIntervalSec: 13,
   rushSec: 30,
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 4,
-  starScores: [700, 2600, 5600],
+  starScores: [800, 3000, 6000],
 };
 
 /** Campaign order. The home screen and "continue" walk this list. */

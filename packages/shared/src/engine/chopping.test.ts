@@ -58,8 +58,10 @@ describe('cutting board', () => {
 
   it('serves a lettuce burger built from grill, crate and board', () => {
     let s = withTicket(createGame('2', 1), 'lettuceBurger');
-    s = doTaps(s, ['crate-patty', 'grill-0']).state;
+    // Chop first, then start the patty: on a wide truck a patty put down first would burn while
+    // the chef is away at the board, and this test is about the mechanics, not the walking.
     s = doTaps(s, ['crate-lettuce', 'board-0']).state;
+    s = doTaps(s, ['crate-patty', 'grill-0']).state;
     s = doTaps(s, ['plates', 'board-0', 'crate-bun']).state;
     while (s.stations['grill-0']!.thing?.kind === 'ingredient' && s.stations['grill-0']!.thing.item.cook === 'raw') {
       s = idle(s, 1).state;
