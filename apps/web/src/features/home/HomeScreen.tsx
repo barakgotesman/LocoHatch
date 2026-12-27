@@ -6,6 +6,7 @@ import type { ChefLook } from '@loco/shared';
 import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
 import { ChefPicker } from './ChefPicker';
+import { ChopLoader } from './ChopLoader';
 import { InstallButton } from '../install/InstallButton';
 
 /**
@@ -14,6 +15,8 @@ import { InstallButton } from '../install/InstallButton';
  */
 const LOADING_SKY = `linear-gradient(to bottom, #fdecc8 0%, #ffc08a 45%, #f26b3a 72%, #1d2b4f 100%)`;
 
+/** How long the loading screen takes to fade away once the scene is up, in ms (matches the duration-500 class). */
+const LOADER_FADE_MS = 500;
 /** How long the showroom backdrop takes to fade in or out, in ms. */
 const SHOWROOM_FADE_MS = 600;
 /**
@@ -27,17 +30,17 @@ const SHOWROOM_BG = `radial-gradient(circle at 20% 22%, rgba(255,226,160,0.55) 0
   radial-gradient(ellipse at 50% 38%, rgba(0,0,0,0) 45%, rgba(17,26,51,0.65) 100%),
   radial-gradient(ellipse at 50% 38%, #ffc08a 0%, #f26b3a 38%, #1d2b4f 100%)`;
 
-// three.js stays out of the first paint: the sunset sky and a loading spinner show at once and the 3D scene fades in over them.
+// three.js stays out of the first paint: the loading screen (logo and a chopping tomato) shows at once and the 3D scene fades in over it.
 const HomeScene = lazy(() => import('./HomeScene'));
 
 /**
  * Keeps the title screen usable when the 3D scene cannot start (no WebGL, lost context): the
- * sunset sky and the DOM wordmark simply stay, and the loading spinner is dropped via onFail.
+ * sunset sky and the DOM wordmark simply stay, and the loading screen is dropped via onFail.
  */
 class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
   override state = { failed: false };
 
-  /** Tells the screen the scene is not coming, so it stops showing the loading spinner. */
+  /** Tells the screen the scene is not coming, so it stops showing the loading screen. */
   override componentDidCatch(): void {
     this.props.onFail();
   }
@@ -54,26 +57,33 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
 }
 
 /**
- * The poster lockup. SVG text with a fixed length, so both words span exactly the same width
+ * The lockup's two words as SVG text with a fixed length, so both span exactly the same width
  * whatever face the phone ends up with.
  */
+function LogoArt() {
+  return (
+    <svg viewBox="0 0 300 262" className="block w-full overflow-visible" fill="currentColor" fontWeight="900" aria-hidden>
+      <text data-word x="0" y="128" fontSize="160" textLength="300" lengthAdjust="spacingAndGlyphs">
+        LOCO
+      </text>
+      <text data-word x="0" y="258" fontSize="148" textLength="300" lengthAdjust="spacingAndGlyphs">
+        HATCH
+      </text>
+    </svg>
+  );
+}
+
+/** The poster lockup as the page heading, kept for screen readers once the 3D logo is up. */
 function Wordmark() {
   return (
     <h1 className="m-0 w-full max-w-[min(74vw,310px,30vh)]" aria-label="Loco Hatch">
-      <svg viewBox="0 0 300 262" className="block w-full overflow-visible" fill="currentColor" fontWeight="900" aria-hidden>
-        <text data-word x="0" y="128" fontSize="160" textLength="300" lengthAdjust="spacingAndGlyphs">
-          LOCO
-        </text>
-        <text data-word x="0" y="258" fontSize="148" textLength="300" lengthAdjust="spacingAndGlyphs">
-          HATCH
-        </text>
-      </svg>
+      <LogoArt />
     </h1>
   );
 }
 
 /**
- * Title screen: a 3D Tel Aviv sunset seafront (a sunset sky and a spinner stand in while it loads) with the logo, total stars, a sound toggle, and Play
+ * Title screen: a 3D Tel Aviv sunset seafront (a logo and a chopping tomato stand in while it loads) with the logo, total stars, a sound toggle, and Play
  * and co-op in the thumb zone. Levels are picked on the map after Play.
  * @param props.onPlay - open the road-trip map
  * @param props.onCoop - open the co-op lobby; the button is shown disabled until the app wires it
@@ -87,10 +97,18 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   }, []);
   const [progress] = useState(loadProgress);
   const [sound, setSound] = useState(progress.settings.sound);
-  // True once the 3D scene is drawing; until then the sunset sky and the loading spinner stand in.
+  // True once the 3D scene is drawing; until then the loading screen covers the menu.
   const [sceneReady, setSceneReady] = useState(false);
-  // True when the scene cannot start (no WebGL): the spinner would spin forever, so it is dropped.
+  // True when the scene cannot start (no WebGL): the loading screen would wait forever, so it is dropped.
   const [sceneFailed, setSceneFailed] = useState(false);
+  const loading = !sceneReady && !sceneFailed;
+  // The loading screen stays mounted while it fades away, then is removed so its animation stops running.
+  const [loaderGone, setLoaderGone] = useState(false);
+  useEffect(() => {
+    if (loading) return undefined;
+    const id = window.setTimeout(() => setLoaderGone(true), LOADER_FADE_MS + 100);
+    return () => window.clearTimeout(id);
+  }, [loading]);
   // The wardrobe: the chef skin and hat colour used in solo runs (and offered first in co-op).
   const [look, setLook] = useState<ChefLook>(progress.look);
   // True while the camera is zoomed in on the truck's chef and the picker is showing.
@@ -130,15 +148,23 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
           </div>
         </Suspense>
       </SceneBoundary>
-      {/* Wordless loading cue in the middle of the sky; the scene fades in over it. */}
-      {!sceneReady && !sceneFailed && (
-        <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center" role="status" aria-label="Loading">
-          <span className="size-12 animate-spin rounded-full border-4 border-navy/25 border-t-navy motion-reduce:animate-none" />
+      {/* The loading screen: the logo and a tomato being chopped. The menu below stays hidden until the scene is up, so nothing shows half-ready. */}
+      {!loaderGone && (
+        <div
+          className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 px-6 transition-opacity duration-500 ${loading ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+          style={{ background: LOADING_SKY }}
+          role="status"
+          aria-label="Loading"
+        >
+          <div className="w-full max-w-[min(70vw,300px,28vh)]">
+            <LogoArt />
+          </div>
+          <ChopLoader className="w-[min(60vw,250px,32vh)]" />
         </div>
       )}
 
       {/* While the chef picker is open the menu fades out and cannot be tapped. */}
-      <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''}`}>
+      <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking || loading ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''} ${loading ? '[&>*]:invisible' : ''}`}>
       <InstallButton />
       {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
       <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
@@ -156,8 +182,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
         </div>
       </div>
 
-      {/* The DOM wordmark is the logo until the 3D one is up, and stays as the heading for screen readers. */}
-      <div className={`relative z-10 flex w-full justify-center px-6 pt-3 transition-opacity duration-500 ${sceneReady ? 'opacity-0' : 'opacity-100'}`}>
+      {/* The DOM wordmark is only the visible logo when the 3D scene cannot start; otherwise it is the heading for screen readers. */}
+      <div className={`relative z-10 flex w-full justify-center px-6 pt-3 transition-opacity duration-500 ${sceneFailed ? 'opacity-100' : 'opacity-0'}`}>
         <Wordmark />
       </div>
 
