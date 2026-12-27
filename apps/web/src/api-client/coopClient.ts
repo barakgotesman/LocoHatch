@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
-import type { ChefColor, ClientEvent, ClientPayload, Emote, Intent, ServerMessages } from '@loco/shared';
+import type { ChefColor, ChefLook, ClientEvent, ClientPayload, Emote, Intent, ServerMessages } from '@loco/shared';
 import { playerToken } from '../storage/playerToken';
 
 /** Default co-op port of `pnpm dev:api`. */
@@ -79,17 +79,21 @@ export class CoopClient {
     this.socket.emit(event, payload);
   }
 
-  /** @param color - chef color for the new room */
-  create(color: ChefColor): void {
-    this.send('room:create', { color, token: playerToken() });
+  /**
+   * @param color - chef color for the new room
+   * @param look - skin and hat colour to wear
+   */
+  create(color: ChefColor, look: ChefLook): void {
+    this.send('room:create', { color, token: playerToken(), skin: look.skin, hat: look.hat });
   }
 
   /**
    * @param code - 4-letter room code
    * @param color - wanted chef color
+   * @param look - skin and hat colour to wear
    */
-  join(code: string, color: ChefColor): void {
-    this.send('room:join', { code, color, token: playerToken() });
+  join(code: string, color: ChefColor, look: ChefLook): void {
+    this.send('room:join', { code, color, token: playerToken(), skin: look.skin, hat: look.hat });
   }
 
   /** @param ready - ready flag */
@@ -100,6 +104,11 @@ export class CoopClient {
   /** @param color - new chef color */
   color(color: ChefColor): void {
     this.send('room:color', { color });
+  }
+
+  /** @param look - new skin and hat colour (cosmetic; shown to everyone in the room) */
+  skin(look: ChefLook): void {
+    this.send('room:skin', { skin: look.skin, hat: look.hat });
   }
 
   /** @param levelId - level to start (host only) */

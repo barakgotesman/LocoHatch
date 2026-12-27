@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
-import { loadProgress, saveSoundSetting } from '../../storage/progress';
+import type { ChefLook } from '@loco/shared';
+import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
+import { SkinModal } from '../skins/SkinPicker';
 import { PosterArt } from './PosterArt';
 
 /**
@@ -37,6 +39,9 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
   }, []);
   const [progress] = useState(loadProgress);
   const [sound, setSound] = useState(progress.settings.sound);
+  // The wardrobe: the chef skin and hat colour used in solo runs (and offered first in co-op).
+  const [look, setLook] = useState<ChefLook>(progress.look);
+  const [wardrobe, setWardrobe] = useState(false);
   const stars = LEVEL_ORDER.reduce((n, id) => n + (progress.levels[id]?.stars ?? 0), 0);
   const maxStars = LEVEL_ORDER.length * 3;
 
@@ -46,6 +51,11 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
     gsap.from('[data-word]', { y: 40, opacity: 0, duration: 0.6, ease: 'expo.out', stagger: 0.08 });
     gsap.from('[data-rise]', { y: 50, opacity: 0, duration: 0.5, ease: 'back.out(1.4)', stagger: 0.08, delay: 0.15 });
   });
+
+  const changeLook = (next: ChefLook): void => {
+    setLook(next);
+    saveLook(next);
+  };
 
   const toggleSound = (): void => {
     const next = !sound;
@@ -69,7 +79,10 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
             <span className="opacity-60"> / {maxStars}</span>
           </span>
         </Pill>
+        <div className="flex items-center gap-2">
+          <IconButton icon="chefHat" tone="navy" aria-label="Chef" diameter={52} onClick={() => setWardrobe(true)} />
         <IconButton icon={sound ? 'soundOn' : 'soundOff'} tone="navy" aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
+        </div>
       </div>
 
       <div className="relative z-10 flex w-full justify-center px-6 pt-3">
@@ -112,6 +125,8 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
           </Button>
         </div>
       </div>
+
+      {wardrobe && <SkinModal look={look} seat="red" onChange={changeLook} onClose={() => setWardrobe(false)} />}
     </div>
   );
 }

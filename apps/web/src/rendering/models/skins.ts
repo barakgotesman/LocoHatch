@@ -1,0 +1,358 @@
+import * as THREE from 'three';
+import { CHEF_SKINS, hatHex } from '@loco/shared';
+import type { ChefSkinId, HatColorId } from '@loco/shared';
+import { ModelBuilder, cyl, dome, ring, rbox, shade, sphere } from './build';
+import { BODY_AO, BOOT, HEAD_R, HEAD_Y, arms, boots, contrastColor, flap, head, mixColor, spike, torso } from './chefParts';
+
+/**
+ * Chef skins as single merged, vertex-coloured geometries (one draw call each). Every skin shares
+ * the toy proportions, origin, scale and facing of the original chef, so the walk, chop and carry
+ * poses and the held-item anchor (1.6 above the feet) line up for all of them. Only the outfit,
+ * hat and face accessories differ, and each reads from above as its own silhouette: a huge
+ * brim, a tall toque, horns, a bubble, an antenna. Skins are cosmetic and never read by rules.
+ *
+ * Each builder receives the seat's jacket colour (always visible, so seats stay distinguishable)
+ * and the hat colour the player picked from the palette.
+ */
+
+type SkinBuilder = (b: ModelBuilder, jacket: string, hat: string) => void;
+
+const WHITE = '#FFFFFF';
+const BLACK_HAIR = '#1E1E24';
+const MOUSTACHE = '#2A1A12';
+
+/**
+ * Curly moustache: a pad above the mouth plus a curl on each side.
+ * @param b - builder
+ * @param color - hair colour
+ * @param big - bigger handlebar curls
+ */
+function moustache(b: ModelBuilder, color: string, big: boolean): void {
+  const z = HEAD_R * 0.94;
+  const y = HEAD_Y - 0.045;
+  for (const s of [-1, 1]) {
+    b.add(sphere(0.06, 8, 6), color, { pos: [s * 0.06, y, z], scale: [1.5, 0.65, 0.7], rot: [0, 0, s * -0.25] });
+    if (big) {
+      const curl = new THREE.TorusGeometry(0.05, 0.02, 5, 9, Math.PI * 1.4);
+      b.add(curl, color, { pos: [s * 0.17, y + 0.02, z - 0.04], rot: [0, 0, s > 0 ? 0.2 : Math.PI - 0.2] });
+    } else {
+      b.add(sphere(0.03, 6, 5), color, { pos: [s * 0.15, y + 0.025, z - 0.04] });
+    }
+  }
+}
+
+/**
+ * Classic: the original chef with apron, neckerchief and a tall puffy toque in the hat colour.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - toque colour
+ */
+const classic: SkinBuilder = (b, jacket, hat) => {
+  boots(b);
+  torso(b, jacket);
+  for (const dy of [0.5, 0.38]) b.add(sphere(0.022, 6, 5), WHITE, { pos: [-0.12, dy, 0.265] });
+  // Apron: rounded panel with a pocket, and a neckerchief in the accent color.
+  b.add(rbox(0.42, 0.4, 0.07, 0.035), WHITE, { pos: [0, 0.34, 0.24], rot: [0.08, 0, 0] });
+  b.add(rbox(0.2, 0.1, 0.03, 0.015), '#D9E4F2', { pos: [0.05, 0.28, 0.285] });
+  b.add(rbox(0.3, 0.05, 0.06, 0.02), '#FFD23F', { pos: [0, 0.6, 0.2] });
+  b.add(cyl(0.1, 0.16, 0.12, 8), '#FFD23F', { pos: [0, 0.6, 0.16], rot: [0.6, 0, 0], scale: [1.3, 0.6, 0.6] });
+  // Apron straps, waist tie, a spoon in the pocket and hair under the hat.
+  for (const x of [-0.13, 0.13]) b.add(rbox(0.04, 0.14, 0.03, 0.01), WHITE, { pos: [x, 0.59, 0.235], rot: [-0.35, 0, 0] });
+  b.add(cyl(0.287, 0.287, 0.035, 18), '#D9E4F2', { pos: [0, 0.42, 0] });
+  b.add(rbox(0.018, 0.13, 0.012, 0.004), '#A86F3A', { pos: [0.08, 0.34, 0.305] });
+  b.add(sphere(0.026, 6, 5), '#A86F3A', { pos: [0.08, 0.41, 0.305], scale: [1, 1.3, 0.5] });
+  b.add(sphere(0.245, 14, 8), '#5A3A28', { pos: [0, 0.95, -0.035], scale: [1, 0.85, 1] });
+  head(b);
+  // Hat: band, puffy crown and a pleat ball on top.
+  b.add(cyl(0.235, 0.24, 0.1, 16), hat, { pos: [0, 1.1, 0] });
+  b.add(sphere(0.27, 16, 10), hat, { pos: [0, 1.25, 0], scale: [1, 0.78, 1] });
+  b.add(sphere(0.11, 10, 8), hat, { pos: [0.1, 1.38, 0.02] });
+  b.add(sphere(0.09, 10, 8), mixColor(hat, '#8890A0', 0.12), { pos: [-0.1, 1.37, -0.04] });
+  b.add(rbox(0.5, 0.035, 0.07, 0.015), jacket, { pos: [0, 1.07, 0] });
+  arms(b, jacket);
+};
+
+/**
+ * Mexican chef: a huge sombrero that nearly hides the body from above, a striped poncho and a
+ * big curly moustache.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - sombrero colour
+ */
+const mexican: SkinBuilder = (b, jacket, hat) => {
+  const trim = contrastColor(hat);
+  boots(b);
+  torso(b, jacket);
+  // Poncho: a four-sided cape with its point to the front, striped in three colours.
+  const poncho = (rTop: number, rBottom: number, h: number, y: number, color: string): void => {
+    b.add(cyl(rTop, rBottom, h, 4), color, { pos: [0, y, 0] });
+  };
+  poncho(0.3, 0.55, 0.32, 0.62, '#F2C230');
+  poncho(0.37, 0.43, 0.06, 0.64, '#E4553F');
+  poncho(0.43, 0.49, 0.06, 0.55, '#3B8ED0');
+  head(b);
+  b.add(sphere(0.245, 14, 8), '#3A2418', { pos: [0, 0.95, -0.04], scale: [1, 0.8, 1] });
+  moustache(b, MOUSTACHE, true);
+  // Sombrero: wide dished brim with a raised rim, tall crown and a patterned band.
+  b.add(cyl(0.56, 0.5, 0.05, 24), hat, { pos: [0, 1.12, 0] });
+  b.add(ring(0.54, 0.03, 24), trim, { pos: [0, 1.15, 0] });
+  b.add(cyl(0.13, 0.2, 0.34, 14), hat, { pos: [0, 1.32, 0] });
+  b.add(sphere(0.13, 12, 6), hat, { pos: [0, 1.49, 0], scale: [1, 0.55, 1] });
+  b.add(cyl(0.205, 0.215, 0.07, 14), trim, { pos: [0, 1.2, 0] });
+  arms(b, jacket);
+};
+
+/**
+ * Pirate cook: tricorn with a skull, eye patch, striped shirt and a wooden leg.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - tricorn colour
+ */
+const pirate: SkinBuilder = (b, jacket, hat) => {
+  boots(b, BOOT, true);
+  // Peg leg: a wooden stump with a metal ring.
+  b.add(cyl(0.05, 0.07, 0.2, 8), '#8A5A32', { pos: [0.11, 0.12, 0.03] });
+  b.add(cyl(0.075, 0.075, 0.03, 8), '#C8CED8', { pos: [0.11, 0.04, 0.03] });
+  torso(b, jacket);
+  for (const y of [0.37, 0.47, 0.57]) b.add(cyl(0.283, 0.283, 0.05, 18), WHITE, { pos: [0, y, 0] });
+  // Belt and buckle.
+  b.add(cyl(0.288, 0.288, 0.07, 18), '#3A2418', { pos: [0, 0.28, 0] });
+  b.add(rbox(0.1, 0.09, 0.03, 0.01), '#FFD23F', { pos: [0, 0.28, 0.29] });
+  head(b);
+  // Hair under the hat, eye patch with its strap, and a gold earring.
+  b.add(sphere(0.245, 14, 8), '#5A3A28', { pos: [0, 0.96, -0.04], scale: [1, 0.85, 1] });
+  b.add(sphere(0.07, 8, 6), '#15151F', { pos: [0.085, HEAD_Y + 0.03, HEAD_R * 0.86 + 0.03], scale: [1.15, 1.15, 0.5] });
+  b.add(ring(0.253, 0.012, 20), '#15151F', { pos: [0, HEAD_Y + 0.07, 0], rot: [0, 0, -0.38] });
+  b.add(ring(0.045, 0.01, 10), '#FFD23F', { pos: [-0.25, HEAD_Y - 0.08, 0.02], rot: [0, 0, Math.PI / 2] });
+  // Tricorn: low crown and three upturned brim flaps (front and two back).
+  b.add(cyl(0.2, 0.23, 0.14, 12), hat, { pos: [0, 1.17, 0] });
+  for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+    b.add(flap(0.46, 0.05, 0.3, a === 0 ? -0.45 : -0.4, 0.27), hat, { pos: [0, 1.1, 0], rot: [0, a, 0] });
+  }
+  b.add(ring(0.235, 0.022, 12), contrastColor(hat), { pos: [0, 1.11, 0] });
+  // Skull and crossbones on the front.
+  b.add(sphere(0.05, 8, 6), WHITE, { pos: [0, 1.22, 0.215], scale: [1, 1, 0.45] });
+  b.add(rbox(0.03, 0.025, 0.02, 0.005), WHITE, { pos: [0, 1.17, 0.225] });
+  for (const s of [-1, 1]) b.add(rbox(0.16, 0.022, 0.02, 0.005), WHITE, { pos: [0, 1.15, 0.22], rot: [0, 0, s * 0.5] });
+  arms(b, jacket, '#E8C9A0');
+};
+
+/**
+ * Sushi master: a happi coat with an obi, a hachimaki headband with a rising-sun disc, and a big
+ * nigiri balanced on top of the head.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - headband and belt colour
+ */
+const sushi: SkinBuilder = (b, jacket, hat) => {
+  boots(b, '#6B4A33');
+  torso(b, jacket);
+  // Crossed coat lapels, a wide obi belt with a knot.
+  for (const s of [-1, 1]) b.add(rbox(0.07, 0.4, 0.03, 0.01), WHITE, { pos: [s * 0.04, 0.55, 0.27], rot: [0, 0, s * 0.45] });
+  b.add(cyl(0.29, 0.29, 0.1, 18), hat, { pos: [0, 0.34, 0] });
+  b.add(rbox(0.1, 0.1, 0.05, 0.02), mixColor(hat, '#000000', 0.25), { pos: [0.1, 0.34, 0.28] });
+  head(b);
+  b.add(sphere(0.255, 14, 8), BLACK_HAIR, { pos: [0, 0.97, -0.04], scale: [1, 0.85, 1] });
+  // Hachimaki: a band round the forehead with a sun disc and two tails behind.
+  b.add(ring(0.256, 0.035, 24), hat, { pos: [0, 1.05, 0], rot: [-0.12, 0, 0] });
+  b.add(sphere(0.07, 10, 8), WHITE, { pos: [0, 1.06, 0.245], scale: [1, 1, 0.3] });
+  b.add(sphere(0.04, 8, 6), '#D62828', { pos: [0, 1.06, 0.262], scale: [1, 1, 0.3] });
+  for (const s of [-1, 1]) b.add(rbox(0.06, 0.24, 0.025, 0.008), hat, { pos: [s * 0.06, 0.95, -0.3], rot: [0.35, 0, s * 0.25] });
+  // Nigiri on the head: rice, salmon with fat stripes, and a dab of wasabi.
+  b.add(rbox(0.36, 0.14, 0.22, 0.06), WHITE, { pos: [0, 1.23, 0] });
+  b.add(rbox(0.4, 0.07, 0.25, 0.035), '#FF7F50', { pos: [0, 1.34, 0] });
+  for (const x of [-0.1, 0.02, 0.14]) b.add(rbox(0.025, 0.012, 0.22, 0.004), '#FFD9C8', { pos: [x, 1.38, 0], rot: [0, 0.2, 0] });
+  b.add(sphere(0.04, 7, 5), '#7AB648', { pos: [0.17, 1.29, 0.1] });
+  arms(b, jacket);
+};
+
+/**
+ * Pizzaiolo: a flat cap, handlebar moustache, red apron and a pizza on a peel on his back.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - cap colour
+ */
+const pizzaiolo: SkinBuilder = (b, jacket, hat) => {
+  boots(b);
+  torso(b, jacket);
+  b.add(rbox(0.42, 0.4, 0.07, 0.035), '#D9443B', { pos: [0, 0.34, 0.24], rot: [0.08, 0, 0] });
+  b.add(rbox(0.42, 0.045, 0.075, 0.015), WHITE, { pos: [0, 0.27, 0.242], rot: [0.08, 0, 0] });
+  b.add(rbox(0.42, 0.045, 0.075, 0.015), WHITE, { pos: [0, 0.4, 0.238], rot: [0.08, 0, 0] });
+  for (const x of [-0.13, 0.13]) b.add(rbox(0.04, 0.14, 0.03, 0.01), '#D9443B', { pos: [x, 0.59, 0.235], rot: [-0.35, 0, 0] });
+  // Green neckerchief.
+  b.add(rbox(0.3, 0.05, 0.06, 0.02), '#4E9A58', { pos: [0, 0.6, 0.2] });
+  head(b);
+  b.add(sphere(0.245, 14, 8), '#4A3322', { pos: [0, 0.955, -0.04], scale: [1, 0.85, 1] });
+  moustache(b, MOUSTACHE, true);
+  // Flat cap: a squashed dome with a button and a short peak.
+  b.add(dome(0.275, 16), hat, { pos: [0, 1.04, 0.01], scale: [1.05, 0.62, 1.1] });
+  b.add(sphere(0.035, 6, 5), mixColor(hat, '#000000', 0.3), { pos: [0, 1.2, 0.01] });
+  b.add(flap(0.3, 0.035, 0.2, -0.12, 0.27), mixColor(hat, '#000000', 0.25), { pos: [0, 1.06, 0] });
+  // Peel on the back with a pizza tilted toward the camera, and its wooden handle.
+  b.add(cyl(0.025, 0.025, 0.8, 6), '#A86F3A', { pos: [0, 0.65, -0.34], rot: [0.25, 0, 0] });
+  b.add(cyl(0.3, 0.3, 0.03, 20), '#C99A5B', { pos: [0, 1.04, -0.43], rot: [1.0, 0, 0] });
+  b.add(cyl(0.27, 0.27, 0.02, 20), '#F2C94C', { pos: [0, 1.04, -0.43], rot: [1.0, 0, 0] });
+  b.add(cyl(0.2, 0.2, 0.01, 20), '#D9443B', { pos: [0, 1.043, -0.428], rot: [1.0, 0, 0], scale: [1, 1, 0.9] });
+  for (const [x, y, z] of [[-0.1, 1.1, -0.38], [0.1, 1.0, -0.47], [0.02, 1.15, -0.36], [-0.12, 0.96, -0.45]] as const) {
+    b.add(cyl(0.045, 0.045, 0.02, 8), '#B8302A', { pos: [x, y, z], rot: [1.0, 0, 0] });
+  }
+  arms(b, jacket);
+};
+
+/**
+ * Viking: a horned helmet, a huge beard, braids, a fur collar and a thick belt.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - helmet colour
+ */
+const viking: SkinBuilder = (b, jacket, hat) => {
+  boots(b, '#6B4A33');
+  torso(b, jacket);
+  b.add(ring(0.27, 0.075, 16), '#9A6B3F', { pos: [0, 0.74, 0] });
+  b.add(cyl(0.288, 0.288, 0.07, 18), '#4A3020', { pos: [0, 0.3, 0] });
+  b.add(rbox(0.1, 0.1, 0.03, 0.01), '#C8CED8', { pos: [0, 0.3, 0.29] });
+  head(b);
+  // Beard in two bulges plus braids at the sides, tied with beads.
+  const beard = '#D9772B';
+  b.add(sphere(0.19, 12, 8), beard, { pos: [0, 0.7, 0.1], scale: [1.1, 0.85, 0.85] });
+  b.add(sphere(0.12, 10, 7), beard, { pos: [0, 0.6, 0.14], scale: [0.9, 1.2, 0.8] });
+  for (const s of [-1, 1]) {
+    b.add(new THREE.CapsuleGeometry(0.045, 0.2, 4, 8), beard, { pos: [s * 0.24, 0.72, 0.07], rot: [0, 0, s * 0.1] });
+    b.add(sphere(0.035, 6, 5), '#3B8ED0', { pos: [s * 0.245, 0.58, 0.07] });
+  }
+  // Horned helmet: iron dome, brow band and two two-part horns curving out and up.
+  b.add(dome(0.275, 16), hat, { pos: [0, 1.0, 0], scale: [1, 0.95, 1] });
+  b.add(ring(0.268, 0.03, 20), '#C8CED8', { pos: [0, 1.04, 0] });
+  const horn = '#F4EAD0';
+  for (const s of [-1, 1]) {
+    const lean = -s * 1.05;
+    b.add(spike(0.05, 0.075, 0.2, lean), horn, { pos: [s * 0.25, 1.08, 0] });
+    const ex = s * 0.25 + Math.sin(-lean) * 0.2;
+    const ey = 1.08 + Math.cos(lean) * 0.2;
+    b.add(spike(0.01, 0.05, 0.2, lean * 0.15), horn, { pos: [ex, ey, 0] });
+  }
+  arms(b, jacket, '#E8C9A0');
+};
+
+/**
+ * Astronaut: a big white helmet with a visor ring round the face, an antenna and an air pack.
+ * @param b - builder
+ * @param jacket - suit (jacket) colour
+ * @param hat - visor ring, antenna and pack colour
+ */
+const astronaut: SkinBuilder = (b, jacket, hat) => {
+  boots(b, '#E8ECF2');
+  torso(b, jacket);
+  // Chest control panel with three lights, and a belt.
+  b.add(rbox(0.22, 0.15, 0.04, 0.015), '#E8ECF2', { pos: [0, 0.5, 0.275], rot: [0.08, 0, 0] });
+  b.add(sphere(0.026, 6, 5), '#E4553F', { pos: [-0.06, 0.5, 0.3] });
+  b.add(sphere(0.026, 6, 5), '#4E9A58', { pos: [0, 0.5, 0.3] });
+  b.add(sphere(0.026, 6, 5), hat, { pos: [0.06, 0.5, 0.3] });
+  b.add(cyl(0.287, 0.287, 0.05, 18), '#E8ECF2', { pos: [0, 0.3, 0] });
+  // Air pack with two tanks.
+  b.add(rbox(0.4, 0.46, 0.18, 0.05), '#E8ECF2', { pos: [0, 0.52, -0.33] });
+  for (const x of [-0.1, 0.1]) b.add(cyl(0.07, 0.07, 0.4, 10), hat, { pos: [x, 0.52, -0.46] });
+  head(b);
+  // Helmet shell behind and around the head, with a visor ring framing the face.
+  b.add(sphere(0.33, 18, 12), '#F4F7FB', { pos: [0, HEAD_Y + 0.03, -0.07], scale: [1, 1, 0.92] });
+  b.add(new THREE.TorusGeometry(0.255, 0.05, 8, 24), hat, { pos: [0, HEAD_Y + 0.0, 0.17] });
+  b.add(cyl(0.34, 0.34, 0.06, 18), '#C8CED8', { pos: [0, 0.69, -0.02] });
+  // Antenna with a bobble.
+  b.add(cyl(0.012, 0.012, 0.2, 5), '#C8CED8', { pos: [0.18, 1.35, -0.1], rot: [0, 0, -0.3] });
+  b.add(sphere(0.055, 8, 6), hat, { pos: [0.22, 1.46, -0.1] });
+  arms(b, jacket, '#E8ECF2');
+};
+
+/**
+ * Robot: a boxy metal head with square eyes and a speaker grille, bolts, an antenna with a
+ * glowing bulb, claw hands and a riveted chest.
+ * @param b - builder
+ * @param jacket - body colour
+ * @param hat - antenna bulb, ear and eye colour
+ */
+const robot: SkinBuilder = (b, jacket, hat) => {
+  const metal = '#C9D2DE';
+  boots(b, '#6C7685');
+  torso(b, jacket);
+  // Chest hatch with a dial and rivets.
+  b.add(rbox(0.28, 0.2, 0.04, 0.02), '#2F3A52', { pos: [0, 0.5, 0.275], rot: [0.08, 0, 0] });
+  b.add(cyl(0.05, 0.05, 0.03, 10), hat, { pos: [-0.06, 0.5, 0.3], rot: [Math.PI / 2, 0, 0] });
+  for (const x of [0.02, 0.06, 0.1]) b.add(rbox(0.025, 0.1, 0.02, 0.005), metal, { pos: [x, 0.5, 0.3] });
+  for (const y of [0.34, 0.2]) b.add(cyl(0.287, 0.287, 0.035, 18), metal, { pos: [0, y, 0] });
+  // Square head with a dark face plate.
+  b.add(rbox(0.52, 0.44, 0.46, 0.09), metal, { pos: [0, HEAD_Y + 0.02, 0] });
+  b.add(rbox(0.42, 0.3, 0.04, 0.03), '#2F3A52', { pos: [0, HEAD_Y + 0.02, 0.225] });
+  for (const x of [-0.1, 0.1]) {
+    b.add(rbox(0.12, 0.12, 0.03, 0.02), WHITE, { pos: [x, HEAD_Y + 0.06, 0.25] });
+    b.add(rbox(0.06, 0.06, 0.03, 0.01), mixColor(hat, '#000000', hat === '#FFFFFF' ? 0.6 : 0.15), { pos: [x, HEAD_Y + 0.06, 0.27] });
+  }
+  for (const x of [-0.075, -0.025, 0.025, 0.075]) b.add(rbox(0.022, 0.07, 0.03, 0.006), '#E0E6F0', { pos: [x, HEAD_Y - 0.06, 0.25] });
+  // Ear bolts, antenna and bulb.
+  for (const s of [-1, 1]) b.add(cyl(0.065, 0.065, 0.08, 10), hat, { pos: [s * 0.29, HEAD_Y + 0.02, 0], rot: [0, 0, Math.PI / 2] });
+  b.add(cyl(0.014, 0.014, 0.2, 5), '#6C7685', { pos: [0, 1.28, 0] });
+  b.add(sphere(0.065, 10, 8), hat, { pos: [0, 1.42, 0] });
+  // Arms with pincer claws.
+  for (const x of [-0.34, 0.34]) {
+    b.add(new THREE.CapsuleGeometry(0.075, 0.18, 4, 8), metal, { pos: [x, 0.46, 0.05], rot: [0.3, 0, x > 0 ? 0.35 : -0.35] });
+    b.add(sphere(0.07, 8, 6), '#6C7685', { pos: [x * 1.25, 0.34, 0.1] });
+    for (const d of [-1, 1]) b.add(rbox(0.035, 0.035, 0.12, 0.01), metal, { pos: [x * 1.3 + d * 0.04, 0.3, 0.2] });
+  }
+};
+
+/**
+ * Cowboy: a wide curled stetson, red bandana, sheriff star, moustache and a big belt buckle.
+ * @param b - builder
+ * @param jacket - jacket colour
+ * @param hat - hat colour
+ */
+const cowboy: SkinBuilder = (b, jacket, hat) => {
+  const band = contrastColor(hat) === '#FFD23F' ? '#FFD23F' : '#4A2A18';
+  boots(b, '#6B4226');
+  torso(b, jacket);
+  // Leather vest panels, belt with a big buckle, sheriff star.
+  for (const s of [-1, 1]) b.add(rbox(0.13, 0.42, 0.05, 0.02), '#8A5A32', { pos: [s * 0.14, 0.5, 0.265], rot: [0.05, 0, s * 0.08] });
+  b.add(cyl(0.288, 0.288, 0.07, 18), '#4A2A18', { pos: [0, 0.3, 0] });
+  b.add(rbox(0.14, 0.1, 0.03, 0.02), '#FFD23F', { pos: [0, 0.3, 0.29] });
+  b.add(cyl(0.065, 0.065, 0.02, 5), '#FFD23F', { pos: [0.15, 0.53, 0.295], rot: [Math.PI / 2, 0.3, 0] });
+  // Bandana: a red triangle at the neck with white dots.
+  b.add(cyl(0.2, 0.0, 0.2, 3), '#D9443B', { pos: [0, 0.62, 0.17], rot: [0.55, Math.PI, 0], scale: [1, 1, 0.5] });
+  b.add(rbox(0.34, 0.06, 0.06, 0.02), '#D9443B', { pos: [0, 0.69, 0.18] });
+  for (const x of [-0.06, 0.06]) b.add(sphere(0.014, 5, 4), WHITE, { pos: [x, 0.58, 0.24] });
+  head(b);
+  b.add(sphere(0.245, 14, 8), '#8A5A32', { pos: [0, 0.95, -0.04], scale: [1, 0.8, 1] });
+  moustache(b, '#6B4226', false);
+  // Stetson: wide brim curled up at the sides, tall dented crown, band with a buckle.
+  b.add(cyl(0.44, 0.44, 0.035, 22), hat, { pos: [0, 1.1, 0], scale: [1, 1, 0.92] });
+  for (const s of [-1, 1]) b.add(rbox(0.26, 0.035, 0.46, 0.015), hat, { pos: [s * 0.5, 1.2, 0], rot: [0, 0, s * -0.55] });
+  b.add(cyl(0.17, 0.23, 0.3, 14), hat, { pos: [0, 1.26, 0] });
+  b.add(rbox(0.08, 0.05, 0.3, 0.02), mixColor(hat, '#000000', 0.25), { pos: [0, 1.41, 0] });
+  b.add(cyl(0.232, 0.238, 0.07, 14), band, { pos: [0, 1.15, 0] });
+  b.add(rbox(0.07, 0.06, 0.03, 0.01), '#FFD23F', { pos: [0, 1.15, 0.235] });
+  arms(b, jacket, '#8A5A32');
+};
+
+const BUILDERS: Record<ChefSkinId, SkinBuilder> = { classic, mexican, pirate, sushi, pizzaiolo, viking, astronaut, robot, cowboy };
+
+const skinCache = new Map<string, THREE.BufferGeometry>();
+
+/**
+ * A chef in a given skin, as one cached geometry (so identical looks share a single draw call's
+ * worth of buffers and nothing is allocated per frame).
+ * @param skin - skin id from the shared skin table
+ * @param hat - hat colour id from the shared palette
+ * @param jacket - seat colour for jacket and sleeves, as a CSS colour
+ * @returns cached geometry, feet at y = 0, facing +z
+ */
+export function skinGeometry(skin: ChefSkinId, hat: HatColorId, jacket: string): THREE.BufferGeometry {
+  const key = `${skin}|${hat}|${jacket}`;
+  let g = skinCache.get(key);
+  if (!g) {
+    const b = new ModelBuilder();
+    // Falls back to the classic chef if an id from an older or newer client is unknown here.
+    (BUILDERS[skin] ?? BUILDERS[CHEF_SKINS.classic.id])(b, jacket, hatHex(hat));
+    g = shade(b.build(), BODY_AO);
+    skinCache.set(key, g);
+  }
+  return g;
+}
+

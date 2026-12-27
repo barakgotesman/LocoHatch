@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CHEF_COLORS, LEVEL_ORDER, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
-import type { ChefColor, ErrorCode, RoomView } from '@loco/shared';
+import type { ChefColor, ChefLook, ErrorCode, RoomView } from '@loco/shared';
 import { CoopClient } from '../../api-client/coopClient';
 import { Button, Icon, IconButton, Pill, Toast, useMotion } from '../../components';
 import type { IconName } from '../../components';
+import { loadLook, saveLook } from '../../storage/progress';
 import { RemoteHost } from '../play/remoteHost';
+import { SeatLineup, SkinModal } from '../skins/SkinPicker';
 
 /** Each chef color also gets its own shape, so players never tell chefs apart by color alone. */
 const CHEF_LOOK: Record<ChefColor, { face: string; icon: IconName; name: string }> = {
@@ -113,6 +115,9 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
   const [room, setRoom] = useState<RoomView | null>(null);
   const [seat, setSeat] = useState<number | null>(null);
   const [color, setColor] = useState<ChefColor>('red');
+  // The chef skin and hat colour live on this device; in a room the server's copy is what everyone sees.
+  const [look, setLook] = useState<ChefLook>(loadLook);
+  const [wardrobe, setWardrobe] = useState(false);
   const [code, setCode] = useState(codeFromLink);
   const [levelId, setLevelId] = useState(LEVEL_ORDER[0] ?? '1');
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -160,6 +165,12 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
   const othersReady = room?.players.every((p) => p.seat === seat || p.ready) ?? false;
   const taken = new Set(room?.players.filter((p) => p.seat !== seat).map((p) => p.color));
 
+  const changeLook = (next: ChefLook): void => {
+    setLook(next);
+    saveLook(next);
+    client?.skin(next);
+  };
+
   const share = async (): Promise<void> => {
     if (!room) return;
     const url = `${window.location.origin}${window.location.pathname}?room=${room.code}`;
@@ -172,6 +183,7 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
   };
 
   return (
+    <div className="relative h-full">
     <div ref={root} className="flex h-full flex-col items-center overflow-y-auto bg-stucco text-navy" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
       {/* Header: a sea-blue band with the awning hanging off it. */}
       <header className="w-full shrink-0">
@@ -206,10 +218,13 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
                 <Swatch key={c} color={c} selected={c === color} disabled={false} onPick={() => setColor(c)} />
               ))}
             </div>
-            <div data-rise className="w-full max-w-xs">
-              <Button tone="primary" size="xl" icon="plus" block disabled={!connected} onClick={() => client?.create(color)}>
-                Create
-              </Button>
+            <div data-rise className="flex w-full max-w-xs items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <Button tone="primary" size="xl" icon="plus" block disabled={!connected} onClick={() => client?.create(color, look)}>
+                  Create
+                </Button>
+              </div>
+              <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
             </div>
             <div data-rise className="waves w-full max-w-xs text-sea" aria-hidden />
             <div data-rise className="flex w-full max-w-xs items-center gap-3">
@@ -226,7 +241,7 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
                 style={{ userSelect: 'text', WebkitUserSelect: 'text' } as CSSProperties}
                 className="min-h-16 w-0 flex-1 border-b-4 border-navy bg-stucco-shade text-center text-[2.25rem] font-black uppercase tracking-[0.3em] placeholder:text-navy/30"
               />
-              <IconButton icon="next" tone="sea" diameter={64} disabled={!connected || code.length !== ROOM_CODE_LENGTH} onClick={() => client?.join(code, color)} aria-label="Join" />
+              <IconButton icon="next" tone="sea" diameter={64} disabled={!connected || code.length !== ROOM_CODE_LENGTH} onClick={() => client?.join(code, color, look)} aria-label="Join" />
             </div>
           </>
         ) : (
@@ -235,26 +250,35 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
               <RoomCode code={room.code} onShare={() => void share()} />
             </div>
 
-            {/* Four windows of the truck, one per seat. */}
-            <ul data-rise className="grid w-full max-w-xs grid-cols-4 gap-2" aria-label="Players">
-              {Array.from({ length: 4 }, (_, i) => {
-                const p = room.players[i];
-                if (!p) return <li key={i} className="h-24 rounded-t-full rounded-b-[6px] border-2 border-dashed border-navy/30" aria-label="Empty seat" />;
-                const look = CHEF_LOOK[p.color];
-                return (
-                  <li
-                    key={i}
-                    aria-label={`${look.name}${p.seat === room.hostSeat ? ', host' : ''}${p.ready ? ', ready' : ''}${p.connected ? '' : ', away'}`}
-                    className={`relative flex h-24 flex-col items-center justify-end gap-1 rounded-t-full rounded-b-[6px] pb-1.5 text-navy-deep ${p.connected ? '' : 'opacity-40'} ${p.seat === seat ? 'outline-4 outline-offset-2 outline-navy' : ''}`}
-                    style={{ background: look.face }}
-                  >
-                    {p.seat === room.hostSeat && <Icon name="crown" className="absolute top-2 size-5" />}
-                    <Icon name={look.icon} className="size-8" />
-                    <span className="grid h-6 place-items-center">{p.ready && <Icon name="check" className="size-6" />}</span>
-                  </li>
-                );
-              })}
-            </ul>
+            {/* Four windows of the truck, one per seat. One shared 3D canvas draws the four chefs over them. */}
+            <div data-rise className="relative w-full max-w-xs">
+              <ul className="grid w-full grid-cols-4 gap-2" aria-label="Players">
+                {Array.from({ length: 4 }, (_, i) => {
+                  const p = room.players[i];
+                  if (!p) return <li key={i} className="h-32 rounded-t-full rounded-b-[6px] border-2 border-dashed border-navy/30" aria-label="Empty seat" />;
+                  const look = CHEF_LOOK[p.color];
+                  return (
+                    <li
+                      key={i}
+                      aria-label={`${look.name}${p.seat === room.hostSeat ? ', host' : ''}${p.ready ? ', ready' : ''}${p.connected ? '' : ', away'}`}
+                      className={`flex h-32 flex-col ${p.connected ? '' : 'opacity-40'}`}
+                    >
+                      <div
+                        className={`relative h-24 rounded-t-full rounded-b-[6px] text-navy-deep ${p.seat === seat ? 'outline-4 outline-offset-2 outline-navy' : ''}`}
+                        style={{ background: look.face }}
+                      >
+                        {p.seat === room.hostSeat && <Icon name="crown" className="absolute top-2 left-1/2 size-5 -translate-x-1/2" />}
+                      </div>
+                      <div className="flex h-8 items-center justify-center gap-1 text-navy">
+                        <Icon name={look.icon} className="size-5" />
+                        {p.ready && <Icon name="check" className="size-6" />}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <SeatLineup looks={Array.from({ length: 4 }, (_, i) => room.players[i] ?? null)} />
+            </div>
 
             <div data-rise className="flex gap-3.5" role="group" aria-label="Chef color">
               {CHEF_COLORS.map((c) => (
@@ -278,15 +302,19 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
                     </button>
                   ))}
                 </div>
-                <div data-rise>
+                <div data-rise className="flex items-center gap-5">
+                  <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
                   <IconButton icon="play" tone="primary" diameter={96} disabled={!othersReady} onClick={() => client?.start(levelId)} aria-label="Start" />
                 </div>
               </>
             ) : (
-              <div data-rise className="w-full max-w-xs">
-                <Button tone={me?.ready ? 'sea' : 'primary'} size="xl" icon={me?.ready ? 'check' : undefined} block onClick={() => client?.ready(!me?.ready)} aria-pressed={me?.ready ?? false}>
-                  {me?.ready ? 'Ready' : 'Ready?'}
-                </Button>
+              <div data-rise className="flex w-full max-w-xs items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <Button tone={me?.ready ? 'sea' : 'primary'} size="xl" icon={me?.ready ? 'check' : undefined} block onClick={() => client?.ready(!me?.ready)} aria-pressed={me?.ready ?? false}>
+                    {me?.ready ? 'Ready' : 'Ready?'}
+                  </Button>
+                </div>
+                <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
               </div>
             )}
           </>
@@ -294,6 +322,8 @@ export function LobbyScreen({ onStart, onExit }: { onStart: (host: RemoteHost) =
       </div>
 
       {error && <Toast tone="red">{ERROR_TEXT[error]}</Toast>}
+    </div>
+      {wardrobe && <SkinModal look={me ? { skin: me.skin, hat: me.hat } : look} seat={me?.color ?? color} onChange={changeLook} onClose={() => setWardrobe(false)} />}
     </div>
   );
 }

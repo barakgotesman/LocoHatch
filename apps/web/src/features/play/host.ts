@@ -1,5 +1,5 @@
-import { TICK_MS, createGame, getLevel, step } from '@loco/shared';
-import type { Command, GameEvent, GameState, LevelDef, Vec } from '@loco/shared';
+import { DEFAULT_LOOK, TICK_MS, createGame, getLevel, step } from '@loco/shared';
+import type { ChefLook, Command, GameEvent, GameState, LevelDef, SeatLook, Vec } from '@loco/shared';
 
 const COUNTDOWN_MS = 3000;
 
@@ -22,6 +22,8 @@ export interface GameHost {
   readonly running: boolean;
   /** Which chef this phone drives. */
   readonly seat: number;
+  /** Cosmetic look of each chef by index (seat colour, skin, hat); missing means the default chef. */
+  readonly looks?: readonly SeatLook[];
   send(command: Command): void;
   update(dtMs: number): void;
   chefPos(chefId: number): Vec;
@@ -36,6 +38,8 @@ const MAX_FRAME_MS = 250;
 export class LocalHost implements GameHost {
   /** Solo always drives chef 0. */
   readonly seat = 0;
+  /** Solo has one chef: the seat colour red plus the look saved on this device. */
+  readonly looks: readonly SeatLook[];
   readonly level: LevelDef;
   state: GameState;
   /** State one tick ago, kept so the renderer can interpolate between ticks. */
@@ -52,8 +56,10 @@ export class LocalHost implements GameHost {
   /**
    * @param levelId - level to play
    * @param seed - RNG seed
+   * @param look - skin and hat for the chef (cosmetic only)
    */
-  constructor(levelId: string, seed: number) {
+  constructor(levelId: string, seed: number, look: ChefLook = DEFAULT_LOOK) {
+    this.looks = [{ color: 'red', skin: look.skin, hat: look.hat }];
     this.level = getLevel(levelId);
     this.state = createGame(levelId, seed, 1);
     this.prev = this.state;

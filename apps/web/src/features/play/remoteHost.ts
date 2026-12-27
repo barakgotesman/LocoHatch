@@ -1,5 +1,5 @@
 import { TICK_MS, createGame, getLevel } from '@loco/shared';
-import type { Command, GameEvent, GameState, Intent, LevelDef, Vec } from '@loco/shared';
+import type { Command, GameEvent, GameState, Intent, LevelDef, SeatLook, Vec } from '@loco/shared';
 import type { CoopClient } from '../../api-client/coopClient';
 import type { GameHost } from './host';
 
@@ -31,6 +31,8 @@ function toIntent(command: Command): Intent {
  */
 export class RemoteHost implements GameHost {
   readonly level: LevelDef;
+  /** What every seat looks like, from game:start (absent from an older server: default chefs). */
+  readonly looks: readonly SeatLook[] | undefined;
   state: GameState;
   /** Previous snapshot, the start point of interpolation. */
   private prev: GameState;
@@ -51,8 +53,9 @@ export class RemoteHost implements GameHost {
   constructor(
     private readonly client: CoopClient,
     readonly seat: number,
-    start: { levelId: string; seed: number; players: number; countdownMs: number },
+    start: { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] },
   ) {
+    this.looks = start.looks;
     this.level = getLevel(start.levelId);
     // Same seed and player count as the server, so the first frame is right before any snapshot.
     this.state = createGame(start.levelId, start.seed, start.players);

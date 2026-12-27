@@ -132,6 +132,16 @@ const GLYPHS = {
     />
   ),
   // Chef shapes: the second signal beside chef colour in the lobby.
+  // A puffy toque over a band: opens the wardrobe (chef skins).
+  chefHat: (
+    <g fill="currentColor">
+      <circle cx="10.5" cy="13" r="5.5" />
+      <circle cx="21.5" cy="13" r="5.5" />
+      <circle cx="16" cy="9.5" r="6.5" />
+      <rect x="8" y="13" width="16" height="6" />
+      <rect x="9" y="21" width="14" height="7" rx="2.5" />
+    </g>
+  ),
   chefCircle: <circle cx="16" cy="16" r="11" fill="currentColor" />,
   chefSquare: <rect x="6" y="6" width="20" height="20" rx="2" fill="currentColor" />,
   chefTriangle: <path d="M16 4 29 27H3Z" fill="currentColor" />,
