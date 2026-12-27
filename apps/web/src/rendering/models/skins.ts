@@ -379,61 +379,102 @@ const cowboy: SkinBuilder = (b, jacket, hat) => {
 };
 
 /**
- * Shih Tzu: a fluffy cream dog with golden patches. Round head with a long fur fringe falling
- * over big dark eyes, a short flat muzzle with a dark nose and a pink tongue, long floppy ears,
- * a plumed tail, and a topknot tied with a bow in the hat colour (the swinging part). Eyes are
- * plain dark ovals so they still read on a phone and slide and blink with the living-chef layer.
+ * Shih Tzu: a gold-and-white dog drawn from real breed proportions. A broad round golden head
+ * with a cream blaze down the face and a short flat cream muzzle, a big dark button nose, a
+ * little underbite with a pink tongue, shaggy beard and moustache, and big round glossy eyes
+ * ringed in dark fur and set wide under a clear gap beneath the fringe. Long dark-chestnut ears
+ * droop to the jaw and blend into layered golden tufts; a cream chest ruff, plumed tail and a
+ * topknot tied with a bow in the hat colour (the swinging part) finish it. Colours are warm and
+ * saturated on purpose (cream, gold, chestnut, near-black) so the face reads on the bright
+ * window and glow behind it instead of washing out to white. Eyes are the standard eyes part,
+ * so look-around and blink keep working.
  * @param b - the rig
  * @param jacket - jacket colour
  * @param hat - bow colour
  */
 const shihtzu: SkinBuilder = (b, jacket, hat) => {
-  const cream = '#F7EEDB';
-  const gold = '#C98A4B';
-  const goldDark = '#A86F3A';
+  const cream = '#E6C892';
+  const creamLight = '#F1DCB0';
+  const gold = '#B06A24';
+  const goldLight = '#D4913F';
+  const chestnut = '#3D1C0C';
+  const dark = '#1B0D07';
   const r = HEAD_R;
-  boots(b, '#F1E3C8');
+  boots(b, '#E8CFA0');
   torso(b, jacket);
-  // Small cream bib and a plumed tail curling up behind (body part, so it stays with the hips).
-  b.add(rbox(0.3, 0.3, 0.06, 0.03), cream, { pos: [0, 0.4, 0.255], rot: [0.08, 0, 0] });
-  b.add(sphere(0.12, 10, 8), cream, { pos: [0, 0.42, -0.32], scale: [0.8, 1.3, 0.9] });
-  b.add(sphere(0.09, 8, 6), gold, { pos: [0, 0.6, -0.36], scale: [0.9, 1.1, 0.9] });
-  arms(b, jacket, cream);
-  // Head: a big round fluffy ball with a golden cap and back, cheek fluff and a flat muzzle.
-  b.use('head');
-  b.add(sphere(r, 18, 14), cream, { pos: [0, HEAD_Y, 0] });
-  b.add(sphere(r * 0.98, 14, 10), gold, { pos: [0, HEAD_Y + 0.06, -0.05], scale: [1, 0.85, 0.92] });
+  // Cream chest ruff under the chin, with a few side tufts so the outline is fluffy, not smooth.
+  b.add(sphere(0.14, 7, 5), cream, { pos: [0, 0.62, 0.2], scale: [1.5, 1, 0.85] });
   for (const s of [-1, 1]) {
-    b.add(sphere(0.1, 8, 6), cream, { pos: [s * 0.17, HEAD_Y - 0.08, 0.13], scale: [1, 0.9, 0.9] });
-    // Long floppy ears with a darker fringe hanging down past the jaw.
-    b.add(sphere(0.12, 10, 8), gold, { pos: [s * 0.27, HEAD_Y - 0.1, -0.01], scale: [0.4, 1.7, 0.85], rot: [0, 0, s * 0.12] });
-    b.add(sphere(0.07, 8, 6), goldDark, { pos: [s * 0.29, HEAD_Y - 0.28, -0.01], scale: [0.45, 1.2, 0.8] });
+    b.add(sphere(0.085, 7, 5), creamLight, { pos: [s * 0.16, 0.58, 0.2], scale: [0.9, 1.2, 0.8], rot: [0, 0, s * 0.3] });
+    b.add(sphere(0.09, 7, 5), gold, { pos: [s * 0.25, 0.7, -0.02], scale: [0.8, 1, 1.1] });
   }
-  // White blaze up the middle of the face, short muzzle, nose, mouth and a little tongue.
-  b.add(sphere(0.07, 8, 6), cream, { pos: [0, HEAD_Y + 0.1, 0.19], scale: [0.8, 1.6, 0.6] });
-  b.add(sphere(0.115, 12, 9), cream, { pos: [0, HEAD_Y - 0.07, 0.19], scale: [1.15, 0.8, 0.8] });
-  b.add(sphere(0.04, 8, 6), '#1A1A22', { pos: [0, HEAD_Y - 0.03, 0.29], scale: [1.3, 0.9, 0.8] });
-  b.add(rbox(0.07, 0.016, 0.02, 0.006), '#3A2A2A', { pos: [0, HEAD_Y - 0.115, 0.285] });
-  b.add(sphere(0.03, 6, 5), '#FF7B8E', { pos: [0.02, HEAD_Y - 0.14, 0.275], scale: [0.9, 1.2, 0.5] });
-  // Moustache and beard fluff around the muzzle.
-  for (const s of [-1, 1]) b.add(sphere(0.045, 7, 5), cream, { pos: [s * 0.09, HEAD_Y - 0.1, 0.25], scale: [1, 0.8, 0.8] });
-  // Fur fringe over the brow, falling from the topknot to just above the eyes.
-  for (const [x, w] of [[-0.15, 0.8], [-0.075, 1], [0, 1.05], [0.075, 1], [0.15, 0.8]] as const) {
-    const z = Math.sqrt(Math.max(0.0001, r * r - x * x)) * 0.9;
-    b.add(sphere(0.055, 8, 6), cream, { pos: [x, HEAD_Y + 0.115 - Math.abs(x) * 0.25, z], scale: [w, 1.3, 0.62], rot: [0, 0, -x * 0.9] });
+  // Plumed tail arching up behind the back in layers, golden with a pale tip (it peeks past the
+  // jacket from the front, which is what tells a dog from a cook in a costume).
+  const tail: Array<[number, number, number, number, string]> = [
+    [0.04, 0.4, -0.3, 0.1, gold],
+    [0.08, 0.56, -0.38, 0.115, goldLight],
+    [0.13, 0.74, -0.36, 0.115, gold],
+    [0.14, 0.9, -0.28, 0.1, cream],
+  ];
+  for (const [x, y, z, rad, col] of tail) b.add(sphere(rad, 7, 5), col, { pos: [x, y, z], scale: [0.9, 1.1, 0.9] });
+  arms(b, jacket, '#EBD3A4');
+
+  // Head: broad, round and a touch wide; golden all over, with cream laid on the face.
+  b.use('head');
+  b.add(sphere(r, 16, 12), gold, { pos: [0, HEAD_Y, 0], scale: [1.06, 0.97, 1] });
+  // Cream blaze from the topknot down between the eyes, widening into the flat muzzle.
+  b.add(sphere(0.1, 7, 5), cream, { pos: [0, HEAD_Y + 0.06, 0.2], scale: [0.5, 1.55, 0.5] });
+  b.add(sphere(0.12, 10, 8), cream, { pos: [0, HEAD_Y - 0.06, 0.19], scale: [1.25, 0.85, 0.85] });
+  // Dark fur rings round the eyes, then the nose, mouth, little underbite and tongue.
+  for (const s of [-1, 1]) b.add(sphere(0.095, 7, 5), dark, { pos: [s * 0.108, HEAD_Y + 0.03, 0.2], scale: [1.05, 1.1, 0.45] });
+  b.add(sphere(0.05, 7, 5), '#15100E', { pos: [0, HEAD_Y - 0.04, 0.283], scale: [1.3, 0.95, 0.8] });
+  b.add(sphere(0.013, 5, 4), '#8A7A74', { pos: [-0.015, HEAD_Y - 0.025, 0.322], scale: [1.4, 0.8, 0.5] });
+  b.add(rbox(0.085, 0.016, 0.02, 0.006), dark, { pos: [0, HEAD_Y - 0.105, 0.29] });
+  b.add(sphere(0.026, 7, 5), cream, { pos: [0, HEAD_Y - 0.13, 0.275], scale: [1.4, 0.8, 0.8] });
+  b.add(sphere(0.03, 7, 5), '#FF6F86', { pos: [0.018, HEAD_Y - 0.15, 0.285], scale: [0.9, 1.25, 0.5] });
+  // Moustache either side of the nose and a shaggy beard falling over the chest.
+  for (const s of [-1, 1]) {
+    b.add(sphere(0.07, 7, 5), creamLight, { pos: [s * 0.095, HEAD_Y - 0.1, 0.225], scale: [1.5, 0.85, 0.9], rot: [0, 0, s * -0.25] });
   }
-  // Topknot of fur (static) under the bow.
-  b.add(sphere(0.07, 8, 6), cream, { pos: [0, HEAD_Y + 0.25, 0.04], scale: [0.9, 1.1, 0.9] });
-  // Eyes: big dark ovals with a glint, no whites, set just under the fringe.
-  for (const x of [-0.095, 0.095]) {
-    b.parts.eyes.add(sphere(0.054, 10, 8), '#14141C', { pos: [x, HEAD_Y + 0.01, r * 0.86], scale: [1, 1.12, 0.6] });
-    b.parts.eyes.add(sphere(0.016, 5, 4), '#FFFFFF', { pos: [x + 0.016, HEAD_Y + 0.03, r * 0.86 + 0.03] });
+  b.add(sphere(0.15, 7, 5), creamLight, { pos: [0, HEAD_Y - 0.18, 0.13], scale: [1.15, 0.95, 0.85] });
+  b.add(sphere(0.07, 7, 5), cream, { pos: [0, HEAD_Y - 0.25, 0.14], scale: [1, 1.1, 0.8] });
+  // Small cream brow spots above the eyes give the face its expression.
+  for (const s of [-1, 1]) b.add(sphere(0.03, 6, 5), creamLight, { pos: [s * 0.1, HEAD_Y + 0.115, 0.215], scale: [1.2, 0.7, 0.6] });
+  // Layered fringe over the brow, well above the eyes: gold at the sides, cream near the blaze.
+  for (let i = -2; i <= 2; i++) {
+    const yaw = i * 0.4;
+    const pitch = 0.9 - Math.abs(i) * 0.1;
+    const rad = r * 1.0;
+    const col = Math.abs(i) <= 1 ? goldLight : gold;
+    b.add(sphere(0.075, 7, 5), col, {
+      pos: [Math.sin(yaw) * Math.cos(pitch) * rad, HEAD_Y + Math.sin(pitch) * rad, Math.cos(yaw) * Math.cos(pitch) * rad],
+      scale: [0.9, 1.3, 0.7],
+      rot: [0.3, -yaw, -yaw * 0.5],
+    });
   }
-  // The bow: two loops and a knot in the hat colour, swinging on the topknot.
+  // Long drooping ears: chestnut, flared a little, with a golden cap where they meet the head
+  // and a lighter feathered tip, so they read as one flowing coat rather than glued-on flaps.
+  for (const s of [-1, 1]) {
+    b.add(sphere(0.13, 7, 5), chestnut, { pos: [s * 0.28, HEAD_Y - 0.13, -0.01], scale: [0.45, 1.8, 0.95], rot: [0, 0, s * 0.14] });
+    b.add(sphere(0.09, 7, 5), gold, { pos: [s * 0.255, HEAD_Y + 0.06, -0.01], scale: [0.55, 1.0, 1.0] });
+    b.add(sphere(0.07, 7, 5), goldLight, { pos: [s * 0.32, HEAD_Y - 0.36, 0.0], scale: [0.5, 1.2, 0.8], rot: [0, 0, s * 0.2] });
+    b.add(sphere(0.06, 7, 5), cream, { pos: [s * 0.23, HEAD_Y - 0.12, 0.12], scale: [0.7, 1.2, 0.7] });
+  }
+  // Eyes: big, round, dark and glossy with two glints, wide set, no whites (see Sink eyes part).
+  for (const x of [-0.108, 0.108]) {
+    b.parts.eyes.add(sphere(0.074, 10, 8), '#0B0605', { pos: [x, HEAD_Y + 0.03, r * 0.86], scale: [1, 1.06, 0.6] });
+    b.parts.eyes.add(sphere(0.021, 6, 5), '#FFFFFF', { pos: [x + 0.022, HEAD_Y + 0.052, r * 0.86 + 0.038] });
+    b.parts.eyes.add(sphere(0.01, 5, 4), '#FFFFFF', { pos: [x - 0.02, HEAD_Y + 0.008, r * 0.86 + 0.04] });
+  }
+  // The topknot with its bow, swinging on its own: a fountain of cream-gold fur, then the bow.
   b.use('app');
-  const knot = mixColor(hat, '#000000', 0.25);
-  for (const s of [-1, 1]) b.add(sphere(0.075, 9, 7), hat, { pos: [s * 0.09, 1.2, 0.04], scale: [1.15, 0.85, 0.5], rot: [0, 0, s * 0.35] });
-  b.add(sphere(0.04, 7, 5), knot, { pos: [0, 1.2, 0.045] });
+  const knot = mixColor(hat, '#000000', 0.3);
+  b.add(sphere(0.075, 7, 5), goldLight, { pos: [0, 1.21, 0.04], scale: [1, 1.1, 1] });
+  for (const [x, y, rz] of [[-0.05, 1.38, 0.5], [0.05, 1.38, -0.5], [0, 1.4, 0]] as const) {
+    b.add(sphere(0.045, 7, 5), creamLight, { pos: [x, y, 0.04], scale: [0.7, 1.6, 0.8], rot: [0, 0, rz] });
+  }
+  for (const s of [-1, 1]) b.add(sphere(0.085, 7, 5), hat, { pos: [s * 0.1, 1.285, 0.05], scale: [1.25, 0.9, 0.5], rot: [0, 0, s * 0.4] });
+  b.add(sphere(0.048, 7, 5), knot, { pos: [0, 1.285, 0.06] });
 };
 
 const BUILDERS: Record<ChefSkinId, SkinBuilder> = { classic, mexican, pirate, sushi, pizzaiolo, viking, astronaut, robot, cowboy, shihtzu };
