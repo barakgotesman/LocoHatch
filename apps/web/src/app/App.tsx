@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { LEVEL_ORDER } from '@loco/shared';
 import type { RemoteHost } from '../features/play/remoteHost';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
@@ -41,9 +42,20 @@ type Screen =
   /** A co-op level run by the server; leaving closes its connection and goes Home. */
   | { kind: 'coop'; host: RemoteHost };
 
+/**
+ * First screen. Dev builds accept `?level=N` to open level N straight away, for testing a level
+ * without clicking through Home and the map; anything else starts at Home.
+ * @returns the starting screen
+ */
+function initialScreen(): Screen {
+  const id = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('level') : null;
+  if (id && LEVEL_ORDER.includes(id)) return { kind: 'play', levelId: id, openBefore: unlockedLevels(loadProgress()) };
+  return { kind: 'home' };
+}
+
 /** App shell: Home, then the road-trip map, then a level, then back to the map. */
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+  const [screen, setScreen] = useState<Screen>(initialScreen);
   const wipe = useRef<WipeHandle>(null);
   const changing = useRef(false);
 
