@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type * as THREE from 'three';
 import { CHEF_SKINS, CHEF_SKIN_IDS } from '@loco/shared';
@@ -7,7 +7,9 @@ import type { ChefColor, ChefLook, SeatLook } from '@loco/shared';
 import { matteMat } from '../../rendering/materials';
 import { ModelLights } from '../../rendering/models';
 import { chefGeometry } from '../../rendering/models/characters';
+import { LiveChef } from '../../rendering/LiveChef';
 import { usePrefersReducedMotion } from '../../rendering/motion';
+import { wrapAngle } from '../../rendering/animations/life';
 import { SEAT_JACKET } from '../../rendering/jackets';
 
 /**
@@ -17,8 +19,8 @@ import { SEAT_JACKET } from '../../rendering/jackets';
 
 /** World distance between two neighbouring skins in the carousel. */
 const SPACING = 1.7;
-/** Slow turntable speed of the selected chef, radians per second. */
-const TURN_SPEED = 0.7;
+/** Speed of the slow side-to-side sweep of the selected chef (it never turns its back, so the face stays in view). */
+const TURN_SPEED = 0.6;
 /** How fast the strip catches up with the finger or the arrow, per second. */
 const FOLLOW = 11;
 
@@ -33,7 +35,9 @@ const FOLLOW = 11;
  */
 function Strip({ index, look, jacket, drag, reduced }: { index: number; look: ChefLook; jacket: string; drag: MutableRefObject<number>; reduced: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
-  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  const meshes = useRef<(THREE.Object3D | null)[]>([]);
+  /** Where the selected chef should look: along the swipe, or nowhere in particular. */
+  const attention = useRef(NaN);
   const shadow = useRef<THREE.Mesh>(null);
   const pos = useRef(index);
   const n = CHEF_SKIN_IDS.length;
@@ -49,7 +53,13 @@ function Strip({ index, look, jacket, drag, reduced }: { index: number; look: Ch
       m.visible = Math.abs(d) < 1.6;
       m.position.set(d * SPACING, 0, -near * 0.6);
       m.scale.setScalar(1 - near * 0.38);
-      m.rotation.y = i === index ? (reduced ? 0.35 : time * TURN_SPEED) : 0.35;
+      m.rotation.y = i === index ? (reduced ? 0.35 : 0.25 + Math.sin(time * TURN_SPEED) * 1.0) : 0.35;
+      if (i === index) {
+        // Eyes follow the finger: toward the side the strip is moving, unless the chef faces away.
+        const dir = drag.current !== 0 ? Math.sign(drag.current) : Math.abs(index - at) > 0.05 ? Math.sign(index - at) : 0;
+        const rel = wrapAngle(dir * (Math.PI / 2) - m.rotation.y);
+        attention.current = dir !== 0 && Math.abs(rel) < 1.4 ? rel : NaN;
+      }
     });
     if (shadow.current) shadow.current.scale.setScalar(1 - Math.min(1, Math.abs(index - at)) * 0.3);
   };
@@ -74,16 +84,28 @@ function Strip({ index, look, jacket, drag, reduced }: { index: number; look: Ch
 
   return (
     <group position={[0, -0.75, 0]}>
-      {CHEF_SKIN_IDS.map((id, i) => (
-        <mesh
-          key={id}
-          ref={(m) => {
-            meshes.current[i] = m;
-          }}
-          geometry={chefGeometry(jacket, id, i === index ? look.hat : CHEF_SKINS[id].defaultHat)}
-          material={matteMat}
-        />
-      ))}
+      {CHEF_SKIN_IDS.map((id, i) =>
+        i === index ? (
+          // The selected chef is alive: eyes, blinking, idle acts, and a wiggle when picked.
+          <group
+            key={`${id}-live`}
+            ref={(m) => {
+              meshes.current[i] = m;
+            }}
+          >
+            <LiveChef skin={id} hat={look.hat} jacket={jacket} seed={i + 1} attention={attention} cheerOnMount />
+          </group>
+        ) : (
+          <mesh
+            key={id}
+            ref={(m) => {
+              meshes.current[i] = m;
+            }}
+            geometry={chefGeometry(jacket, id, CHEF_SKINS[id].defaultHat)}
+            material={matteMat}
+          />
+        ),
+      )}
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <circleGeometry args={[0.55, 24]} />
         <meshBasicMaterial color="#111A33" transparent opacity={0.18} depthWrite={false} />
@@ -132,19 +154,20 @@ const SEAT_FEET = 16;
 function Lineup({ looks }: { looks: (SeatLook | null)[] }) {
   const { size } = useThree();
   const cw = (size.width - SEAT_GAP * 3) / 4;
+  // Chefs that were there from the start just stand; one who changes skin afterwards wiggles.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setArmed(true), 1500);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <>
       <ModelLights />
       {looks.map((l, i) =>
         l ? (
-          <mesh
-            key={i}
-            geometry={chefGeometry(SEAT_JACKET[l.color], l.skin, l.hat)}
-            material={matteMat}
-            position={[i * (cw + SEAT_GAP) + cw / 2 - size.width / 2, -size.height / 2 + SEAT_FEET, 0]}
-            rotation={[0, 0.3, 0]}
-            scale={SEAT_SCALE}
-          />
+          <group key={`${i}-${l.skin}-${l.hat}-${l.color}`} position={[i * (cw + SEAT_GAP) + cw / 2 - size.width / 2, -size.height / 2 + SEAT_FEET, 0]} rotation={[0, 0.3, 0]} scale={SEAT_SCALE}>
+            <LiveChef skin={l.skin} hat={l.hat} jacket={SEAT_JACKET[l.color]} seed={i * 17 + 3} cheerOnMount={armed} />
+          </group>
         ) : null,
       )}
     </>
@@ -152,13 +175,13 @@ function Lineup({ looks }: { looks: (SeatLook | null)[] }) {
 }
 
 /**
- * Canvas for the lobby seat row. Draws on demand: chefs stand still, so it only repaints when
- * somebody changes skin.
+ * Canvas for the lobby seat row. The chefs breathe, blink and glance around, so it draws every
+ * frame (it is four small meshes).
  * @param props.looks - the look of each of the four seats, or null for an empty seat
  */
 export function SeatLineup({ looks }: { looks: (SeatLook | null)[] }) {
   return (
-    <Canvas flat dpr={[1, 2]} frameloop="demand" orthographic gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 300], zoom: 1, near: 1, far: 600 }}>
+    <Canvas flat dpr={[1, 2]} orthographic gl={{ alpha: true, antialias: true }} camera={{ position: [0, 0, 300], zoom: 1, near: 1, far: 600 }}>
       <Lineup looks={looks} />
     </Canvas>
   );

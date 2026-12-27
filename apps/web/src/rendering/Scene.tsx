@@ -18,7 +18,8 @@ import { levelTheme } from './env/levelTheme';
 import { HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
-import { chefGeometry, customerGeometry } from './models/characters';
+import { ChefRig } from './ChefRig';
+import { customerGeometry } from './models/characters';
 import { CrateContents } from './models/food';
 import { Lighting } from './models/lighting';
 import { StationModels, stationTop } from './models/stations';
@@ -191,14 +192,18 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
   const carry = useRef<THREE.Group>(null);
   const chef = host.state.chefs[id];
   const look = host.looks?.[id];
-  useChefMotion(host, id, group, body, carry);
+  const rig = { head: useRef<THREE.Group>(null), eyes: useRef<THREE.Mesh>(null), app: useRef<THREE.Group>(null) };
+  // Big teams and weak phones share one mesh between head and appendage: fewer draw calls (see ChefRig).
+  const lowEnd = deviceQuality() === 'low';
+  const lite = lowEnd || host.state.chefs.length > 2;
+  useChefMotion(host, id, group, body, carry, rig, look?.skin ?? 'classic', lowEnd);
 
   if (!chef) return null;
   return (
     <group ref={group}>
       {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
       <group ref={body} raycast={() => null}>
-        <mesh geometry={chefGeometry(look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!, look?.skin, look?.hat)} material={matteMat} castShadow raycast={() => null} />
+        <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
       </group>
       {chef.held && (
         <group ref={carry} position={[0, 1.6, 0]} raycast={() => null}>

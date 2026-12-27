@@ -39,6 +39,9 @@ export interface ChefFx {
   faceAngle: number;
   /** Next time a dash puff is due. */
   puffAt: number;
+  /** When the chef last served a dish, and when something last went wrong (burnt food, a customer lost). */
+  cheerAt: number;
+  winceAt: number;
 }
 
 /** Times of a station's running effects, ms. */
@@ -77,6 +80,7 @@ export const BURSTS = {
   dash: { shape: SHAPE.bit, count: 1, colors: [0xffffff], size: 0.09, spread: 0.3, up: 0.5, gravity: 0, life: 0.35 },
   coins: { shape: SHAPE.coin, count: 8, colors: GOLD, size: 0.15, spread: 1.2, up: 4, gravity: 9, life: 0.85 },
   stars: { shape: SHAPE.star, count: 8, colors: [0xffffff, 0xffd23f], size: 0.16, spread: 2, up: 2.8, gravity: 4, life: 0.8 },
+  sweat: { shape: SHAPE.bit, count: 3, colors: [0x7fd4ff, 0xffffff], size: 0.07, spread: 0.35, up: 1.3, gravity: 5, life: 0.55 },
   angry: { shape: SHAPE.bit, count: 8, colors: [0xe8432e, 0x6b6470], size: 0.1, spread: 0.7, up: 1.6, gravity: 2, life: 0.7 },
 } as const satisfies Record<string, Burst>;
 
@@ -114,7 +118,7 @@ export class Director {
   chef(id: number): ChefFx {
     let fx = this.chefs.get(id);
     if (!fx) {
-      fx = { reachAt: NEVER, shakeAt: NEVER, chopUntil: NEVER, faceUntil: NEVER, faceAngle: 0, puffAt: 0 };
+      fx = { reachAt: NEVER, shakeAt: NEVER, chopUntil: NEVER, faceUntil: NEVER, faceAngle: 0, puffAt: 0, cheerAt: NEVER, winceAt: NEVER };
       this.chefs.set(id, fx);
     }
     return fx;
@@ -222,6 +226,7 @@ export class Director {
       case 'burnt':
         this.station(cue.station.id).shudderAt = now;
         this.burstAt(BURSTS.burnt, cue.station);
+        this.wince(now, cue.station);
         break;
       case 'chopped':
         this.station(cue.station.id).popAt = now;
@@ -247,10 +252,32 @@ export class Director {
         break;
       case 'customerLeft':
         this.born.delete(cue.ticketId);
+        // A customer walking out breaks the streak: everybody winces.
+        if (!cue.happy) this.wince(now, null);
         this.leavers = [...this.leavers, { id: this.nextId++, ticketId: cue.ticketId, slot: cue.slot, happy: cue.happy, start: now }];
         this.version++;
         break;
     }
+  }
+
+  /**
+   * Something went wrong: the chef nearest the station (or everybody, with no station) winces.
+   * @param now - ms
+   * @param station - where it happened, or null for the whole team
+   */
+  private wince(now: number, station: StationDef | null): void {
+    let best = -1;
+    let bestDist = Infinity;
+    for (const c of this.seen.chefs) {
+      if (station) {
+        const d = Math.hypot(c.pos.x - station.pos.x, c.pos.y - station.pos.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = c.id;
+        }
+      } else this.chef(c.id).winceAt = now;
+    }
+    if (station && best >= 0) this.chef(best).winceAt = now;
   }
 
   /**
@@ -275,6 +302,8 @@ export class Director {
   private transfer(cue: TransferCue, now: number): void {
     const fx = this.chef(cue.chef);
     fx.reachAt = now;
+    // Handing a dish over the hatch makes the server cheer.
+    if (cue.kind === 'serve') fx.cheerAt = now;
     this.face(fx, cue.chef, cue.station, now + MS.face);
     // Whatever was still landing at either end is no longer what is there.
     this.arrivals.delete(`c:${cue.chef}`);
