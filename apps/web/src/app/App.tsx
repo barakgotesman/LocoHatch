@@ -4,13 +4,13 @@ import type { RemoteHost } from '../features/play/remoteHost';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
 import { loadMotion } from '../components';
-import { setSoundOn } from '../services/feedback';
+import { applySettings } from '../services/applySettings';
 import { loadProgress } from '../storage/progress';
 import { ScreenWipe } from './ScreenWipe';
 import type { WipeHandle } from './ScreenWipe';
 
-// Apply the saved sound setting before any screen asks for music.
-setSoundOn(loadProgress().settings.sound);
+// Apply the saved settings (sound, volumes, vibration, motion, quality) before any screen asks for music.
+applySettings(loadProgress().settings);
 
 /**
  * The map and the play screen both pull in Three.js, by far the biggest part of the app.
@@ -19,6 +19,12 @@ setSoundOn(loadProgress().settings.sound);
 const loadPlay = () => import('../features/play/PlayScreen');
 const loadMap = () => import('../features/map/MapScreen');
 const loadLobby = () => import('../features/lobby/LobbyScreen');
+const loadSettings = () => import('../features/settings/SettingsScreen');
+const loadGuide = () => import('../features/guide/HowToPlayScreen');
+const loadLegal = () => import('../features/legal/LegalScreen');
+const SettingsScreen = lazy(async () => ({ default: (await loadSettings()).SettingsScreen }));
+const HowToPlayScreen = lazy(async () => ({ default: (await loadGuide()).HowToPlayScreen }));
+const LegalScreen = lazy(async () => ({ default: (await loadLegal()).LegalScreen }));
 const LobbyScreen = lazy(async () => ({ default: (await loadLobby()).LobbyScreen }));
 const PlayScreen = lazy(async () => ({ default: (await loadPlay()).PlayScreen }));
 const MapScreen = lazy(async () => ({ default: (await loadMap()).MapScreen }));
@@ -39,6 +45,10 @@ type Screen =
   /** openBefore: open levels when the run started, to spot a new unlock afterwards. */
   | { kind: 'play'; levelId: string; openBefore: ReadonlySet<string> }
   | { kind: 'lobby' }
+  | { kind: 'settings' }
+  /** from: where Back returns to. The pause menu opens the guide as an overlay instead (PlayScreen). */
+  | { kind: 'howto'; from: 'home' | 'settings' }
+  | { kind: 'legal'; doc: 'terms' | 'privacy' }
   /** A co-op level run by the server; leaving closes its connection and goes Home. */
   | { kind: 'coop'; host: RemoteHost };
 
@@ -92,7 +102,27 @@ export function App() {
   const view = () => {
     switch (screen.kind) {
       case 'home':
-        return <HomeScreen onPlay={() => go({ kind: 'map', reveal: null })} onCoop={() => go({ kind: 'lobby' })} />;
+        return (
+          <HomeScreen
+            onPlay={() => go({ kind: 'map', reveal: null })}
+            onCoop={() => go({ kind: 'lobby' })}
+            onSettings={() => go({ kind: 'settings' })}
+            onHowTo={() => go({ kind: 'howto', from: 'home' })}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsScreen
+            onBack={() => go({ kind: 'home' })}
+            onHowTo={() => go({ kind: 'howto', from: 'settings' })}
+            onTerms={() => go({ kind: 'legal', doc: 'terms' })}
+            onPrivacy={() => go({ kind: 'legal', doc: 'privacy' })}
+          />
+        );
+      case 'howto':
+        return <HowToPlayScreen onBack={() => go(screen.from === 'settings' ? { kind: 'settings' } : { kind: 'home' })} />;
+      case 'legal':
+        return <LegalScreen doc={screen.doc} onBack={() => go({ kind: 'settings' })} />;
       case 'lobby':
         return <LobbyScreen onStart={(host) => go({ kind: 'coop', host })} onExit={() => go({ kind: 'home' })} />;
       case 'coop':

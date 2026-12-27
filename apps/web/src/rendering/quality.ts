@@ -33,11 +33,24 @@ export function pickQuality(hints: DeviceHints): Quality {
   return weakCpu || weakMemory ? 'low' : 'high';
 }
 
+/** The player's choice from Settings; 'auto' lets the device decide. */
+let override: 'auto' | Quality = 'auto';
+
 /**
- * The tier of this device.
+ * Apply the Graphics quality setting. Scenes read the tier when they mount, so a change takes
+ * effect from the next level or screen.
+ * @param choice - auto, or a tier to force
+ */
+export function setQualityChoice(choice: 'auto' | Quality): void {
+  override = choice;
+}
+
+/**
+ * The tier to draw with: the player's choice, else what the device suggests.
  * @returns quality tier
  */
 export function deviceQuality(): Quality {
+  if (override !== 'auto') return override;
   if (typeof navigator === 'undefined') return 'high';
   const nav = navigator as Navigator & { deviceMemory?: number };
   return pickQuality({ cores: nav.hardwareConcurrency, memoryGb: nav.deviceMemory });

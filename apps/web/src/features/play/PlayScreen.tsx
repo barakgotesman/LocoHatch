@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gapToNextStar, introCards, starsFor } from '@loco/shared';
 import type { GameEvent, GameState } from '@loco/shared';
 import { animateEvents } from '../../rendering/animations/director';
@@ -16,6 +16,10 @@ import {
 } from '../../services/feedback';
 import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
 import { IntroModal } from '../tutorial/IntroModal';
+
+// Opened rarely, from the pause menu, so it is its own chunk.
+const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/HowToPlayScreen')).HowToPlayScreen }));
+
 import { Hud } from './Hud';
 import { LocalHost } from './host';
 import type { GameHost } from './host';
@@ -47,6 +51,8 @@ function PlayRun({
   const finished = useHud((s) => s.finished);
   const [sound, setSound] = useState(() => loadProgress().settings.sound);
   const [result, setResult] = useState<{ score: number; stars: number; gap: number | null; best: boolean } | null>(null);
+  // The full guide, opened over the pause menu. The run stays paused underneath.
+  const [guide, setGuide] = useState(false);
   const saved = useRef(false);
   const introCardList = useMemo(() => introCards(levelId), [levelId]);
   // 'first': shown before the countdown, once per level. 'rewatch': opened from the pause menu.
@@ -116,13 +122,14 @@ function PlayRun({
       <GameScene host={host} />
       <Hud onPause={() => setPaused(true)} />
 
-      {paused && !finished && !intro && (
+      {paused && !finished && !intro && !guide && (
         <PauseMenu
           sound={sound}
           hasHowTo={!coopHost && introCardList.length > 0}
           onResume={() => setPaused(false)}
           onRestart={onRetry}
           onHowTo={() => setIntro('rewatch')}
+          onGuide={() => setGuide(true)}
           onToggleSound={() => {
             const next = !sound;
             setSound(next);
@@ -131,6 +138,14 @@ function PlayRun({
           }}
           onHome={onExit}
         />
+      )}
+
+      {guide && (
+        <div className="absolute inset-0 z-40">
+          <Suspense fallback={null}>
+            <HowToPlayScreen onBack={() => setGuide(false)} />
+          </Suspense>
+        </div>
       )}
 
       {intro && (

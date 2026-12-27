@@ -161,6 +161,65 @@ const GLYPHS = {
       <circle cx="16" cy="25.5" r="3.2" />
     </g>
   ),
+  // Settings and info glyphs (appended; see the Settings, How to play and legal screens).
+  // A cog: a ring, plus eight teeth made from a dashed circle.
+  gear: (
+    <g fill="none" stroke="currentColor">
+      <circle cx="16" cy="16" r="8" strokeWidth="4.5" />
+      <circle cx="16" cy="16" r="12.2" strokeWidth="5" strokeDasharray="4.8 5.5" />
+    </g>
+  ),
+  music: (
+    <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 23V7l14-3v16" fill="none" strokeWidth="3.5" />
+      <ellipse cx="8.5" cy="23.5" rx="4.5" ry="3.5" fill="currentColor" strokeWidth="1" />
+      <ellipse cx="22.5" cy="20.5" rx="4.5" ry="3.5" fill="currentColor" strokeWidth="1" />
+    </g>
+  ),
+  vibrate: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="10.5" y="4.5" width="11" height="23" rx="3" />
+      <path d="M5.5 11v10M26.5 11v10M1.8 14v4M30.2 14v4" />
+    </g>
+  ),
+  // A ball leaving speed lines behind it: reduce motion.
+  motion: (
+    <g stroke="currentColor" strokeLinecap="round">
+      <circle cx="21.5" cy="16" r="6.5" fill="currentColor" strokeWidth="1" />
+      <path d="M3.5 10.5h9M1.5 16h9M3.5 21.5h9" fill="none" strokeWidth="3.2" />
+    </g>
+  ),
+  graphics: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3.5" y="5.5" width="25" height="21" rx="3.5" />
+      <path d="m6 23 6.5-7.5 5 5.500 3-3 5.500 5" />
+      <circle cx="22" cy="12" r="2" fill="currentColor" />
+    </g>
+  ),
+  trash: (
+    <g fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 8.5h22M12 8.5V5h8v3.500M8 8.5l1.300 18.500h13.400L24 8.500M13.500 13.500v8M18.500 13.500v8" />
+    </g>
+  ),
+  // A page with a folded corner and text lines: terms.
+  doc: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7.5 3.500h11l6 6V28.500h-17Z" />
+      <path d="M18 4v6h6M11.500 16.500h9M11.500 21.500h9" />
+    </g>
+  ),
+  lock: (
+    <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="6.500" y="14" width="19" height="14" rx="3" fill="currentColor" strokeWidth="1.500" />
+      <path d="M10.500 14v-3.500a5.500 5.500 0 0 1 11 0V14" fill="none" strokeWidth="3.500" />
+    </g>
+  ),
+  // An open book: the full how-to-play guide.
+  book: (
+    <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 8.500C12.500 6 8 5.500 4 6v18c4-.5 8.500 0 12 2.500 3.500-2.500 8-3 12-2.500V6c-4-.5-8.500 0-12 2.500ZM16 8.500v18" />
+    </g>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof GLYPHS;

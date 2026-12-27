@@ -9,6 +9,7 @@ import { Button, Card, IconButton, Modal } from '../../components';
  * @param props.onResume - close the menu and carry on
  * @param props.onRestart - start the level over
  * @param props.onHowTo - reopen the intro tutorial
+ * @param props.onGuide - open the full How to play guide
  * @param props.onToggleSound - flip the sound setting
  * @param props.onHome - leave the level
  */
@@ -18,6 +19,7 @@ export function PauseMenu({
   onResume,
   onRestart,
   onHowTo,
+  onGuide,
   onToggleSound,
   onHome,
 }: {
@@ -26,6 +28,7 @@ export function PauseMenu({
   onResume: () => void;
   onRestart: () => void;
   onHowTo: () => void;
+  onGuide: () => void;
   onToggleSound: () => void;
   onHome: () => void;
 }) {
@@ -38,18 +41,19 @@ export function PauseMenu({
             Resume
           </Button>
           <div className="waves w-full text-sea" aria-hidden />
-          <div className="flex items-center justify-center gap-3.5">
-            <IconButton icon="restart" tone="navy" aria-label="Restart" diameter={60} onClick={onRestart} />
-            {hasHowTo && <IconButton icon="help" tone="navy" aria-label="How to play" diameter={60} onClick={onHowTo} />}
+          <div className="flex items-center justify-center gap-3">
+            <IconButton icon="restart" tone="navy" aria-label="Restart" diameter={54} onClick={onRestart} />
+            {hasHowTo && <IconButton icon="help" tone="navy" aria-label="Level lesson" diameter={54} onClick={onHowTo} />}
+            <IconButton icon="book" tone="navy" aria-label="How to play" diameter={54} onClick={onGuide} />
             <IconButton
               icon={sound ? 'soundOn' : 'soundOff'}
               tone="navy"
               aria-label={sound ? 'Sound on' : 'Sound off'}
               aria-pressed={sound}
-              diameter={60}
+              diameter={54}
               onClick={onToggleSound}
             />
-            <IconButton icon="home" tone="sea" aria-label="Home" diameter={60} onClick={onHome} />
+            <IconButton icon="home" tone="sea" aria-label="Home" diameter={54} onClick={onHome} />
           </div>
         </div>
       </Card>

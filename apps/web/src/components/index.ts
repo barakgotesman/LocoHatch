@@ -9,3 +9,5 @@ export type { Gsap } from './motion';
 export { Stars } from './Stars';
 export { Card, Modal, Pill, Toast } from './Surfaces';
 export type { PlateTone } from './Surfaces';
+export { Badge, PageShell } from './PageShell';
+export { Slider } from './Slider';

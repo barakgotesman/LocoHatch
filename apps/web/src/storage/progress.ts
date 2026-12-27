@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CHEF_SKIN_IDS, DEFAULT_LOOK, HAT_COLOR_IDS } from '@loco/shared';
 import type { ChefLook } from '@loco/shared';
+import { DEFAULT_SETTINGS, SettingsV4Schema, upgradeSettings } from './settingsModel';
+import type { Settings } from './settingsModel';
 
 const STORAGE_KEY = 'lochatch.progress';
 
@@ -24,8 +26,8 @@ const ProgressV2Schema = z.object({
 
 const LookSchema = z.object({ skin: z.enum(CHEF_SKIN_IDS), hat: z.enum(HAT_COLOR_IDS) });
 
-/** Version 3: adds the chef skin and hat colour the player chose (cosmetic, defaults to the classic chef). */
-const ProgressSchema = z.object({
+/** Version 3: adds the chef skin and hat colour the player chose. Kept only to migrate from. */
+const ProgressV3Schema = z.object({
   version: z.literal(3),
   levels: LevelsSchema,
   settings: SettingsSchema,
@@ -33,9 +35,18 @@ const ProgressSchema = z.object({
   look: LookSchema,
 });
 
+/** Version 4: settings grow volumes, haptics, reduced motion and graphics quality (see settingsModel.ts). */
+const ProgressSchema = z.object({
+  version: z.literal(4),
+  levels: LevelsSchema,
+  settings: SettingsV4Schema,
+  seenIntros: z.array(z.string()),
+  look: LookSchema,
+});
+
 export type Progress = z.infer<typeof ProgressSchema>;
 
-const DEFAULT_PROGRESS: Progress = { version: 3, levels: {}, settings: { sound: true }, seenIntros: [], look: { ...DEFAULT_LOOK } };
+const DEFAULT_PROGRESS: Progress = { version: 4, levels: {}, settings: { ...DEFAULT_SETTINGS }, seenIntros: [], look: { ...DEFAULT_LOOK } };
 
 /**
  * Turn any saved blob into current-version progress, migrating older versions step by step.
@@ -46,13 +57,15 @@ const DEFAULT_PROGRESS: Progress = { version: 3, levels: {}, settings: { sound: 
 export function migrateProgress(raw: unknown): Progress | null {
   const current = ProgressSchema.safeParse(raw);
   if (current.success) return current.data;
+  const v3 = ProgressV3Schema.safeParse(raw);
+  if (v3.success) return { ...v3.data, version: 4, settings: upgradeSettings(v3.data.settings) };
   const v2 = ProgressV2Schema.safeParse(raw);
-  if (v2.success) return { ...v2.data, version: 3, look: { ...DEFAULT_LOOK } };
+  if (v2.success) return { ...v2.data, version: 4, settings: upgradeSettings(v2.data.settings), look: { ...DEFAULT_LOOK } };
   const v1 = ProgressV1Schema.safeParse(raw);
   if (v1.success) {
     // A level already played was learned without a tutorial, so its intro counts as seen and
     // returning players are not interrupted. They can still rewatch it from the pause menu.
-    return { ...v1.data, version: 3, seenIntros: Object.keys(v1.data.levels), look: { ...DEFAULT_LOOK } };
+    return { ...v1.data, version: 4, settings: upgradeSettings(v1.data.settings), seenIntros: Object.keys(v1.data.levels), look: { ...DEFAULT_LOOK } };
   }
   return null;
 }
@@ -150,5 +163,36 @@ export function loadLook(): ChefLook {
 export function saveLook(look: ChefLook): void {
   const progress = loadProgress();
   progress.look = { skin: look.skin, hat: look.hat };
+  saveProgress(progress);
+}
+
+/**
+ * Merge changes into the saved settings.
+ * @param patch - the fields to change
+ * @returns the full settings after the change (already saved)
+ */
+export function saveSettings(patch: Partial<Settings>): Settings {
+  const progress = loadProgress();
+  progress.settings = { ...progress.settings, ...patch };
+  saveProgress(progress);
+  return progress.settings;
+}
+
+/**
+ * Forget stars, best scores and which tutorials were seen, but keep settings and the chef look.
+ */
+export function resetProgress(): void {
+  const progress = loadProgress();
+  progress.levels = {};
+  progress.seenIntros = [];
+  saveProgress(progress);
+}
+
+/**
+ * Show every level's intro tutorial again the next time it is played.
+ */
+export function resetTutorials(): void {
+  const progress = loadProgress();
+  progress.seenIntros = [];
   saveProgress(progress);
 }

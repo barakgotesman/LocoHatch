@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Button, Card, Icon, Modal, PageShell, Slider, Toast } from '../../components';
+import { AUDIO_CREDIT, FONT_CREDIT, GAME_NAME, LIBRARIES, MADE_BY } from '../../content/credits';
+import { applySettings } from '../../services/applySettings';
+import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
+import { loadProgress, resetProgress, resetTutorials, saveSettings } from '../../storage/progress';
+import type { MotionChoice, QualityChoice, Settings } from '../../storage/settingsModel';
+import { Row, Segmented, Switch } from './controls';
+
+const MOTION_OPTIONS: readonly { value: MotionChoice; label: string }[] = [
+  { value: 'system', label: 'Auto' },
+  { value: 'on', label: 'Less' },
+  { value: 'off', label: 'Full' },
+];
+
+const QUALITY_OPTIONS: readonly { value: QualityChoice; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'low', label: 'Low' },
+  { value: 'high', label: 'High' },
+];
+
+/** Face of the destructive button (red carries white at 4.5:1). */
+const DANGER = { '--face': 'var(--color-red)', '--label': '#fff' } as CSSProperties;
+
+/** How long the "done" notice stays up. Presentation only. */
+const NOTICE_MS = 2200;
+
+/**
+ * Settings: sound and music volume, vibration, reduced motion, graphics quality, tutorials and a
+ * confirmed reset, then the footer with version, credits and links to the guide and legal pages.
+ * Every change is saved at once and applied at once (services/applySettings.ts).
+ * @param props.onBack - return to Home
+ * @param props.onHowTo - open How to play
+ * @param props.onTerms - open the Terms of Use
+ * @param props.onPrivacy - open the Privacy Policy
+ */
+export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack: () => void; onHowTo: () => void; onTerms: () => void; onPrivacy: () => void }) {
+  const [settings, setSettings] = useState<Settings>(() => loadProgress().settings);
+  const [confirming, setConfirming] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const canVibrate = hapticsSupported();
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  /**
+   * Save a change and put it to work straight away.
+   * @param patch - settings to change
+   */
+  const change = (patch: Partial<Settings>): void => {
+    const next = saveSettings(patch);
+    setSettings(next);
+    applySettings(next);
+  };
+
+  return (
+    <PageShell title="Settings" icon="gear" onBack={onBack} escapeBack={!confirming}>
+      <div className="flex flex-col gap-5">
+        <Card className="px-5 py-2 divide-y-2 divide-navy/10">
+          <Row icon={settings.sound ? 'soundOn' : 'soundOff'} label="Sound" id="set-sound">
+            <Switch
+              labelledBy="set-sound"
+              on={settings.sound}
+              onChange={(sound) => {
+                unlockAudio();
+                change({ sound });
+                if (sound) tapFeedback();
+              }}
+            />
+          </Row>
+          <Row icon="music" label="Music" id="set-music" stack>
+            <Slider label="Music volume" value={settings.music} onChange={(music) => change({ music })} />
+          </Row>
+          <Row icon="bell" label="Effects" id="set-sfx" stack>
+            <Slider
+              label="Sound effects volume"
+              value={settings.sfx}
+              onChange={(sfx) => change({ sfx })}
+              // A sample tap on release, so the level can be judged by ear.
+              onCommit={previewSfx}
+            />
+          </Row>
+        </Card>
+
+        <Card className="px-5 py-2 divide-y-2 divide-navy/10">
+          <Row icon="vibrate" label="Vibration" id="set-haptics">
+            {canVibrate ? (
+              <Switch labelledBy="set-haptics" on={settings.haptics} onChange={(haptics) => change({ haptics })} />
+            ) : (
+              // iOS Safari has no Vibration API: say so instead of showing a switch that does nothing.
+              <span className="flex min-h-11 items-center gap-2 text-note font-black uppercase opacity-70">
+                <Icon name="alert" className="size-4" />
+                Not on this device
+              </span>
+            )}
+          </Row>
+          <Row icon="motion" label="Motion" id="set-motion" stack>
+            <Segmented labelledBy="set-motion" value={settings.reduceMotion} options={MOTION_OPTIONS} onChange={(reduceMotion) => change({ reduceMotion })} />
+          </Row>
+          <Row icon="graphics" label="Graphics" id="set-quality" stack>
+            <Segmented labelledBy="set-quality" value={settings.quality} options={QUALITY_OPTIONS} onChange={(quality) => change({ quality })} />
+          </Row>
+        </Card>
+
+        <Card className="flex flex-col gap-3 px-5 py-5">
+          <Button
+            icon="help"
+            block
+            onClick={() => {
+              resetTutorials();
+              setNotice('Lessons will show again');
+            }}
+          >
+            Replay lessons
+          </Button>
+          <Button icon="trash" block style={DANGER} onClick={() => setConfirming(true)}>
+            Reset progress
+          </Button>
+        </Card>
+
+        <Footer onHowTo={onHowTo} onTerms={onTerms} onPrivacy={onPrivacy} />
+      </div>
+
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
+          <Toast>
+            <Icon name="check" className="size-5" />
+            {notice}
+          </Toast>
+        </div>
+      )}
+
+      {confirming && (
+        <Modal label="Reset progress" onClose={() => setConfirming(false)}>
+          <Card className="flex flex-col gap-4 p-5">
+            <h2 className="m-0 flex items-center gap-2 text-title font-black uppercase">
+              <Icon name="alert" className="size-9 text-red" />
+              Reset?
+            </h2>
+            <p className="m-0 text-[1.25rem] leading-snug">All stars and best scores are erased and the lessons show again. Your settings and chef stay.</p>
+            <div className="flex gap-3">
+              <Button block onClick={() => setConfirming(false)}>
+                Keep
+              </Button>
+              <Button
+                block
+                icon="trash"
+                style={DANGER}
+                onClick={() => {
+                  resetProgress();
+                  setConfirming(false);
+                  setNotice('Progress reset');
+                }}
+              >
+                Reset
+              </Button>
+            </div>
+          </Card>
+        </Modal>
+      )}
+    </PageShell>
+  );
+}
+
+/**
+ * Footer: name and version, links to the guide and the legal pages, and credits.
+ * @param props.onHowTo - open How to play
+ * @param props.onTerms - open the Terms of Use
+ * @param props.onPrivacy - open the Privacy Policy
+ */
+function Footer({ onHowTo, onTerms, onPrivacy }: { onHowTo: () => void; onTerms: () => void; onPrivacy: () => void }) {
+  return (
+    <footer className="mt-2 flex flex-col items-center gap-5 pb-4 text-center">
+      <div className="waves w-full text-sea" aria-hidden />
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button tone="sea" icon="book" onClick={onHowTo}>
+          How to play
+        </Button>
+        <Button tone="navy" icon="doc" onClick={onTerms} className="ring-2 ring-stucco/30">
+          Terms
+        </Button>
+        <Button tone="navy" icon="lock" onClick={onPrivacy} className="ring-2 ring-stucco/30">
+          Privacy
+        </Button>
+      </div>
+      <p className="m-0 text-label font-black uppercase tracking-wide">
+        {GAME_NAME} <span className="tabular opacity-70">v{__APP_VERSION__}</span>
+      </p>
+      <p className="m-0 text-[1.25rem] leading-snug text-stucco">Made by {MADE_BY}</p>
+      <p className="m-0 max-w-md text-[1.125rem] leading-snug text-stucco/80">{AUDIO_CREDIT}</p>
+      <div className="max-w-md">
+        <p className="m-0 mb-2 text-note font-black uppercase tracking-wide text-turquoise">Open source</p>
+        <ul className="m-0 flex list-none flex-wrap justify-center gap-x-4 gap-y-1 p-0 text-[1.125rem]">
+          {LIBRARIES.map((lib) => (
+            <li key={lib.name}>
+              <a className="underline decoration-stucco/40 underline-offset-4" href={lib.url} target="_blank" rel="noopener noreferrer" title={lib.licence}>
+                {lib.name}
+              </a>
+            </li>
+          ))}
+          <li>
+            <a className="underline decoration-stucco/40 underline-offset-4" href={FONT_CREDIT.url} target="_blank" rel="noopener noreferrer" title={FONT_CREDIT.licence}>
+              {FONT_CREDIT.name}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </footer>
+  );
+}
