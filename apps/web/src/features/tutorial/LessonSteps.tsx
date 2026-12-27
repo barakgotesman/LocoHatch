@@ -108,7 +108,7 @@ function Stage({ frame, picture, done }: { frame: Frame; picture: Picture; done:
   );
 
   return (
-    <div ref={root} className="relative mx-auto aspect-square w-full max-w-[270px]">
+    <div ref={root} className="relative mx-auto aspect-square w-full max-w-[min(270px,34dvh)]">
       <div data-station className="absolute inset-0">
         {/* The plain station sits underneath, so it never blinks while the loaded one fades in. */}
         <Shot src={picture({ kind: 'station', station: frame.station, on: null })} className="absolute inset-0 size-full" />
