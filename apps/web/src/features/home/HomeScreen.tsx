@@ -62,8 +62,10 @@ function Wordmark() {
  * and co-op in the thumb zone. Levels are picked on the map after Play.
  * @param props.onPlay - open the road-trip map
  * @param props.onCoop - open the co-op lobby; the button is shown disabled until the app wires it
+ * @param props.onSettings - open Settings (the gear beside the sound toggle)
+ * @param props.onHowTo - open How to play (the ? beside Together)
  */
-export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: () => void }) {
+export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: () => void; onCoop?: () => void; onSettings?: () => void; onHowTo?: () => void }) {
   // Requested at once; it starts after the first tap, since mobile browsers block audio until then.
   useEffect(() => {
     playMusic('menu');
@@ -125,7 +127,8 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
         </Pill>
         <div className="flex items-center gap-2">
           <IconButton icon="chefHat" tone="navy" aria-label="Chef" diameter={52} onClick={() => setWardrobe(true)} />
-        <IconButton icon={sound ? 'soundOn' : 'soundOff'} tone="navy" aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
+          {onSettings && <IconButton icon="gear" tone="navy" aria-label="Settings" diameter={52} onClick={onSettings} />}
+          <IconButton icon={sound ? 'soundOn' : 'soundOff'} tone="navy" aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
         </div>
       </div>
 
@@ -153,7 +156,7 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
             Play
           </Button>
         </div>
-        <div data-rise className="pr-10">
+        <div data-rise className="flex items-center gap-3">
           <Button
             tone="navy"
             icon="together"
@@ -168,6 +171,7 @@ export function HomeScreen({ onPlay, onCoop }: { onPlay: () => void; onCoop?: ()
           >
             Together
           </Button>
+          {onHowTo && <IconButton icon="help" tone="sea" aria-label="How to play" diameter={56} onClick={onHowTo} />}
         </div>
       </div>
 
