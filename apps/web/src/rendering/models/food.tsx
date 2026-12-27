@@ -38,7 +38,7 @@ interface FoodModel {
  */
 function bunHeel(): FoodModel {
   const b = new ModelBuilder();
-  b.add(cyl(0.27, 0.25, 0.06, 18), FOOD.bun, { pos: [0, 0.03, 0] });
+  b.add(wobble(cyl(0.27, 0.25, 0.06, 18), 0.008, 4, 11), FOOD.bun, { pos: [0, 0.03, 0] });
   b.add(cyl(0.265, 0.27, 0.012, 18), FOOD.bunCrumb, { pos: [0, 0.066, 0] });
   // A darker baked band and a paler middle to the crumb.
   b.add(cyl(0.266, 0.262, 0.016, 18), FOOD.bunTop, { pos: [0, 0.018, 0] });
@@ -53,7 +53,7 @@ function bunHeel(): FoodModel {
 function bunCrown(): FoodModel {
   const b = new ModelBuilder();
   b.add(cyl(0.27, 0.27, 0.012, 18), FOOD.bunCrumb, { pos: [0, 0.006, 0] });
-  b.add(dome(0.285, 18), FOOD.bunTop, { pos: [0, 0.01, 0], scale: [1, 0.52, 1] });
+  b.add(wobble(dome(0.285, 18), 0.012, 3, 5), FOOD.bunTop, { pos: [0, 0.01, 0], scale: [1, 0.52, 1] });
   const rnd = decoRandom(42);
   for (let i = 0; i < 16; i++) {
     const a = rnd() * Math.PI * 2;
@@ -118,11 +118,11 @@ function patty(cook: CookState): FoodModel {
 function lettuce(chopped: boolean): FoodModel {
   const b = new ModelBuilder();
   if (!chopped) {
-    b.add(sphere(0.17, 12, 9), FOOD.lettuceDark, { pos: [0, 0.16, 0], scale: [1, 0.9, 1] });
+    b.add(wobble(sphere(0.17, 12, 9), 0.015, 6, 4), FOOD.lettuceDark, { pos: [0, 0.16, 0], scale: [1, 0.9, 1] });
     const rnd = decoRandom(3);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + rnd() * 0.4;
-      b.add(sphere(0.11, 10, 8), i % 2 === 0 ? FOOD.lettuce : FOOD.lettuceDark, {
+      b.add(wobble(sphere(0.11, 10, 8), 0.02, 7, i), i % 2 === 0 ? FOOD.lettuce : FOOD.lettuceDark, {
         pos: [Math.cos(a) * 0.12, 0.12 + rnd() * 0.06, Math.sin(a) * 0.12],
         scale: [1, 1.1, 0.7],
         rot: [0, -a, 0.3],
@@ -131,7 +131,7 @@ function lettuce(chopped: boolean): FoodModel {
     b.add(sphere(0.1, 10, 8), FOOD.lettuceRib, { pos: [0, 0.28, 0], scale: [1, 0.6, 1] });
     return { geometry: b.build(), height: 0.33 };
   }
-  b.add(wobble(cyl(0.3, 0.3, 0.035, 32), 0.03, 9, 0.5), FOOD.lettuce, { pos: [0, 0.0175, 0] });
+  b.add(wobble(cyl(0.3, 0.3, 0.035, 32), 0.035, 15, 0.5), FOOD.lettuce, { pos: [0, 0.0175, 0] });
   b.add(wobble(cyl(0.2, 0.2, 0.012, 20), 0.02, 7, 2), FOOD.lettuceRib, { pos: [0, 0.04, 0] });
   return { geometry: b.build(), height: 0.045 };
 }
@@ -145,9 +145,7 @@ function lettuce(chopped: boolean): FoodModel {
 function tomato(chopped: boolean): FoodModel {
   const b = new ModelBuilder();
   if (!chopped) {
-    b.add(sphere(0.19, 16, 12), FOOD.tomato, { pos: [0, 0.165, 0], scale: [1, 0.85, 1] });
-  // A painted-on glint, so the skin reads as glossy.
-  b.add(sphere(0.035, 6, 4), '#FFD9CF', { pos: [-0.08, 0.29, 0.085], scale: [1.3, 0.5, 0.9] });
+    b.add(wobble(sphere(0.19, 16, 12), 0.012, 3, 8), FOOD.tomato, { pos: [0, 0.165, 0], scale: [1, 0.85, 1] });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
       b.add(rbox(0.11, 0.015, 0.035, 0.006), FOOD.stem, { pos: [Math.cos(a) * 0.05, 0.325, Math.sin(a) * 0.05], rot: [0, -a, 0.25] });
@@ -172,7 +170,7 @@ function tomato(chopped: boolean): FoodModel {
  */
 function cheese(): FoodModel {
   const b = new ModelBuilder();
-  b.add(rbox(0.42, 0.025, 0.42, 0.008), FOOD.cheese, { pos: [0, 0.0125, 0], rot: [0, Math.PI / 4, 0] });
+  b.add(wobble(rbox(0.42, 0.025, 0.42, 0.008), 0.006, 5, 2), FOOD.cheese, { pos: [0, 0.0125, 0], rot: [0, Math.PI / 4, 0] });
   // Drooping corners: short tabs angled down at each tip, so the slice reads as melty.
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
@@ -210,7 +208,7 @@ function fries(cook: CookState): FoodModel {
     for (let i = 0; i < 11; i++) {
       const x = (rnd() - 0.5) * 0.2;
       const z = (rnd() - 0.5) * 0.14;
-      b.add(rbox(0.04, 0.3, 0.04, 0.01), FOOD.friesCooked, {
+      b.add(wobble(rbox(0.04, 0.3, 0.04, 0.01), 0.006, 6, i), FOOD.friesCooked, {
         pos: [x, 0.22 + rnd() * 0.06, z],
         rot: [(rnd() - 0.5) * 0.4, rnd() * 1.5, x * 1.6],
       });

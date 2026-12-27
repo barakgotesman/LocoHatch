@@ -109,9 +109,12 @@ const GLYPHS: Record<string, Glyph> = {
  * flat wordmark spans both words to one width.
  * @param word - letters, each one of L O C H A T
  * @param width - total width the line is stretched to
+ * @param opts - `grow` fattens every letter outward (for the sticker outline behind), `depth` is the
+ *   extrusion, `back` moves the block further behind the letters
  * @returns merged geometry, 1 tall
  */
-export function buildLogoLine(word: string, width: number): THREE.BufferGeometry {
+export function buildLogoLine(word: string, width: number, opts: { grow?: number; depth?: number; back?: number } = {}): THREE.BufferGeometry {
+  const { grow = 0, depth = DEPTH, back = 0 } = opts;
   const glyphs = [...word].map((ch) => {
     const g = GLYPHS[ch];
     if (!g) throw new Error(`logo3d: no glyph for "${ch}"`);
@@ -122,16 +125,16 @@ export function buildLogoLine(word: string, width: number): THREE.BufferGeometry
   let x = 0;
   const parts = glyphs.map((g) => {
     const geo = new THREE.ExtrudeGeometry(g.shape(), {
-      depth: DEPTH,
+      depth,
       curveSegments: 8,
       bevelEnabled: true,
       bevelThickness: 0.05,
-      bevelSize: 0.035,
+      bevelSize: 0.035 + grow,
       bevelSegments: 2,
     });
     // Stretch only along x: letters get wider, the depth and the height stay as modelled.
     geo.scale(stretch, 1, 1);
-    geo.translate(x * stretch, 0, -DEPTH / 2);
+    geo.translate(x * stretch, 0, -DEPTH / 2 - back);
     x += g.width + GAP;
     return geo;
   });
@@ -147,4 +150,39 @@ export function buildLogoLine(word: string, width: number): THREE.BufferGeometry
     part.dispose();
   }
   return merged;
+}
+
+/**
+ * A four-pointed sparkle, flat and slightly extruded, for the ornaments around the logo.
+ * @param r - tip distance from the centre
+ * @returns the sparkle geometry, centred on the origin
+ */
+export function buildSparkle(r: number): THREE.BufferGeometry {
+  const pinch = r * 0.22;
+  const s = new THREE.Shape();
+  s.moveTo(0, r).lineTo(pinch, pinch).lineTo(r, 0).lineTo(pinch, -pinch).lineTo(0, -r).lineTo(-pinch, -pinch).lineTo(-r, 0).lineTo(-pinch, pinch).closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: r * 0.25, bevelEnabled: false });
+  g.translate(0, 0, -r * 0.125);
+  return g;
+}
+
+/**
+ * A soft radial glow texture (white centre fading to transparent), tinted by the material colour.
+ * @returns a small canvas texture, shared by the halo behind the logo
+ */
+export function buildGlowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

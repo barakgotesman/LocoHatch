@@ -17,14 +17,15 @@ function wave(y: number): string {
 }
 
 /**
- * A Bauhaus balcony: a white slab with one rounded end and the shadow line under it.
+ * A Bauhaus balcony: a white slab with both ends rounded and the shadow line under it, wider than
+ * the tower so it wraps the corners and the block reads as a whole building.
  * @param props.y - top edge
  */
 function Balcony({ y }: { y: number }) {
   return (
     <>
-      <path d={`M276 ${y + 11}H400v5H290q-10 0-14-5Z`} fill={NAVY} opacity="0.18" />
-      <path d={`M283 ${y}H400v12H283a6 6 0 0 1 0-12Z`} fill="#fff" />
+      <path d={`M286 ${y + 11}H402v5H300q-10 0-14-5Z`} fill={NAVY} opacity="0.18" />
+      <rect x="282" y={y} width="124" height="12" rx="6" fill="#fff" />
     </>
   );
 }
@@ -75,9 +76,9 @@ export function PosterArt({ className = '', truck = true }: { className?: string
 
       {/* White City block: horizontal balconies wrapping one rounded corner. */}
       <g id="pa-city">
-      <path d="M288 146h112v164H304a16 16 0 0 1-16-16V162a16 16 0 0 1 16-16ZM322 132h60v14h-60Z" fill={STUCCO} />
+      <path d="M304 146h80a16 16 0 0 1 16 16v148H288V162a16 16 0 0 1 16-16ZM322 132h60v14h-60Z" fill={STUCCO} />
       {[164, 198, 232, 266].map((y) => (
-        <rect key={y} x="300" y={y} width="112" height="12" rx="6" fill={NAVY} opacity="0.82" />
+        <rect key={y} x="296" y={y} width="96" height="12" rx="6" fill={NAVY} opacity="0.82" />
       ))}
       {[176, 210, 244, 278].map((y) => (
         <Balcony key={y} y={y} />

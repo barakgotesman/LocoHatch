@@ -5,7 +5,7 @@ import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
 import type { ChefLook } from '@loco/shared';
 import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
-import { SkinModal } from '../skins/SkinPicker';
+import { ChefPicker } from './ChefPicker';
 import { PosterArt } from './PosterArt';
 
 /**
@@ -76,7 +76,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   const [sceneReady, setSceneReady] = useState(false);
   // The wardrobe: the chef skin and hat colour used in solo runs (and offered first in co-op).
   const [look, setLook] = useState<ChefLook>(progress.look);
-  const [wardrobe, setWardrobe] = useState(false);
+  // True while the camera is zoomed in on the truck's chef and the picker is showing.
+  const [picking, setPicking] = useState(false);
   const stars = LEVEL_ORDER.reduce((n, id) => n + (progress.levels[id]?.stars ?? 0), 0);
   const maxStars = LEVEL_ORDER.length * 3;
 
@@ -111,11 +112,13 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       <SceneBoundary>
         <Suspense fallback={null}>
           <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>
-            <HomeScene onReady={() => setSceneReady(true)} />
+            <HomeScene onReady={() => setSceneReady(true)} look={look} zoomed={picking} onChefTap={() => setPicking(true)} />
           </div>
         </Suspense>
       </SceneBoundary>
 
+      {/* While the chef picker is open the menu fades out and cannot be tapped. */}
+      <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''}`}>
       {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
       <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
         <Pill label={`${stars} of ${maxStars} stars`}>
@@ -126,7 +129,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
           </span>
         </Pill>
         <div className="flex items-center gap-2">
-          <IconButton icon="chefHat" tone="navy" aria-label="Chef" diameter={52} onClick={() => setWardrobe(true)} />
+          <IconButton icon="chefHat" tone="navy" aria-label="Chef" diameter={52} onClick={() => setPicking(true)} />
           {onSettings && <IconButton icon="gear" tone="navy" aria-label="Settings" diameter={52} onClick={onSettings} />}
           <IconButton icon={sound ? 'soundOn' : 'soundOff'} tone="navy" aria-label={sound ? 'Sound on' : 'Sound off'} aria-pressed={sound} diameter={52} onClick={toggleSound} />
         </div>
@@ -176,7 +179,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
         </div>
       </div>
 
-      {wardrobe && <SkinModal look={look} seat="red" onChange={changeLook} onClose={() => setWardrobe(false)} />}
+      </div>
+      {picking && <ChefPicker look={look} onChange={changeLook} onClose={() => setPicking(false)} />}
     </div>
   );
 }

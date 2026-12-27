@@ -85,8 +85,61 @@ export const steelMat = new THREE.MeshStandardMaterial({ vertexColors: true, rou
 /** Wood: crates, the cutting board, benches. */
 export const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 });
 
-/** Food: slightly glossy so it pops next to the matte environment. */
-export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0, emissive: new THREE.Color('#3A1C0C'), emissiveIntensity: 0.4 });
+/**
+ * Gives a food material its surface: colour mottling, fine speckle and a bump, all computed from
+ * the vertex's object-space position (food geometry has no usable UVs), so every merged food
+ * model gets texture for free and still draws in one call. No texture files, no extra draw calls.
+ * @param material - the material to patch in place
+ */
+function addFoodSurface(material: THREE.MeshStandardMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFoodPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFoodPos = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vFoodPos;
+// Precision-safe hash (no huge products), so mobile GPUs do not band or flicker.
+float foodHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float foodNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(foodHash(i), foodHash(i + vec3(1,0,0)), f.x), mix(foodHash(i + vec3(0,1,0)), foodHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(foodHash(i + vec3(0,0,1)), foodHash(i + vec3(1,0,1)), f.x), mix(foodHash(i + vec3(0,1,1)), foodHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// Each octave fades out as its cells shrink below ~2 pixels, so it never aliases or shimmers.
+float foodOctave(vec3 p, float freq, float fw) { return foodNoise(p * freq) * (1.0 - smoothstep(0.25, 0.7, fw * freq)) + 0.5 * smoothstep(0.25, 0.7, fw * freq); }
+float foodHeight(vec3 p, float fw) { return foodOctave(p, 9.0, fw) * 0.65 + foodOctave(p, 26.0, fw) * 0.35; }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+float foodFw = length(fwidth(vFoodPos));
+float foodH = foodHeight(vFoodPos, foodFw);
+// Soft mottled tone plus faint darker specks (pores, pepper), faded out when too fine to resolve.
+float foodSpeck = smoothstep(0.78, 0.92, foodNoise(vFoodPos * 34.0)) * (1.0 - smoothstep(0.25, 0.7, foodFw * 34.0));
+diffuseColor.rgb *= 0.86 + 0.28 * foodH;
+diffuseColor.rgb *= 1.0 - 0.18 * foodSpeck;`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+{
+  // Bump from the screen-space slope of the height field.
+  vec3 sigmaX = dFdx(-vViewPosition); vec3 sigmaY = dFdy(-vViewPosition);
+  vec3 r1 = cross(sigmaY, normal); vec3 r2 = cross(normal, sigmaX);
+  float det = dot(sigmaX, r1) * faceDirection;
+  vec3 grad = sign(det) * (dFdx(foodH) * r1 + dFdy(foodH) * r2);
+  normal = normalize(abs(det) * normal - 0.02 * grad);
+}`,
+      );
+  };
+}
+
+/** Food: matte and textured (mottled colour, specks, bump) so it reads as food, not toy plastic. */
+export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, emissive: new THREE.Color('#3A1C0C'), emissiveIntensity: 0.18 });
+addFoodSurface(foodMat);
 
 /**
  * Food pulled inside its golden window glows gold. A second material (instead of per-item
@@ -94,10 +147,11 @@ export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roug
  */
 export const foodPerfectMat = new THREE.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.5,
+  roughness: 0.9,
   emissive: new THREE.Color('#FFC857'),
   emissiveIntensity: 0.35,
 });
+addFoodSurface(foodPerfectMat);
 
 /**
  * Lights and glowing surfaces (grill heat, fryer oil). Basic material so it reads as a light
