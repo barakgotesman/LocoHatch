@@ -17,6 +17,19 @@ const POSTER_BANDS = `linear-gradient(to bottom,
   #fdecc8 0 47.2%, #fbdcae 47.2% 53.9%, #ffc08a 53.9% 61.6%, #2bb7c4 61.6% 66%,
   #14708f 66% 73.7%, #f6f1e6 73.7% 77.1%, #ebd3a0 77.1% 100%)`;
 
+/** How long the showroom backdrop takes to fade in or out, in ms. */
+const SHOWROOM_FADE_MS = 600;
+/**
+ * The showroom backdrop in the poster's colours: a sunset spotlight on a coral-to-navy wall, soft
+ * bokeh dots, and a vignette. One element, no images.
+ */
+const SHOWROOM_BG = `radial-gradient(circle at 20% 22%, rgba(255,226,160,0.55) 0 3%, transparent 3.5%),
+  radial-gradient(circle at 82% 30%, rgba(255,226,160,0.4) 0 4.5%, transparent 5%),
+  radial-gradient(circle at 70% 12%, rgba(43,183,196,0.5) 0 2.5%, transparent 3%),
+  radial-gradient(circle at 12% 60%, rgba(255,192,138,0.45) 0 5%, transparent 5.5%),
+  radial-gradient(ellipse at 50% 38%, rgba(0,0,0,0) 45%, rgba(17,26,51,0.65) 100%),
+  radial-gradient(ellipse at 50% 38%, #ffc08a 0%, #f26b3a 38%, #1d2b4f 100%)`;
+
 // three.js stays out of the first paint: the poster shows at once and the 3D scene fades in over it.
 const HomeScene = lazy(() => import('./HomeScene'));
 
@@ -109,6 +122,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
         truck={!sceneReady}
         className="pointer-events-none absolute bottom-0 left-1/2 h-[76%] w-auto max-w-none -translate-x-1/2 [-webkit-mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
       />
+      {/* The chef showroom: a warm spotlit wall that fades in over the poster when the picker opens. */}
+      <div className={`pointer-events-none absolute inset-0 transition-opacity motion-reduce:!duration-150 ${picking ? 'opacity-100' : 'opacity-0'}`} style={{ background: SHOWROOM_BG, transitionDuration: `${SHOWROOM_FADE_MS}ms` }} aria-hidden />
       <SceneBoundary>
         <Suspense fallback={null}>
           <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>

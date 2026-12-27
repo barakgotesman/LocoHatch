@@ -29,7 +29,7 @@ const FAR = 60;
 /** Chef zoom: how fast the camera eases in and out (higher is quicker; it snaps under reduced motion). */
 const ZOOM_RATE = 3.2;
 /** Where the zoomed camera sits relative to the chef, in the chef's own frame (x is the way he faces). */
-const ZOOM_CAM_OFFSET: [number, number, number] = [4.4, 0.9, 1.9];
+const ZOOM_CAM_OFFSET: [number, number, number] = [4.4, 0.9, 1.2];
 /** Window aspect the close-up framing was tuned for; narrower windows back the camera off (up to the cap). */
 const ZOOM_REF_ASPECT = 1.4;
 const ZOOM_MAX_BACKOFF = 1.7;
@@ -37,9 +37,26 @@ const ZOOM_MAX_BACKOFF = 1.7;
 const ZOOM_LOOK_HEIGHT = -0.2;
 /** The chef's place inside the truck, behind the hatch, and how big he is, in truck units. */
 const CHEF_POS: [number, number, number] = [0.05, 0.7, -0.5];
-const CHEF_SCALE = 0.6;
+const CHEF_SCALE = 0.64;
 /** Radius of the invisible tap target around the chef (about 64 px on a phone, over the 44 pt minimum). */
-const CHEF_HIT_RADIUS = 0.7;
+const CHEF_HIT_RADIUS = 0.8;
+/** A wider invisible box over the whole hatch opening, so a tap anywhere in the window counts (size x, y, z in truck units). */
+const HATCH_HIT_SIZE: [number, number, number] = [0.5, 0.9, 1.5];
+/** The truck stands still, turned so its serving hatch faces the camera (radians about y). */
+const TRUCK_YAW = -1.0;
+const TRUCK_SCALE = 1.05;
+/** Chef highlight: a soft warm glow behind him that pulses between these opacities (static at the first under reduced motion). */
+const CHEF_GLOW_RANGE = [0.5, 0.85] as const;
+const CHEF_GLOW_COLOR = '#FFE2A0';
+/** Every few seconds the chef hops once (height in truck units, period and hop length in seconds). */
+const HOP_HEIGHT = 0.07;
+const HOP_PERIOD = 3.2;
+const HOP_LENGTH = 0.5;
+/** Showroom turntable under the truck: radius, and spin in radians per second. */
+const PODIUM_RADIUS = 2.5;
+const PODIUM_SPIN = 0.25;
+const PODIUM_COLOR = '#F26B3A';
+const PODIUM_INNER = '#F6F1E6';
 /** Zoom progress below which the floating food and the hint arrow show; above it they hide. */
 const HIDE_ABOVE = 0.35;
 const NAVY = '#1D2B4F';
@@ -216,6 +233,10 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
   const burger = anchors.hide[0]!;
   const fries = anchors.hide[1]!;
   const hint = useRef<THREE.Group>(null);
+  const hop = useRef<THREE.Group>(null);
+  const podium = useRef<THREE.Group>(null);
+  const glowTex = useMemo(buildGlowTexture, []);
+  const glowMat = useMemo(() => new THREE.SpriteMaterial({ map: glowTex, color: CHEF_GLOW_COLOR, transparent: true, opacity: CHEF_GLOW_RANGE[0], depthWrite: false, blending: THREE.AdditiveBlending }), [glowTex]);
   const glassGeo = useMemo(buildHeroTruckGlass, []);
   // Glass: smooth and a little reflective, see-through, drawn after the opaque truck and not writing depth.
   const glassMat = useMemo(
@@ -223,7 +244,7 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
     [],
   );
   // A small gold arrow bobbing over the chef says "tap me" without any text.
-  const hintGeo = useMemo(() => new THREE.ConeGeometry(0.1, 0.2, 4), []);
+  const hintGeo = useMemo(() => new THREE.ConeGeometry(0.14, 0.28, 4), []);
   const hintMat = useMemo(() => new THREE.MeshBasicMaterial({ color: GOLD, toneMapped: false }), []);
   useEffect(
     () => () => {
@@ -232,21 +253,25 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
       glassMat.dispose();
       hintGeo.dispose();
       hintMat.dispose();
+      glowMat.dispose();
+      glowTex.dispose();
     },
-    [truckGeo, glassGeo, glassMat, hintGeo, hintMat],
+    [truckGeo, glassGeo, glassMat, hintGeo, hintMat, glowMat, glowTex],
   );
-  useFrame(({ clock, pointer }) => {
-    if (hint.current) hint.current.visible = anchors.zoom.current < HIDE_ABOVE;
+  useFrame(({ clock }, delta) => {
+    const shown = anchors.zoom.current < HIDE_ABOVE;
+    if (hint.current) hint.current.visible = shown;
+    if (podium.current) {
+      podium.current.visible = anchors.zoom.current > 0.02;
+      if (!reduced) podium.current.rotation.y += delta * PODIUM_SPIN;
+    }
     if (reduced) return;
     const t = clock.elapsedTime;
     if (hint.current) hint.current.position.y = Math.sin(t * 3) * 0.05;
-    // Faces left-front by default so the serving hatch shows; the pointer nudges it. It holds
-    // still as the camera closes in on the chef.
-    const hold = 1 - anchors.zoom.current;
-    if (truck.current) {
-      truck.current.rotation.y = -0.75 + (Math.sin(t * 0.45) * 0.22 + pointer.x * 0.35) * hold;
-      truck.current.position.y = Math.abs(Math.sin(t * 1.6)) * 0.02 * hold;
-    }
+    glowMat.opacity = CHEF_GLOW_RANGE[0] + (CHEF_GLOW_RANGE[1] - CHEF_GLOW_RANGE[0]) * (0.5 + 0.5 * Math.sin(t * 2.4));
+    // A small hop at the start of every period draws the eye; the truck itself never moves.
+    const phase = t % HOP_PERIOD;
+    if (hop.current) hop.current.position.y = phase < HOP_LENGTH ? Math.sin((phase / HOP_LENGTH) * Math.PI) * HOP_HEIGHT : 0;
     if (burger.current) {
       burger.current.position.y = 2.6 + Math.sin(t * 1.2) * 0.16;
       burger.current.rotation.y = t * 0.6;
@@ -263,14 +288,41 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
         <circleGeometry args={[1, 32]} />
         <meshBasicMaterial color={NAVY} transparent opacity={0.2} depthWrite={false} />
       </mesh>
-      <group ref={truck} position={[0, 0, 0]} rotation={[0, -0.75, 0]}>
+      {/* The showroom turntable: only seen once zoomed in; its facets turn slowly. */}
+      <group ref={podium} position={[0, -0.02, 0]} visible={false}>
+        <mesh>
+          <cylinderGeometry args={[PODIUM_RADIUS, PODIUM_RADIUS + 0.08, 0.08, 14]} />
+          <meshStandardMaterial color={PODIUM_COLOR} flatShading roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0.045, 0]}>
+          <cylinderGeometry args={[PODIUM_RADIUS * 0.8, PODIUM_RADIUS * 0.8, 0.02, 14]} />
+          <meshStandardMaterial color={PODIUM_INNER} flatShading roughness={0.9} />
+        </mesh>
+      </group>
+      <group ref={truck} position={[0, 0, 0]} rotation={[0, TRUCK_YAW, 0]}>
         <mesh geometry={truckGeo} material={truckMat} />
         <mesh geometry={glassGeo} material={glassMat} renderOrder={2} />
         {/* The chef at the +x serving hatch; a new look remounts him, which plays his happy wiggle. */}
         <group ref={anchors.chef} position={CHEF_POS}>
-          <group scale={CHEF_SCALE} rotation={[0, Math.PI / 2, 0]}>
-            <LiveChef key={`${look.skin}-${look.hat}`} skin={look.skin} hat={look.hat} jacket={SEAT_JACKET.red} seed={3} cheerOnMount />
+          {/* Soft warm glow around him (read as "this one is lit"), then the chef himself. */}
+          <sprite material={glowMat} position={[0.25, 0.5, 0]} scale={[1.9, 1.9, 1]} />
+          <group ref={hop}>
+            <group scale={CHEF_SCALE} rotation={[0, Math.PI / 2, 0]}>
+              <LiveChef key={`${look.skin}-${look.hat}`} skin={look.skin} hat={look.hat} jacket={SEAT_JACKET.red} seed={3} cheerOnMount />
+            </group>
           </group>
+          <mesh
+            position={[0.85, 0.6, 0]}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChefTap();
+            }}
+            onPointerOver={() => (document.body.style.cursor = 'pointer')}
+            onPointerOut={() => (document.body.style.cursor = '')}
+          >
+            <boxGeometry args={HATCH_HIT_SIZE} />
+            <meshBasicMaterial colorWrite={false} depthWrite={false} />
+          </mesh>
           <mesh
             position={[0.3, 0.45, 0]}
             onClick={(e) => {
@@ -335,7 +387,7 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
         <Logo reduced={reduced} />
       </group>
       {/* Tilted a little toward the camera so the truck's roof shows. */}
-      <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[0.18, 0, 0]} scale={0.92}>
+      <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[0.18, 0, 0]} scale={TRUCK_SCALE}>
         <TruckStand reduced={reduced} look={look} anchors={anchors} onChefTap={onChefTap} />
       </group>
     </>
