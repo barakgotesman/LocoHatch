@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
+import type { SeatLook } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
 import { IconButton } from '../../components';
 import { StartCard } from './StartCard';
+import { PostcardOverlay } from '../postcard/PostcardEntry';
 import type { StartParty } from './StartCard';
 import { browseLevel, driveTruck, suggestLevel } from '../party/partyService';
 import { selectIsHost, usePartyStore } from '../party/partyStore';
@@ -135,6 +137,13 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
   const startParty: StartParty | undefined = !hasParty ? undefined : isHost ? { role: 'host', size: partySize } : { role: 'guest' };
   const suggestedBy = parked ? pins.filter((p) => p.levelId === parked).map((p) => p.color) : [];
 
+  // Postcard: the chefs are the whole party when there is one, else this phone's saved look.
+  const [postcard, setPostcard] = useState(false);
+  const postcardLooks = useMemo<SeatLook[]>(
+    () => (players && players.length > 0 ? players.map((p) => ({ color: p.color, skin: p.skin, hat: p.hat })) : [{ color: 'red', ...progress.look }]),
+    [players, progress.look],
+  );
+
   return (
     <div className="relative h-full w-full">
       <MapScene
@@ -176,11 +185,19 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
           party={startParty}
           suggestedBy={hosting ? suggestedBy : undefined}
           onClose={() => setClosedAt(target.at)}
+          onPostcard={stats && stats.stars > 0 ? () => setPostcard(true) : undefined}
           onStart={() => {
             // Audio may only start from a user gesture on mobile.
             unlockAudio();
             onStart(parked);
           }}
+        />
+      )}
+
+      {postcard && parked && stats && (
+        <PostcardOverlay
+          source={{ levelId: parked, stars: stats.stars, score: stats.best, looks: postcardLooks, chefCount: postcardLooks.length }}
+          onClose={() => setPostcard(false)}
         />
       )}
     </div>

@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { LEVEL_ORDER } from '@loco/shared';
+import { CHEF_SKINS, LEVEL_ORDER } from '@loco/shared';
+import type { SeatLook } from '@loco/shared';
+import { PostcardOverlay } from '../features/postcard/PostcardEntry';
+import type { PostcardSource } from '../features/postcard/PostcardEntry';
 import type { RemoteHost } from '../features/play/remoteHost';
 import { PartyBubble } from '../features/party/PartyBubble';
 import { PartyNotices } from '../features/party/PartyNotices';
@@ -74,6 +77,22 @@ function initialScreen(): Screen {
   const id = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('level') : null;
   if (id && LEVEL_ORDER.includes(id)) return { kind: 'play', levelId: id, openBefore: unlockedLevels(loadProgress()) };
   return { kind: 'home' };
+}
+
+/**
+ * Dev-only postcard preview from the URL (`?postcard=1&stars=3&chefs=3`), so the sheet can be
+ * checked without playing a level first. Chefs wear different skins to exercise the party case.
+ * @returns the source, or null without a `postcard` parameter
+ */
+function devPostcardSource(): PostcardSource | null {
+  const q = new URLSearchParams(window.location.search);
+  const levelId = q.get('postcard');
+  if (!levelId || !LEVEL_ORDER.includes(levelId)) return null;
+  const skins = ['classic', 'pirate', 'robot', 'viking'] as const;
+  const colors = ['red', 'blue', 'green', 'yellow'] as const;
+  const n = Math.max(1, Math.min(4, Number(q.get('chefs') ?? 1)));
+  const looks: SeatLook[] = Array.from({ length: n }, (_, i) => ({ color: colors[i]!, skin: skins[i]!, hat: CHEF_SKINS[skins[i]!].defaultHat }));
+  return { levelId, stars: Number(q.get('stars') ?? 3), score: 1234, looks, chefCount: n };
 }
 
 /** App shell: Home, then the road-trip map, then a level, then back to the map. */
@@ -215,9 +234,14 @@ export function App() {
     }
   };
 
+  // Dev only: ?postcard=N&stars=S&chefs=C opens the postcard sheet for stop N over the home screen.
+  const devPostcard = import.meta.env.DEV ? devPostcardSource() : null;
+  const [devOpen, setDevOpen] = useState(true);
+
   return (
     <div className="relative h-full overflow-hidden">
       <Suspense fallback={<Loading />}>{view()}</Suspense>
+      {devPostcard && devOpen && <PostcardOverlay source={devPostcard} onClose={() => setDevOpen(false)} />}
       {screen.kind === 'home' && <PartyBubble onOpen={() => go({ kind: 'party' })} place={{ bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 168px)' }} />}
       {screen.kind === 'map' && <PartyBubble onOpen={() => go({ kind: 'party' })} place={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} />}
       <PartyNotices onPartyScreen={screen.kind === 'party'} />

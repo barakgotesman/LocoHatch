@@ -269,7 +269,7 @@ gl_FragColor.a = clamp(gl_FragColor.a + glassFres * 0.4 + glassStreak * 0.3, 0.0
  * The truck's materials, created on first use.
  * @returns body (matte painted), chrome (metallic) and glass materials
  */
-function truckMaterials(): NonNullable<typeof sharedMaterials> {
+export function truckMaterials(): NonNullable<typeof sharedMaterials> {
   sharedMaterials ??= {
     body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.05 }),
     chrome: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.9 }),
