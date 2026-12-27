@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import '../../rendering/threeConsole';
-import { useEffect, useMemo, useRef } from 'react';
-import type { RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MutableRefObject, RefObject } from 'react';
 import type { ChefLook } from '@loco/shared';
 import * as THREE from 'three';
 import { SEAT_JACKET } from '../../rendering/jackets';
@@ -11,6 +11,8 @@ import { usePrefersReducedMotion } from '../../rendering/motion';
 import { FoodTruck } from '../../rendering/models/foodTruck';
 import type { TruckDrive } from '../../rendering/models/foodTruck';
 import { ARRIVAL_DELAY, ARRIVAL_SEC } from './arrival';
+import { CHEF_ARRIVAL_SEC, CHEF_KITCHEN, chefPose } from './chefArrival';
+import type { ChefPose } from './chefArrival';
 import { EYE_Y } from './backdropGeo';
 import { HomeBackdrop } from './HomeBackdrop';
 import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
@@ -39,7 +41,7 @@ const ZOOM_MAX_BACKOFF = 1.7;
 /** The point the zoomed camera looks at, relative to the chef (below him, so he sits in the upper half, clear of the picker panel). */
 const ZOOM_LOOK_HEIGHT = -0.2;
 /** The chef's place inside the truck, behind the hatch, and how big he is, in truck units. */
-const CHEF_POS: [number, number, number] = [0.05, 0.7, -0.5];
+const CHEF_POS: [number, number, number] = [...CHEF_KITCHEN];
 const CHEF_SCALE = 0.62;
 /** Radius of the invisible tap target around the chef (about 64 px on a phone, over the 44 pt minimum). */
 const CHEF_HIT_RADIUS = 0.8;
@@ -54,6 +56,16 @@ const DRIFT_RATE = 0.32;
 /** No lean: the camera already looks down on the roof, and a lean sank the near wheels into the promenade. */
 const TRUCK_TILT = 0;
 const TRUCK_SCALE = 1.55;
+/** Progress of the drive-in, shared by the stage (which moves the truck) and the chef (who walks once it stops). */
+interface ArrivalState {
+  /** Seconds waited since the loading screen faded, while the truck rolls in. */
+  elapsed: number;
+  /** The truck has stopped. */
+  done: boolean;
+  /** Seconds since it stopped. */
+  since: number;
+}
+
 /** Chef highlight: a soft warm glow behind him that pulses between these opacities (static at the first under reduced motion). */
 const CHEF_GLOW_RANGE = [0.5, 0.85] as const;
 const CHEF_GLOW_COLOR = '#FFE2A0';
@@ -243,9 +255,15 @@ function Logo({ reduced }: { reduced: boolean }) {
  * @param props.anchors - handles the camera rig reads (chef, camera point, zoom, hidden things)
  * @param props.onChefTap - the chef was tapped
  */
-function TruckStand({ reduced, look, anchors, drive, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; drive: TruckDrive; onChefTap: () => void }) {
+function TruckStand({ reduced, look, anchors, drive, arrival, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; drive: TruckDrive; arrival: MutableRefObject<ArrivalState>; onChefTap: () => void }) {
   const hint = useRef<THREE.Group>(null);
   const hop = useRef<THREE.Group>(null);
+  // His own body turns (facing forward at the wheel, then the hatch); the group above it moves him.
+  const turn = useRef<THREE.Group>(null);
+  // Once he is in the kitchen: React state, because it remounts him (his cheer plays on mount) and shows his glow and arrow.
+  const [inKitchen, setInKitchen] = useState(reduced);
+  const settled = useRef(reduced);
+  const pose = useRef<ChefPose>({ x: 0, y: 0, z: 0, yaw: 0, roll: 0 });
   const glowTex = useMemo(buildGlowTexture, []);
   const glowMat = useMemo(() => new THREE.SpriteMaterial({ map: glowTex, color: CHEF_GLOW_COLOR, transparent: true, opacity: CHEF_GLOW_RANGE[0], depthWrite: false, blending: THREE.AdditiveBlending }), [glowTex]);
   // A small gold arrow bobbing over the chef says "tap me" without any text.
@@ -261,7 +279,19 @@ function TruckStand({ reduced, look, anchors, drive, onChefTap }: { reduced: boo
     [hintGeo, hintMat, glowMat, glowTex],
   );
   useFrame(({ clock }) => {
-    const shown = anchors.zoom.current < HIDE_ABOVE;
+    // The chef's route: driving, getting out of the seat, walking through the cab into the kitchen.
+    const chef = anchors.chef.current;
+    if (chef && turn.current) {
+      const a = arrival.current;
+      const p = chefPose(reduced ? 99 : a.done ? a.since : -1, clock.elapsedTime, pose.current);
+      chef.position.set(p.x, p.y, p.z);
+      turn.current.rotation.set(0, p.yaw, p.roll);
+      if (!settled.current && (reduced || (a.done && a.since >= CHEF_ARRIVAL_SEC))) {
+        settled.current = true;
+        setInKitchen(true);
+      }
+    }
+    const shown = anchors.zoom.current < HIDE_ABOVE && settled.current;
     if (hint.current) hint.current.visible = shown;
     if (reduced) return;
     const t = clock.elapsedTime;
@@ -269,7 +299,7 @@ function TruckStand({ reduced, look, anchors, drive, onChefTap }: { reduced: boo
     glowMat.opacity = CHEF_GLOW_RANGE[0] + (CHEF_GLOW_RANGE[1] - CHEF_GLOW_RANGE[0]) * (0.5 + 0.5 * Math.sin(t * 2.4));
     // A small hop at the start of every period draws the eye; the truck itself never moves.
     const phase = t % HOP_PERIOD;
-    if (hop.current) hop.current.position.y = phase < HOP_LENGTH ? Math.sin((phase / HOP_LENGTH) * Math.PI) * HOP_HEIGHT : 0;
+    if (hop.current) hop.current.position.y = settled.current && phase < HOP_LENGTH ? Math.sin((phase / HOP_LENGTH) * Math.PI) * HOP_HEIGHT : 0;
   });
   return (
     <group>
@@ -281,12 +311,12 @@ function TruckStand({ reduced, look, anchors, drive, onChefTap }: { reduced: boo
       <group rotation={[0, TRUCK_YAW, 0]}>
         <FoodTruck reduced={reduced} drive={drive}>
         {/* The chef at the +x serving hatch; a new look remounts him, which plays his happy wiggle. */}
-        <group ref={anchors.chef} position={CHEF_POS}>
+        <group ref={anchors.chef} position={reduced ? CHEF_POS : [-0.3, 0.38, 0.95]}>
           {/* Soft warm glow around him (read as "this one is lit"), then the chef himself. */}
-          <sprite material={glowMat} position={[0.25, 0.5, 0]} scale={[1.9, 1.9, 1]} />
+          {inKitchen && <sprite material={glowMat} position={[0.25, 0.5, 0]} scale={[1.9, 1.9, 1]} />}
           <group ref={hop}>
-            <group scale={CHEF_SCALE} rotation={[0, Math.PI / 2, 0]}>
-              <LiveChef key={`${look.skin}-${look.hat}`} skin={look.skin} hat={look.hat} jacket={SEAT_JACKET.red} seed={3} cheerOnMount />
+            <group ref={turn} scale={CHEF_SCALE}>
+              <LiveChef key={`${look.skin}-${look.hat}-${inKitchen ? 'k' : 's'}`} skin={look.skin} hat={look.hat} jacket={SEAT_JACKET.red} seed={3} cheerOnMount={inKitchen} />
             </group>
           </group>
           <mesh
@@ -348,7 +378,7 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
   // The drive-in. `mover` carries the whole truck sideways; `driving` lights the headlight pool and the exhaust.
   const mover = useRef<THREE.Group>(null);
   const driving = useRef<TruckDrive>({ current: false, roll: 0 });
-  const arrival = useRef({ elapsed: 0, done: false });
+  const arrival = useRef<ArrivalState>({ elapsed: 0, done: false, since: 0 });
   useFrame(({ camera, size }, delta) => {
     const g = mover.current;
     if (!g) return;
@@ -367,6 +397,8 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
     }
     // A long frame (the scene compiling) must not skip the animation, so one step is capped.
     if (go && !a.done) a.elapsed += Math.min(delta, 0.05);
+    // Seconds since the truck stopped, for the chef's walk to the kitchen.
+    if (a.done) a.since += Math.min(delta, 0.05);
     const t = THREE.MathUtils.clamp((a.elapsed - ARRIVAL_DELAY) / ARRIVAL_SEC, 0, 1);
     // Ease-out cubic: fast at first, braking into the stop; `speed` is its slope scaled to 0..1.
     const e = 1 - (1 - t) ** 3;
@@ -383,9 +415,9 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
       onArrived();
     }
   });
-  // A tap on the chef only counts once the truck has stopped.
+  // A tap on the chef only counts once he is in the kitchen.
   const tapChef = (): void => {
-    if (arrival.current.done) onChefTap();
+    if (arrival.current.done && arrival.current.since >= CHEF_ARRIVAL_SEC) onChefTap();
   };
 
   return (
@@ -402,7 +434,7 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
       <group ref={mover} position={[100, 0, 0]}>
         {/* Tilted a little toward the camera so the truck's roof shows. */}
         <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[TRUCK_TILT, 0, 0]} scale={TRUCK_SCALE}>
-          <TruckStand reduced={reduced} look={look} anchors={anchors} drive={driving.current} onChefTap={tapChef} />
+          <TruckStand reduced={reduced} look={look} anchors={anchors} drive={driving.current} arrival={arrival} onChefTap={tapChef} />
         </group>
       </group>
     </>
