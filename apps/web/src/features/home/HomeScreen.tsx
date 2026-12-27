@@ -7,6 +7,7 @@ import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress
 import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
 import { ChefPicker } from './ChefPicker';
 import { PosterArt } from './PosterArt';
+import { InstallButton } from '../install/InstallButton';
 
 /**
  * The poster's own colours as horizontal bands, so on a window wider than the poster the sky, sea,
@@ -134,6 +135,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
 
       {/* While the chef picker is open the menu fades out and cannot be tapped. */}
       <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''}`}>
+      <InstallButton />
       {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
       <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
         <Pill label={`${stars} of ${maxStars} stars`}>

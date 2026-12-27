@@ -142,6 +142,8 @@ const GLYPHS = {
       <rect x="9" y="21" width="14" height="7" rx="2.5" />
     </g>
   ),
+  install: <path d="M16 4v15M9.5 13l6.5 6.5 6.5-6.5M6 24.5h20" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />,
+  close: <path d="M8 8l16 16M24 8 8 24" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" />,
   chefCircle: <circle cx="16" cy="16" r="11" fill="currentColor" />,
   chefSquare: <rect x="6" y="6" width="20" height="20" rx="2" fill="currentColor" />,
   chefTriangle: <path d="M16 4 29 27H3Z" fill="currentColor" />,
