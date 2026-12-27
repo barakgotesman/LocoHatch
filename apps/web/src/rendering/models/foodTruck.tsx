@@ -53,8 +53,10 @@ export function buildFoodTruckBody(lite: boolean): THREE.BufferGeometry {
   // Chassis and the box shell: floor, ceiling, back and front walls, side walls with a hatch
   // opening (z -1.15..0.15, y 1.0..1.6), livery stripes and the cream roof.
   b.add(rbox(1.66, 0.2, 3.1, 0.06), NAVY, { pos: [0, 0.52, 0] });
-  b.add(rbox(1.64, 0.08, 2.1, 0.02), CREAM, { pos: [0, 0.66, -0.55] });
-  b.add(rbox(1.64, 0.08, 2.1, 0.02), CORAL, { pos: [0, 1.79, -0.55] });
+  // The floor and ceiling are a little narrower and shorter than the walls: boxes whose outer faces sit in the
+  // same plane as a wall's (a cream floor edge against a coral wall) z-fight, and the faces flash as the camera moves.
+  b.add(rbox(1.6, 0.08, 2.06, 0.02), CREAM, { pos: [0, 0.66, -0.55] });
+  b.add(rbox(1.6, 0.08, 2.06, 0.02), CORAL, { pos: [0, 1.79, -0.55] });
   b.add(rbox(1.64, 1.2, 0.08, 0.03), CORAL, { pos: [0, 1.22, -1.57] });
   b.add(rbox(1.64, 1.2, 0.08, 0.03), CORAL, { pos: [0, 1.22, 0.46] });
   b.add(rbox(1.5, 1.0, 0.02, 0.01), WARM_LIGHT, { pos: [0, 1.2, -1.5] });
@@ -71,8 +73,9 @@ export function buildFoodTruckBody(lite: boolean): THREE.BufferGeometry {
 
   // The cab is a shell too: floor, roof, side walls with a window opening (z 0.65..1.35, y 0.9..1.34),
   // and a front wall with the windshield opening (x -0.65..0.65).
-  b.add(rbox(1.56, 0.08, 1.0, 0.02), CREAM, { pos: [0, 0.66, 1.0] });
-  b.add(rbox(1.6, 0.08, 1.0, 0.03), CREAM, { pos: [0, 1.45, 1.0] });
+  // Same for the cab: inset so no face shares a plane with a wall's.
+  b.add(rbox(1.52, 0.08, 0.96, 0.02), CREAM, { pos: [0, 0.66, 1.0] });
+  b.add(rbox(1.6, 0.08, 0.96, 0.03), CREAM, { pos: [0, 1.45, 1.0] });
   for (const side of [-1, 1]) {
     b.add(rbox(0.07, 0.37, 1.0, 0.02), CORAL, { pos: [side * 0.745, 0.715, 1.0] });
     b.add(rbox(0.07, 0.1, 1.0, 0.02), CORAL, { pos: [side * 0.745, 1.385, 1.0] });
