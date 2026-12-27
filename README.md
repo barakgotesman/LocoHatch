@@ -13,6 +13,7 @@ cp .env.example .env
 |---|---|
 | `npm run dev` | web app on http://localhost:5173 (also on your LAN, for phone testing) |
 | `npm run dev:api` | Socket.IO server on :3001, `/health` |
+| `npm run dev:lan` | web + co-op server together; prints the LAN address to open on every phone (same Wi-Fi). Allow Node.js through the Windows firewall if a phone cannot connect |
 | `npm run typecheck` | TypeScript across all packages |
 | `npm run lint` | ESLint (includes the engine purity rules) |
 | `npm test` / `npm run test:fast` | Vitest, all projects / engine only |
