@@ -25,6 +25,7 @@ import { LocalHost } from './host';
 import type { GameHost } from './host';
 import { PauseMenu } from './PauseMenu';
 import { ResultsScreen } from './ResultsScreen';
+import { ResultsPostcard } from '../postcard/PostcardEntry';
 import { useHud } from './hudStore';
 
 /**
@@ -161,6 +162,8 @@ function PlayRun({
       )}
 
       {result && <ResultsScreen result={result} onAgain={onRetry} onMap={onExit} />}
+      {/* Postcard entry: its own block, separate from the results card. */}
+      {result && <ResultsPostcard source={{ levelId, stars: result.stars, score: result.score, looks: host.looks, chefCount: host.state.chefs.length }} />}
     </div>
   );
 }

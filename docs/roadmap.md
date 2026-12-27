@@ -31,6 +31,7 @@ Vercel for `apps/web` (`VITE_SERVER_URL`), Railway for `apps/api` (`PORT`, `ALLO
 
 ## Then: finish the art pass (M4)
 Level fly-in, juice (screen shake, particles, score pops), per-stop themes for the kitchen (Beach, Night Market, Festival) and per-stop music, shadows on the map, motion polish across the UI, self-hosting the title font if wanted.
+- Postcard: a shareable picture of the truck, chefs and stars, made on the device (decision 0008). Built; needs a real-phone check of the share sheet on iOS Safari and Android Chrome.
 
 ## Then: content (M5)
 Each mid-campaign system is switched on by level data, never by checking a level number (`CLAUDE.md`).

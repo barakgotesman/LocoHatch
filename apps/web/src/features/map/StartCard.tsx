@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { ChefColor } from '@loco/shared';
 import { Card, Icon, IconButton, Stars, useMotion } from '../../components';
 import { ChefChip, CloseGlyph } from '../party/partyParts';
+import { GlyphButton } from '../postcard/postcardParts';
 
 /** How the card relates to an open party: the host starts for everybody, guests only look. */
 export type StartParty = { role: 'host'; size: number } | { role: 'guest' };
@@ -18,6 +19,8 @@ export interface StartCardProps {
   onStart: () => void;
   /** Dismiss the card; the truck stays parked. */
   onClose: () => void;
+  /** Make a postcard of this stop. Given only for a stop with at least one star. */
+  onPostcard?: () => void;
   /**
    * Set while a party is open: the host's Play carries a party badge and starts the level for
    * everyone; a guest sees a read-only card, because the host decides.
@@ -32,7 +35,7 @@ export interface StartCardProps {
  * stars and best score earned there, a big start button and a close button.
  * @param props - see StartCardProps
  */
-export function StartCard({ level, stars, best, onStart, onClose, party, suggestedBy = [] }: StartCardProps) {
+export function StartCard({ level, stars, best, onStart, onClose, onPostcard, party, suggestedBy = [] }: StartCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   useMotion(ref, (gsap) => {
     gsap.from(ref.current, { yPercent: 120, duration: 0.55, ease: 'back.out(1.3)' });
@@ -91,6 +94,12 @@ export function StartCard({ level, stars, best, onStart, onClose, party, suggest
         >
           <CloseGlyph className="size-5" />
         </button>
+        {onPostcard && (
+          // Next to Close, on the card's top edge, so it never covers the play button.
+          <div className="absolute -top-5 left-14">
+            <GlyphButton glyph="camera" tone="sea" diameter={48} aria-label="Postcard" onClick={onPostcard} />
+          </div>
+        )}
       </div>
     </div>
   );
