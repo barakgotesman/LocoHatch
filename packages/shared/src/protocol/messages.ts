@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { Command } from '../engine/types.js';
+import { CHEF_SKIN_IDS, HAT_COLOR_IDS } from '../content/skins.js';
+import type { ChefSkinId, HatColorId } from '../content/skins.js';
 
 /**
  * Wire protocol between phones and the co-op server. Every message is validated with these
@@ -24,6 +26,10 @@ export const RoomCodeSchema = z
 
 const ColorSchema = z.enum(CHEF_COLORS);
 
+/** Cosmetic skin and hat colour. Optional on the wire so older clients keep working; the server fills defaults. */
+const SkinSchema = z.enum(CHEF_SKIN_IDS);
+const HatSchema = z.enum(HAT_COLOR_IDS);
+
 /** A tile coordinate from a tap. Bounded so a hostile client cannot send huge numbers. */
 const TileSchema = z.object({ x: z.number().finite().min(-1).max(64), y: z.number().finite().min(-1).max(64) });
 
@@ -44,10 +50,12 @@ export type Emote = (typeof EMOTES)[number];
 
 /** Messages a client may send, keyed by socket event name. */
 export const ClientMessages = {
-  'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema }),
-  'room:join': z.object({ code: RoomCodeSchema, color: ColorSchema, token: PlayerTokenSchema }),
+  'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional() }),
+  'room:join': z.object({ code: RoomCodeSchema, color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional() }),
   'room:ready': z.object({ ready: z.boolean() }),
   'room:color': z.object({ color: ColorSchema }),
+  /** Cosmetic only; the hat defaults to the skin's own colour when omitted. */
+  'room:skin': z.object({ skin: SkinSchema, hat: HatSchema.optional() }),
   /** Host only. */
   'room:start': z.object({ levelId: z.string().min(1).max(16) }),
   'room:leave': z.object({}),
@@ -62,8 +70,17 @@ export type ClientPayload<E extends ClientEvent> = z.infer<(typeof ClientMessage
 export interface PublicPlayer {
   seat: number;
   color: ChefColor;
+  skin: ChefSkinId;
+  hat: HatColorId;
   ready: boolean;
   connected: boolean;
+}
+
+/** What a seat looks like in game: seat colour (jacket) plus the cosmetic skin and hat. */
+export interface SeatLook {
+  color: ChefColor;
+  skin: ChefSkinId;
+  hat: HatColorId;
 }
 
 export interface RoomView {
@@ -94,7 +111,7 @@ export interface ServerMessages {
   /** Sent to one socket: which seat (chef index) it controls. */
   'room:joined': { code: string; seat: number };
   /** countdownMs: time left before the first tick (less than 3 s for a phone rejoining). */
-  'game:start': { levelId: string; seed: number; players: number; countdownMs: number };
+  'game:start': { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] };
   /** Full engine state, 10 times per second. */
   'game:snapshot': { tick: number; state: unknown };
   'game:events': { tick: number; events: unknown[] };

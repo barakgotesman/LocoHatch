@@ -1,5 +1,5 @@
-import { MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
-import type { ChefColor, ErrorCode, RoomView } from '@loco/shared';
+import { CHEF_SKINS, DEFAULT_SKIN, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
+import type { ChefColor, ChefSkinId, ErrorCode, HatColorId, RoomView, SeatLook } from '@loco/shared';
 import { RoomStore } from '../repositories/roomStore.js';
 import type { Player, Room } from '../repositories/roomStore.js';
 
@@ -8,6 +8,12 @@ export const RECONNECT_WINDOW_MS = 30_000;
 
 /** Most rooms held at once, so room spam cannot exhaust the single instance. */
 export const MAX_ROOMS = 500;
+
+/** A requested cosmetic look; both parts optional (older clients) and already validated by the protocol. */
+export interface LookRequest {
+  skin?: ChefSkinId;
+  hat?: HatColorId;
+}
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; code: ErrorCode };
 
@@ -38,14 +44,15 @@ export class RoomService {
    * @param socketId - caller's socket
    * @param token - caller's reconnect token
    * @param color - chosen chef color
+   * @param look - optional skin and hat
    * @returns the room and seat
    */
-  create(socketId: string, token: string, color: ChefColor): Result<{ room: Room; seat: number }> {
+  create(socketId: string, token: string, color: ChefColor, look: LookRequest = {}): Result<{ room: Room; seat: number }> {
     // Checked before leaving, so a refused caller keeps the room they are in.
     if (this.store.size >= this.maxRooms) return { ok: false, code: 'rateLimited' };
     this.leave(socketId);
     const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], emptySince: null };
-    room.players.push(newPlayer(0, color, token, socketId));
+    room.players.push(newPlayer(0, color, token, socketId, look));
     this.store.add(room);
     return { ok: true, room, seat: 0 };
   }
@@ -56,9 +63,10 @@ export class RoomService {
    * @param socketId - caller's socket
    * @param token - caller's reconnect token
    * @param color - wanted chef color (ignored on reconnect)
+   * @param look - optional skin and hat (ignored on reconnect)
    * @returns the room and seat, or why not
    */
-  join(code: string, socketId: string, token: string, color: ChefColor): Result<{ room: Room; seat: number }> {
+  join(code: string, socketId: string, token: string, color: ChefColor, look: LookRequest = {}): Result<{ room: Room; seat: number }> {
     const room = this.store.get(code);
     if (!room) return { ok: false, code: 'roomNotFound' };
 
@@ -84,7 +92,7 @@ export class RoomService {
 
     this.leave(socketId);
     const seat = room.players.length;
-    room.players.push(newPlayer(seat, color, token, socketId));
+    room.players.push(newPlayer(seat, color, token, socketId, look));
     room.emptySince = null;
     this.store.bindSocket(socketId, code);
     return { ok: true, room, seat };
@@ -117,6 +125,32 @@ export class RoomService {
     if (found.room.players.some((p) => p.color === color && p !== found.player)) return { ok: false, code: 'colorTaken' };
     found.player.color = color;
     return { ok: true, room: found.room };
+  }
+
+  /**
+   * Change skin and hat colour in the lobby. Purely cosmetic: nothing else depends on it and
+   * several players may wear the same skin.
+   * @param socketId - caller's socket
+   * @param skin - wanted skin
+   * @param hat - wanted hat colour; the skin's own default when omitted
+   * @returns the room
+   */
+  setSkin(socketId: string, skin: ChefSkinId, hat?: HatColorId): Result<{ room: Room }> {
+    const found = this.find(socketId);
+    if (!found) return { ok: false, code: 'notInRoom' };
+    if (found.room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
+    found.player.skin = skin;
+    found.player.hat = hat ?? CHEF_SKINS[skin].defaultHat;
+    return { ok: true, room: found.room };
+  }
+
+  /**
+   * What each seat looks like, in seat order, for game:start.
+   * @param room - the room
+   * @returns one look per player
+   */
+  looks(room: Room): SeatLook[] {
+    return room.players.map((p) => ({ color: p.color, skin: p.skin, hat: p.hat }));
   }
 
   /**
@@ -229,7 +263,7 @@ export class RoomService {
       code: room.code,
       hostSeat: room.hostSeat,
       phase: room.phase,
-      players: room.players.map((p) => ({ seat: p.seat, color: p.color, ready: p.ready, connected: p.socketId !== null })),
+      players: room.players.map((p) => ({ seat: p.seat, color: p.color, skin: p.skin, hat: p.hat, ready: p.ready, connected: p.socketId !== null })),
     };
   }
 
@@ -278,8 +312,10 @@ export class RoomService {
  * @param color - chef color
  * @param token - reconnect token
  * @param socketId - current socket
+ * @param look - requested skin and hat; missing parts fall back to the classic chef
  * @returns the player record
  */
-function newPlayer(seat: number, color: ChefColor, token: string, socketId: string): Player {
-  return { seat, color, token, socketId, ready: false, disconnectedAt: null };
+function newPlayer(seat: number, color: ChefColor, token: string, socketId: string, look: LookRequest): Player {
+  const skin = look.skin ?? DEFAULT_SKIN;
+  return { seat, color, skin, hat: look.hat ?? CHEF_SKINS[skin].defaultHat, token, socketId, ready: false, disconnectedAt: null };
 }

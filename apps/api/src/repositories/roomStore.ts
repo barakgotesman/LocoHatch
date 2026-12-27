@@ -1,9 +1,12 @@
-import type { ChefColor } from '@loco/shared';
+import type { ChefColor, ChefSkinId, HatColorId } from '@loco/shared';
 
 /** One seat in a room. `token` lets a dropped phone reclaim it; it is never broadcast. */
 export interface Player {
   seat: number;
   color: ChefColor;
+  /** Cosmetic only. */
+  skin: ChefSkinId;
+  hat: HatColorId;
   token: string;
   /** Null while disconnected. */
   socketId: string | null;

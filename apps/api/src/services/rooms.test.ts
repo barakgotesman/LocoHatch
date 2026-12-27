@@ -17,6 +17,32 @@ function hosted(svc: RoomService): string {
 }
 
 describe('rooms', () => {
+  it('seats players with a skin, defaults safely, and lets skins repeat', () => {
+    const { svc } = setup();
+    const a = svc.create('a', 'token-aaaa', 'red', { skin: 'robot', hat: 'green' });
+    if (!a.ok) throw new Error(a.code);
+    const b = svc.join(a.room.code, 'b', 'token-bbbb', 'blue');
+    expect(b.ok).toBe(true);
+    expect(svc.view(a.room).players.map((p) => [p.skin, p.hat])).toEqual([['robot', 'green'], ['classic', 'white']]);
+    // Skin without a hat takes the skin's own default; two players may share a skin.
+    expect(svc.setSkin('b', 'robot')).toMatchObject({ ok: true });
+    expect(svc.view(a.room).players[1]).toMatchObject({ skin: 'robot', hat: 'yellow' });
+    expect(svc.looks(a.room)).toEqual([
+      { color: 'red', skin: 'robot', hat: 'green' },
+      { color: 'blue', skin: 'robot', hat: 'yellow' },
+    ]);
+  });
+
+  it('only changes skin in the lobby, and only for seated sockets', () => {
+    const { svc } = setup();
+    expect(svc.setSkin('ghost', 'pirate')).toEqual({ ok: false, code: 'notInRoom' });
+    const code = hosted(svc);
+    svc.setReady('a', true);
+    svc.start('a');
+    expect(svc.store.get(code)?.phase).toBe('playing');
+    expect(svc.setSkin('a', 'pirate')).toEqual({ ok: false, code: 'alreadyPlaying' });
+  });
+
   it('creates a 4-letter code from the safe alphabet with the creator as host', () => {
     const { svc } = setup();
     const r = svc.create('a', 'token-aaaa', 'red');
