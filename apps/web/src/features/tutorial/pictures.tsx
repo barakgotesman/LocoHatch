@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
+import '../../rendering/threeConsole';
 import * as THREE from 'three';
 import type { CookState } from '@loco/shared';
 import { CrateContents, FoodMesh, PlateMesh } from '../../rendering/models/food';

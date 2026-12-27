@@ -22,6 +22,9 @@ let pending: Promise<Gsap> | null = null;
 export function loadMotion(): Promise<Gsap> {
   pending ??= import('gsap').then((m) => {
     lib = m.gsap;
+    // Entrances target elements that may legitimately not exist (earned stars when there are none,
+    // a result badge that is not shown); GSAP would log "target not found" for each of them.
+    lib.config({ nullTargetWarn: false });
     installPressMotion(lib);
     return lib;
   });

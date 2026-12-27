@@ -1,4 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import '../../rendering/threeConsole';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { COOK } from '../../rendering/ids';

@@ -1,4 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
+import '../../rendering/threeConsole';
 import { useMemo, useRef } from 'react';
 import type * as THREE from 'three';
 import type { Progress } from '../../storage/progress';
