@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RECONNECT_WINDOW_MS, RoomService } from './rooms.js';
+import { HOST_GRACE_MS, RECONNECT_WINDOW_MS, RoomService } from './rooms.js';
 
 /** A service with a controllable clock and a fixed random sequence. */
 function setup(randoms: number[] = [0.1, 0.2, 0.3, 0.4]) {
@@ -68,15 +68,91 @@ describe('rooms', () => {
     expect(svc.join(code, 'e', 'token-eeee', 'yellow')).toMatchObject({ ok: false });
   });
 
-  it('only the host starts, and only when everyone else is ready', () => {
+  it('only the host starts; guests being ready is optional', () => {
     const { svc } = setup();
     const code = hosted(svc);
     svc.join(code, 'b', 'token-bbbb', 'blue');
     expect(svc.start('b')).toEqual({ ok: false, code: 'notHost' });
-    expect(svc.start('a')).toEqual({ ok: false, code: 'notReady' });
-    svc.setReady('b', true);
     expect(svc.start('a')).toMatchObject({ ok: true });
+    expect(svc.start('a')).toEqual({ ok: false, code: 'alreadyPlaying' });
     expect(svc.join(code, 'c', 'token-cccc', 'green')).toEqual({ ok: false, code: 'alreadyPlaying' });
+  });
+
+  it('browse is host only, lobby only, and cleared when the game starts', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    expect(svc.browse('b', '2')).toEqual({ ok: false, code: 'notHost' });
+    expect(svc.browse('a', '2')).toMatchObject({ ok: true });
+    expect(svc.view(svc.store.get(code)!).browsing).toBe('2');
+    svc.start('a');
+    expect(svc.view(svc.store.get(code)!).browsing).toBeNull();
+    expect(svc.browse('a', '1')).toEqual({ ok: false, code: 'alreadyPlaying' });
+  });
+
+  it('only the host closes the party, which deletes the room', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    expect(svc.close('b')).toEqual({ ok: false, code: 'notHost' });
+    expect(svc.close('a')).toMatchObject({ ok: true });
+    expect(svc.store.get(code)).toBeUndefined();
+    expect(svc.find('b')).toBeNull();
+  });
+
+  it('returns to the lobby after a game and can play again with the same room', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.setReady('b', true);
+    svc.start('a');
+    const room = svc.endGame(code)!;
+    expect(room.phase).toBe('lobby');
+    expect(room.players.every((p) => !p.ready)).toBe(true);
+    expect(svc.start('a')).toMatchObject({ ok: true });
+  });
+
+  it('promotes a connected player when the host leaves a game, and frees expired seats at game end', () => {
+    const { svc, clock } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.join(code, 'c', 'token-cccc', 'green');
+    svc.start('a');
+    svc.leave('a');
+    expect(svc.store.get(code)!.hostSeat).toBe(1);
+    svc.disconnect('c');
+    clock.t += RECONNECT_WINDOW_MS;
+    const room = svc.endGame(code)!;
+    // Both away seats expired and were freed; only blue remains, and hosts.
+    expect(room.players.map((p) => p.color)).toEqual(['blue']);
+    expect(room.hostSeat).toBe(0);
+  });
+
+  it('promotes a guest when the host stays offline past the grace period, not before', () => {
+    const { svc, clock } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.disconnect('a');
+    clock.t += HOST_GRACE_MS - 1;
+    expect(svc.sweep().changed).toEqual([]);
+    expect(svc.store.get(code)!.hostSeat).toBe(0);
+    clock.t += 1;
+    expect(svc.sweep().changed).toEqual([code]);
+    expect(svc.store.get(code)!.hostSeat).toBe(1);
+    // The old host comes back as a guest and cannot start.
+    expect(svc.join(code, 'a2', 'token-aaaa', 'red')).toMatchObject({ ok: true, seat: 0 });
+    expect(svc.start('a2')).toEqual({ ok: false, code: 'notHost' });
+  });
+
+  it('keeps the host when a lower seat leaves the lobby', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    svc.join(code, 'b', 'token-bbbb', 'blue');
+    svc.join(code, 'c', 'token-cccc', 'green');
+    svc.leave('a');
+    svc.join(code, 'd', 'token-dddd', 'red');
+    svc.leave('c');
+    expect(svc.find('b')!.player.seat).toBe(svc.store.get(code)!.hostSeat);
   });
 
   it('keeps seats compact and passes host on when the host leaves the lobby', () => {

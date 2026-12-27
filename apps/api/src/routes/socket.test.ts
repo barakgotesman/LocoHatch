@@ -7,14 +7,18 @@ import type { Socket as ClientSocket } from 'socket.io-client';
 import type { GameState, ServerMessages } from '@loco/shared';
 import { RoomService } from '../services/rooms.js';
 import { registerSocketHandlers } from './socket.js';
-import type { GameServer } from './socket.js';
+import type { GameServer, SocketDeps } from './socket.js';
 
 let url = '';
 let stop: () => void = () => {};
 let close: () => Promise<void> = async () => {};
 const clients: ClientSocket[] = [];
 
-beforeEach(async () => {
+/**
+ * Start a test server.
+ * @param extra - overrides for the socket deps (a fast clock, for example)
+ */
+async function boot(extra: Partial<SocketDeps> = {}): Promise<void> {
   const http = createServer();
   const io: GameServer = new Server(http);
   stop = registerSocketHandlers(io, {
@@ -22,11 +26,14 @@ beforeEach(async () => {
     now: Date.now,
     seed: () => 7,
     countdownMs: 0,
+    ...extra,
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
   url = `http://localhost:${(http.address() as AddressInfo).port}`;
   close = () => new Promise((resolve) => void io.close(() => resolve()));
-});
+}
+
+beforeEach(boot);
 
 afterEach(async () => {
   for (const c of clients.splice(0)) c.disconnect();
@@ -109,12 +116,6 @@ describe('co-op over real sockets', () => {
     b.emit('room:join', { code: code.toLowerCase(), color: 'blue', token: 'token-bbbb' });
     expect((await joined).seat).toBe(1);
 
-    const notReady = next(a, 'error');
-    a.emit('room:start', { levelId: '1' });
-    expect(await notReady).toEqual({ code: 'notReady' });
-
-    b.emit('room:ready', { ready: true });
-    await next(a, 'room:state', (r) => r.players[1]?.ready === true);
     const started = next(b, 'game:start');
     a.emit('room:start', { levelId: '1' });
     expect(await started).toMatchObject({ levelId: '1', players: 2, seed: 7 });

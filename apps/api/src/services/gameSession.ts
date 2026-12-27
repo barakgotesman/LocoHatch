@@ -60,10 +60,11 @@ export class GameSession {
   /**
    * Advance by real elapsed time.
    * @param dtMs - milliseconds since the last call
+   * @param maxCatchUpMs - cap on real time caught up per call; only tests raise it
    */
-  advance(dtMs: number): void {
+  advance(dtMs: number, maxCatchUpMs = MAX_CATCH_UP_MS): void {
     if (this.ended) return;
-    let dt = Math.min(dtMs, MAX_CATCH_UP_MS);
+    let dt = Math.min(dtMs, maxCatchUpMs);
     if (this.countdownMs > 0) {
       // Time left over after the countdown ends still counts toward the first tick.
       const used = Math.min(this.countdownMs, dt);

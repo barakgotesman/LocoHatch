@@ -20,6 +20,8 @@ export interface Room {
   hostSeat: number;
   phase: 'lobby' | 'playing';
   players: Player[];
+  /** Level the host is looking at on the map (live preview for guests), or null. */
+  browsing: string | null;
   /** Epoch ms since nobody has been connected, or null. */
   emptySince: number | null;
 }
