@@ -7,6 +7,7 @@ import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QU
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
+import { isWellDone, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
 import type {
   Action,
@@ -18,6 +19,7 @@ import type {
   IngredientItem,
   StationState,
   StepResult,
+  Ticket,
 } from './types.js';
 
 /**
@@ -309,7 +311,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       return interactCounter(chef, def, st, events, block);
     case 'grill':
     case 'fryer':
-      return interactHeat(chef, def, st, events, block);
+      return interactHeat(chef, def, st, events, block, Boolean(getLevel(s.levelId).modifiers));
     case 'plateRack':
       if (chef.held) return block('handsFull');
       chef.held = { kind: 'plate', items: [] };
@@ -462,6 +464,7 @@ function isHeat(kind: StationKind): kind is HeatStationKind {
  * @param st - its runtime state
  * @param events - event sink
  * @param block - reports a blocked action
+ * @param twists - true when the level has ticket twists, so well-done pulls are tracked
  */
 function interactHeat(
   chef: ChefState,
@@ -469,6 +472,7 @@ function interactHeat(
   st: StationState,
   events: GameEvent[],
   block: (reason: BlockReason) => void,
+  twists: boolean,
 ): void {
   const held = chef.held;
   const there = st.thing;
@@ -486,6 +490,8 @@ function interactHeat(
   }
   if (there.kind !== 'ingredient') return;
   const pulled: IngredientItem = { ...there.item, perfect: isPerfect(there.item, st.progressTicks) };
+  // Only levels with twists record this, so plain levels keep their exact item shape.
+  if (twists && isWellDone(there.item, st.progressTicks)) pulled.wellDone = true;
   if (!held) {
     chef.held = { kind: 'ingredient', item: pulled };
   } else if (held.kind === 'plate') {
@@ -551,22 +557,20 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   const plate = chef.held;
   if (!plate || plate.kind !== 'plate') return;
   const level = getLevel(s.levelId);
-  const have = plate.items.map((i) => i.id).sort().join(',');
-  const index = s.tickets.findIndex((t) => [...getRecipe(t.recipeId).items].sort().join(',') === have);
+  const index = s.tickets.findIndex((t) => ticketAccepts(t, plate.items));
   const ticket = s.tickets[index];
   if (!ticket) {
     events.push({ type: 'rejected', chef: chef.id });
     return;
   }
 
-  const recipe = getRecipe(ticket.recipeId);
   // The streak rewards serving the oldest open ticket; anything else pays base rate and resets it.
   const inOrder = index === 0;
   const multiplier = inOrder ? Math.min(SCORING.multiplierCap, 1 + s.streak) : 1;
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const tip = Math.round(SCORING.tipMax * (ticket.remainingTicks / ticket.patienceTicks) * (rush ? 2 : 1));
   const perfect = plate.items.filter((i) => i.perfect).length;
-  const points = (recipe.value + tip + perfect * SCORING.perfectBonus) * multiplier;
+  const points = (ticketValue(ticket) + tip + perfect * SCORING.perfectBonus) * multiplier;
 
   s.score += points;
   s.streak = inOrder ? s.streak + 1 : 0;
@@ -574,7 +578,17 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   s.stats.served += 1;
   s.tickets.splice(index, 1);
   chef.held = null;
-  events.push({ type: 'served', chef: chef.id, ticketId: ticket.id, points, tip, perfect, multiplier, inOrder });
+  events.push({
+    type: 'served',
+    chef: chef.id,
+    ticketId: ticket.id,
+    points,
+    tip,
+    perfect,
+    multiplier,
+    inOrder,
+    ...(ticket.modifier ? { modifier: ticket.modifier } : {}),
+  });
 }
 
 /**
@@ -606,11 +620,14 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
   }
 
   const recipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
-  const patienceTicks = Math.round(level.patienceSec * TICKS_PER_SEC);
-  const ticket = { id: s.nextTicketId, recipeId, patienceTicks, remainingTicks: patienceTicks };
+  // Only levels with a modifier config draw extra random numbers; plain levels keep their stream.
+  const modifier = level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
+  const patienceTicks = ticketPatienceTicks(level, modifier);
+  const ticket: Ticket = { id: s.nextTicketId, recipeId, patienceTicks, remainingTicks: patienceTicks };
+  if (modifier) ticket.modifier = modifier;
   s.nextTicketId += 1;
   s.tickets.push(ticket);
-  events.push({ type: 'ticketNew', ticketId: ticket.id });
+  events.push({ type: 'ticketNew', ticketId: ticket.id, ...(modifier ? { modifier } : {}) });
 
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;
