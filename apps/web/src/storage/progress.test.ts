@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hasSeenIntro, loadProgress, markIntroSeen, migrateProgress, recordResult } from './progress';
+import { hasSeenIntro, loadLook, loadProgress, saveLook, markIntroSeen, migrateProgress, recordResult } from './progress';
 
 const KEY = 'lochatch.progress';
 
@@ -19,19 +19,26 @@ class MemoryStorage {
 const V1_SAVE = { version: 1, levels: { '1': { stars: 3, best: 4800 }, '2': { stars: 1, best: 900 } }, settings: { sound: false } };
 
 describe('progress migration', () => {
-  it('migrates a version 1 save to version 2, keeping stars, scores and settings', () => {
+  it('migrates a version 1 save to version 3, keeping stars, scores and settings', () => {
     expect(migrateProgress(V1_SAVE)).toEqual({
-      version: 2,
+      version: 3,
       levels: V1_SAVE.levels,
       settings: { sound: false },
       // Levels already played count as seen so returning players are not interrupted.
       seenIntros: ['1', '2'],
+      look: { skin: 'classic', hat: 'white' },
     });
   });
 
-  it('passes a version 2 save through unchanged', () => {
+  it('migrates a version 2 save to version 3 with the classic chef', () => {
     const v2 = { version: 2, levels: {}, settings: { sound: true }, seenIntros: ['3'] };
-    expect(migrateProgress(v2)).toEqual(v2);
+    expect(migrateProgress(v2)).toEqual({ ...v2, version: 3, look: { skin: 'classic', hat: 'white' } });
+  });
+
+  it('passes a version 3 save through unchanged and rejects unknown skins', () => {
+    const v3 = { version: 3, levels: {}, settings: { sound: true }, seenIntros: [], look: { skin: 'viking', hat: 'red' } };
+    expect(migrateProgress(v3)).toEqual(v3);
+    expect(migrateProgress({ ...v3, look: { skin: 'wizard', hat: 'red' } })).toBeNull();
   });
 
   it('rejects corrupt or unknown saves', () => {
@@ -55,7 +62,7 @@ describe('progress storage', () => {
     storage.setItem(KEY, JSON.stringify(V1_SAVE));
     const progress = loadProgress();
     expect(progress.levels['1']).toEqual({ stars: 3, best: 4800 });
-    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ version: 2, seenIntros: ['1', '2'] });
+    expect(JSON.parse(storage.getItem(KEY)!)).toMatchObject({ version: 3, seenIntros: ['1', '2'], look: { skin: 'classic' } });
   });
 
   it('remembers seen intros once and keeps them across results', () => {
@@ -65,5 +72,12 @@ describe('progress storage', () => {
     recordResult('2', 500, 1);
     expect(loadProgress().seenIntros).toEqual(['2']);
     expect(hasSeenIntro('2')).toBe(true);
+  });
+
+  it('saves the chosen look and keeps it across results', () => {
+    expect(loadLook()).toEqual({ skin: 'classic', hat: 'white' });
+    saveLook({ skin: 'pirate', hat: 'blue' });
+    recordResult('1', 100, 1);
+    expect(loadLook()).toEqual({ skin: 'pirate', hat: 'blue' });
   });
 });
