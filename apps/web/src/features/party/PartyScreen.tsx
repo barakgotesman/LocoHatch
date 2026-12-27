@@ -3,11 +3,11 @@ import type { CSSProperties } from 'react';
 import { CHEF_COLORS, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ChefLook } from '@loco/shared';
 import { Button, Icon, IconButton, Pill, Toast, useMotion } from '../../components';
-import { loadLook, saveLook } from '../../storage/progress';
+import { loadLook } from '../../storage/progress';
 import { levelNumber } from '../map/unlocks';
-import { SeatLineup, SkinModal } from '../skins/SkinPicker';
+import { SeatLineup } from '../skins/SkinPicker';
 import { CHEF_LOOK, CloseGlyph, LeaveGlyph, RoomCode, Swatch, WaitingDots } from './partyParts';
-import { PARTY_ERROR_TEXT, closeParty, createParty, joinParty, leaveParty, openConnection, releaseIfIdle, setColor, setLook, setReady } from './partyService';
+import { PARTY_ERROR_TEXT, closeParty, createParty, joinParty, leaveParty, openConnection, releaseIfIdle, setColor, setReady } from './partyService';
 import { selectIsHost, usePartyStore } from './partyStore';
 
 /** How long a "tap again to confirm" button waits before it relaxes. */
@@ -74,9 +74,8 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
   const error = usePartyStore((s) => s.error);
   const isHost = usePartyStore(selectIsHost);
   const [color, setPickColor] = useState<ChefColor>('red');
-  // The chef skin and hat colour live on this device; in a party the server's copy is what everyone sees.
-  const [look, setOwnLook] = useState<ChefLook>(loadLook);
-  const [wardrobe, setWardrobe] = useState(false);
+  // The chef skin and hat colour are picked on the main menu; the party only sends the saved look when joining.
+  const [look] = useState<ChefLook>(loadLook);
   const [code, setCode] = useState(codeFromLink);
   const root = useRef<HTMLDivElement>(null);
 
@@ -99,12 +98,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
   const taken = new Set(room?.players.filter((p) => p.seat !== seat).map((p) => p.color));
   const playing = room?.phase === 'playing';
   const full = (room?.players.length ?? 0) >= MAX_PLAYERS;
-
-  const changeLook = (next: ChefLook): void => {
-    setOwnLook(next);
-    saveLook(next);
-    if (room) setLook(next);
-  };
 
   const share = async (): Promise<void> => {
     if (!room) return;
@@ -152,7 +145,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
                     Create
                   </Button>
                 </div>
-                <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
               </div>
               <div data-rise className="waves w-full max-w-xs text-sea" aria-hidden />
               <div data-rise className="flex w-full max-w-xs items-center gap-3">
@@ -229,7 +221,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
                 </div>
               ) : isHost ? (
                 <div data-rise className="flex items-center gap-5">
-                  <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
                   {/* The host picks the level on the map; the whole party then starts it together. */}
                   <IconButton icon="play" tone="primary" diameter={96} onClick={onPlay} aria-label="Pick a level" />
                 </div>
@@ -242,7 +233,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
                         {me?.ready ? 'Ready' : 'Ready?'}
                       </Button>
                     </div>
-                    <IconButton icon="chefHat" tone="navy" diameter={64} aria-label="Chef" onClick={() => setWardrobe(true)} />
                     {/* The guest sees the host's truck on the map and can suggest levels by tapping them. */}
                     <IconButton icon="map" tone="sea" diameter={64} aria-label="Map" onClick={onPlay} />
                   </div>
@@ -262,7 +252,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
           {error ? <Toast tone="red">{PARTY_ERROR_TEXT[error]}</Toast> : null}
         </div>
       </div>
-      {wardrobe && <SkinModal look={me ? { skin: me.skin, hat: me.hat } : look} seat={me?.color ?? color} onChange={changeLook} onClose={() => setWardrobe(false)} />}
     </div>
   );
 }
