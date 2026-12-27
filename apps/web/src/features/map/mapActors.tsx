@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { CHEF_COLORS } from '@loco/shared';
 import type { ChefColor } from '@loco/shared';
-import { cyl, dome, rbox, ring, sphere } from '../../rendering/models/build';
+import { cyl, rbox, ring, sphere } from '../../rendering/models/build';
+import { FoodTruck } from '../../rendering/models/foodTruck';
+import type { TruckDrive } from '../../rendering/models/foodTruck';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { Baker, bands } from './bake';
 import { DRAG_TAP_PX } from './mapCamera';
@@ -36,6 +38,9 @@ const PAD_HEIGHT = 0.28;
 const STARRED_SCALE_Y = 1.3;
 const STARS_PER_PAD = 3;
 const LOCK_Y = 0.95;
+/** The shared truck model is about 3 long; this shrinks it to the map's scale (about 1.2 long). */
+const TRUCK_SCALE = 0.4;
+
 /** How far behind its pad the truck parks along the road. */
 const TRAIL = 1.15;
 
@@ -134,41 +139,6 @@ function buildFlag(): THREE.BufferGeometry {
   b.add(cyl(0.03, 0.04, 1.3, 6), '#FFFFFF', { pos: [0, 0.65, 0] });
   b.add(sphere(0.07, 8, 6), '#FFC629', { pos: [0, 1.33, 0] });
   b.add(rbox(0.5, 0.3, 0.03, 0.01), bands('#FF3D5A', '#FFFFFF', 0.12, 'x'), { pos: [0.27, 1.12, 0] }, { sway: 0.16 });
-  return b.build();
-}
-
-/**
- * The food truck: red body, cream roof, striped awnings, big wheels, a burger on the roof.
- * Faces +z, the direction of travel once rotated to the road tangent.
- * @returns merged geometry, wheels on y = 0
- */
-function buildTruck(): THREE.BufferGeometry {
-  const b = new Baker();
-  // Box body with a lower stripe, cab at the front, windshield, roof slab.
-  b.add(rbox(0.66, 0.5, 1.0, 0.1), '#FF4D4D', { pos: [0, 0.4, -0.08] });
-  b.add(rbox(0.68, 0.1, 1.02, 0.04), '#FFC629', { pos: [0, 0.22, -0.08] });
-  b.add(rbox(0.6, 0.34, 0.34, 0.1), '#FF4D4D', { pos: [0, 0.32, 0.56] });
-  b.add(rbox(0.5, 0.17, 0.05, 0.03), '#BFEFFF', { pos: [0, 0.42, 0.7], rot: [-0.15, 0, 0] });
-  b.add(rbox(0.7, 0.06, 1.04, 0.03), '#FFF3DC', { pos: [0, 0.68, -0.08] });
-  b.add(rbox(0.5, 0.05, 0.12, 0.02), '#FFC629', { pos: [0, 0.2, 0.74] });
-  for (const side of [-1, 1]) {
-    // Serving hatch with a striped awning and a little counter.
-    b.add(rbox(0.04, 0.2, 0.5, 0.01), '#2B2250', { pos: [side * 0.335, 0.46, -0.16] });
-    b.add(rbox(0.16, 0.025, 0.56, 0.01), '#FFF3DC', { pos: [side * 0.38, 0.36, -0.16] });
-    b.add(rbox(0.26, 0.04, 0.62, 0.015), bands('#2EC5E6', '#FFFFFF', 0.1, 'z'), { pos: [side * 0.4, 0.62, -0.16], rot: [0, 0, side * 0.35] });
-    b.add(rbox(0.04, 0.05, 0.18, 0.01), '#FFF3DC', { pos: [side * 0.34, 0.38, -0.46] });
-    for (const z of [-0.4, 0.5]) {
-      b.add(cyl(0.17, 0.17, 0.13, 14), '#2B2250', { pos: [side * 0.3, 0.17, z], rot: [0, 0, Math.PI / 2] });
-      b.add(cyl(0.085, 0.085, 0.14, 10), '#FFC629', { pos: [side * 0.3, 0.17, z], rot: [0, 0, Math.PI / 2] });
-    }
-  }
-  // Roof burger sign.
-  b.add(dome(0.22, 12), '#F2A650', { pos: [0, 0.99, -0.08], scale: [1, 0.9, 1] });
-  b.add(cyl(0.23, 0.23, 0.05, 12), '#7A3E1D', { pos: [0, 0.96, -0.08] });
-  b.add(cyl(0.24, 0.24, 0.03, 12), '#5DD35A', { pos: [0, 0.925, -0.08] });
-  b.add(cyl(0.22, 0.2, 0.06, 12), '#F2A650', { pos: [0, 0.88, -0.08] });
-  for (const z of [-0.3, 0.14]) b.add(cyl(0.02, 0.02, 0.2, 5), '#FFFFFF', { pos: [0, 0.78, z] });
-  b.add(sphere(0.045, 6, 4), '#FFC629', { pos: [0.04, 1.14, -0.1] });
   return b.build();
 }
 
@@ -512,8 +482,9 @@ export function Truck({
   lift: (z: number) => number;
   onArrive: (at: number) => void;
 }) {
-  const geometry = useMemo(buildTruck, []);
-  const ref = useRef<THREE.Mesh>(null);
+  const ref = useRef<THREE.Group>(null);
+  // Read by the truck's light pool and exhaust puffs every frame, without re-rendering.
+  const drive: TruckDrive = useRef(false);
   const t = useRef(padT(at));
   const arrived = useRef<number | null>(null);
   const reduced = usePrefersReducedMotion();
@@ -534,6 +505,7 @@ export function Truck({
     // Clamp the frame time so a stalled tab does not teleport the truck across the map.
     const step = (TRUCK_PADS_PER_SEC / Math.max(1, SLOT_COUNT - 1)) * Math.min(delta, 0.1);
     const moving = Math.abs(diff) > 1e-4;
+    drive.current = moving;
     t.current = reduced || Math.abs(diff) <= step ? goal : t.current + Math.sign(diff) * step;
     curve.getPoint(t.current, p);
     // Tangent from the raw parameter matches getPoint; reverse it when driving back down.
@@ -559,7 +531,11 @@ export function Truck({
       onArrive(at);
     }
   });
-  return <mesh ref={ref} geometry={geometry} material={glossMat} scale={0.88} rotation-order="YXZ" raycast={() => null} />;
+  return (
+    <group ref={ref} scale={TRUCK_SCALE} rotation-order="YXZ">
+      <FoodTruck lite drive={drive} reduced={reduced} />
+    </group>
+  );
 }
 
 /** A guest's suggestion as the map draws it: which pad, and the seat colour that picks the pin's shape. */
