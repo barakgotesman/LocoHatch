@@ -10,6 +10,12 @@ export interface IngredientItem {
   perfect: boolean;
   /** True once it has been cut on a board. Only meaningful for ingredients with a ChopDef. */
   chopped: boolean;
+  /**
+   * Preparation steps finished so far. Present only on ingredients that declare `steps`
+   * (chains); single-step ingredients derive their progress from `cook` and `chopped`, so old
+   * states are unchanged.
+   */
+  stage?: number;
 }
 
 /** Anything a chef can hold or a counter can carry: a loose ingredient or a plate. */
@@ -22,6 +28,11 @@ export interface StationState {
   thing: Thing | null;
   /** Ticks of work on the current thing: time on the heat (grill) or time chopped (board). */
   progressTicks: number;
+  /**
+   * Machines only: ingredients loaded so far. The result appears in `thing` when the work is
+   * done. Absent on every other station, so old states are unchanged.
+   */
+  inputs?: IngredientItem[];
 }
 
 export type Action = { kind: 'station'; stationId: string } | { kind: 'move'; to: Vec; dash?: boolean };
@@ -105,6 +116,8 @@ export type GameEvent =
   | { type: 'burnt'; stationId: string }
   | { type: 'chopStarted'; chef: number; stationId: string }
   | { type: 'chopped'; stationId: string }
+  | { type: 'workStarted'; stationId: string }
+  | { type: 'workDone'; stationId: string }
   | { type: 'ticketNew'; ticketId: number }
   | { type: 'ticketExpired'; ticketId: number }
   | { type: 'levelEnd'; score: number; stars: number };

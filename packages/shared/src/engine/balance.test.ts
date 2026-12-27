@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL_LIST } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
-import { getIngredient } from '../content/ingredients.js';
+import { getIngredient, stepsOf } from '../content/ingredients.js';
+import { producerOf } from '../content/machines.js';
 import { approachTiles, findPath } from './grid.js';
 import { starsFor } from './results.js';
 import { playLevel } from './testing/bot.js';
@@ -9,15 +10,22 @@ import { playLevel } from './testing/bot.js';
 const SEEDS = [1, 2, 3, 4, 5];
 
 describe.each(LEVEL_LIST.map((l) => [l.id, l] as const))('level %s', (_id, level) => {
-  it('has every ordered ingredient in a crate and a station to prepare it', () => {
+  it('has every ordered ingredient in a crate (or made by a machine) and a station to prepare it', () => {
     const kinds = new Set(level.stations.map((s) => s.kind));
-    for (const recipeId of level.recipes) {
-      for (const id of getRecipe(recipeId).items) {
-        expect(level.stations.some((s) => s.kind === 'crate' && s.ingredient === id), `crate for ${id}`).toBe(true);
-        const def = getIngredient(id);
-        if (def.cook) expect(kinds.has(def.cook.station), `heat for ${id}`).toBe(true);
-        if (def.chop) expect(kinds.has('board'), `board for ${id}`).toBe(true);
+    /** An ingredient is available when something hands it out or a machine in the level makes it from available parts. */
+    const available = (id: string): boolean => {
+      const prod = producerOf(id);
+      const supplied = prod
+        ? kinds.has(prod.machine.kind) && prod.recipe.inputs.every(available)
+        : level.stations.some((s) => (s.kind === 'crate' || s.kind === 'sauce') && s.ingredient === id);
+      for (const step of stepsOf(getIngredient(id))) {
+        if (step.kind === 'cook') expect(kinds.has(step.station), `heat for ${id}`).toBe(true);
+        else expect(kinds.has('board'), `board for ${id}`).toBe(true);
       }
+      return supplied;
+    };
+    for (const recipeId of level.recipes) {
+      for (const id of getRecipe(recipeId).items) expect(available(id), `supply for ${id}`).toBe(true);
     }
     for (const kind of ['plateRack', 'hatch', 'trash'] as const) expect(kinds.has(kind)).toBe(true);
   });

@@ -1,9 +1,9 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import './threeConsole';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getLevelEnv, isWalkable } from '@loco/shared';
+import { getLevelEnv, isMachineKind, isWalkable } from '@loco/shared';
 import type { LevelDef, StationDef } from '@loco/shared';
 import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
@@ -20,13 +20,13 @@ import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
 import { ChefRig } from './ChefRig';
 import { customerGeometry } from './models/characters';
-import { CrateContents } from './models/food';
+import { AllCrateContents } from './models/food';
 import { Lighting } from './models/lighting';
 import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
-import { ChopBar, CookBar } from './Things';
+import { ChopBar, CookBar, IngredientMesh, WorkBar } from './Things';
 
 const HOLD_MS = 450;
 /**
@@ -151,11 +151,23 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
         }}
       />
       <group position={[0, height + 0.03, 0]} raycast={() => null}>
-        {def.kind === STATION.crate && def.ingredient && <CrateContents ingredient={def.ingredient} />}
         {st?.thing && <StationItem host={host} def={def} thing={st.thing} />}
       </group>
       {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
         <CookBar itemId={st.thing.item.id} ticks={st.progressTicks} />
+      )}
+      {isMachineKind(def.kind) && st && !st.thing && st.inputs && st.inputs.length > 0 && (
+        <>
+          {/* Loaded ingredients sit small on the machine so a half-loaded blender or tap can be read. */}
+          <group position={[0, stationTop(def.kind) + 0.03, 0.26]} scale={0.55} raycast={() => null}>
+            {st.inputs.map((item, i) => (
+              <group key={i} position={[(i - (st.inputs!.length - 1) / 2) * 0.4, 0, 0]}>
+                <IngredientMesh item={item} y={0} />
+              </group>
+            ))}
+          </group>
+          <WorkBar kind={def.kind} inputs={st.inputs} ticks={st.progressTicks} />
+        </>
       )}
       {def.kind === STATION.board && st?.thing?.kind === THING.ingredient && !st.thing.item.chopped && (
         <ChopBar itemId={st.thing.item.id} ticks={st.progressTicks} />
@@ -171,8 +183,10 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
  */
 function Stations({ host, onTap }: { host: GameHost; onTap: (def: StationDef) => void }) {
   useHud((s) => s.tick);
+  const crates = useMemo(() => host.level.stations.filter((def) => def.kind === STATION.crate), [host.level]);
   return (
     <>
+      <AllCrateContents crates={crates} top={stationTop(STATION.crate)} />
       {host.level.stations.map((def) => (
         <Station key={def.id} def={def} host={host} onTap={onTap} />
       ))}

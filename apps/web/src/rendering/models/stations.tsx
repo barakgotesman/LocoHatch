@@ -31,6 +31,10 @@ const TOPS: Record<StationKind, number> = {
   [STATION.hatch]: 0.62,
   [STATION.trash]: 0.7,
   [STATION.fryer]: 0.62,
+  [STATION.toaster]: 0.62,
+  [STATION.sauce]: 0.55,
+  [STATION.tap]: 0.55,
+  [STATION.blender]: 0.55,
 };
 
 /**
@@ -200,6 +204,72 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     rivets(b.steel, 0.485, 0.465, [-0.4, -0.2, 0, 0.2, 0.4]);
     const heat = new ModelBuilder().add(rbox(0.66, 0.02, 0.66, 0.008), '#FFFFFF', { pos: [0, 0.565, 0] }).build();
     return { geometry: heat, kind: HEAT.oil };
+  },
+
+  [STATION.toaster]: (b, t) => {
+    // A sandwich press: a warm orange body with a glowing plate, its lid propped open at the back.
+    b.matte.add(rbox(0.92, 0.52, 0.92, 0.05), '#E07B39', { pos: [0, 0.26, 0] });
+    b.matte.add(rbox(0.94, 0.06, 0.94, 0.03), t.steelDark, { pos: [0, 0.4, 0] });
+    b.steel.add(rbox(0.98, 0.07, 0.98, 0.025), t.steel, { pos: [0, 0.535, 0] });
+    b.matte.add(rbox(0.86, 0.07, 0.04, 0.015), t.steelDark, { pos: [0, 0.045, 0.45] });
+    // Two slot ridges on the plate and the lid standing open behind it.
+    for (const x of [-0.18, 0.18]) b.matte.add(rbox(0.05, 0.04, 0.7, 0.012), '#22252C', { pos: [x, 0.6, 0] });
+    b.steel.add(rbox(0.9, 0.3, 0.06, 0.02), t.steel, { pos: [0, 0.78, -0.42], rot: [0.22, 0, 0] });
+    b.matte.add(rbox(0.7, 0.2, 0.02, 0.01), t.steelDark, { pos: [0, 0.78, -0.38], rot: [0.22, 0, 0] });
+    for (const x of [-0.44, 0.44]) b.steel.add(rbox(0.05, 0.1, 0.1, 0.015), '#D8DEE8', { pos: [x, 0.64, -0.4] });
+    // Lever knob, dial and pilot lamps on the front.
+    b.matte.add(cyl(0.05, 0.055, 0.05, 10), STATION_COLOR.knob, { pos: [-0.22, 0.3, 0.49], rot: [Math.PI / 2, 0, 0] });
+    b.matte.add(cyl(0.045, 0.05, 0.05, 10), '#FFFFFF', { pos: [0.05, 0.3, 0.49], rot: [Math.PI / 2, 0, 0] });
+    b.lamp.add(sphere(0.03, 8, 6), '#FFB02E', { pos: [0.28, 0.3, 0.485] });
+    rivets(b.steel, 0.42, 0.475, [-0.36, -0.12, 0.12, 0.36]);
+    const heat = new ModelBuilder().add(rbox(0.7, 0.02, 0.66, 0.008), '#FFFFFF', { pos: [0, 0.578, 0] }).build();
+    return { geometry: heat, kind: HEAT.grill };
+  },
+
+  [STATION.sauce]: (b, t) => {
+    cabinet(b, t, TOPS[STATION.sauce]);
+    // A bar of squeeze bottles standing on the counter's back edge, with a drip tray in front.
+    const bottles = [['#E2362B', -0.28], ['#F2B92E', 0], ['#4FA844', 0.28]] as const;
+    for (const [color, x] of bottles) {
+      b.matte.add(cyl(0.1, 0.12, 0.3, 10), color, { pos: [x, 0.7, -0.26] });
+      b.matte.add(cyl(0.035, 0.1, 0.08, 10), '#FFFFFF', { pos: [x, 0.89, -0.26] });
+      b.matte.add(cyl(0.012, 0.025, 0.07, 6), '#FFFFFF', { pos: [x, 0.95, -0.26] });
+      b.matte.add(rbox(0.12, 0.08, 0.012, 0.004), '#FFFFFF', { pos: [x, 0.7, -0.14] });
+    }
+    b.steel.add(rbox(0.86, 0.025, 0.14, 0.01), t.steelDark, { pos: [0, 0.57, -0.26] });
+    b.steel.add(rbox(0.5, 0.02, 0.16, 0.008), t.steel, { pos: [0, 0.565, 0.28] });
+  },
+
+  [STATION.tap]: (b, t) => {
+    cabinet(b, t, TOPS[STATION.tap]);
+    // A drinks tower at the back: steel column, a lemonade tank on top and a spout over the cup.
+    b.steel.add(rbox(0.7, 0.5, 0.22, 0.04), t.steel, { pos: [0, 0.8, -0.32] });
+    b.matte.add(cyl(0.2, 0.2, 0.3, 14), '#FFE14D', { pos: [0, 1.2, -0.32] });
+    b.matte.add(cyl(0.21, 0.21, 0.04, 14), '#FFFFFF', { pos: [0, 1.37, -0.32] });
+    b.matte.add(rbox(0.5, 0.16, 0.03, 0.012), '#FFFFFF', { pos: [0, 0.82, -0.2] });
+    b.matte.add(rbox(0.4, 0.07, 0.032, 0.012), '#4FB3E8', { pos: [0, 0.82, -0.19] });
+    b.steel.add(cyl(0.04, 0.04, 0.3, 8), '#D8DEE8', { pos: [0, 0.74, -0.12], rot: [Math.PI / 2, 0, 0] });
+    b.steel.add(cyl(0.03, 0.03, 0.08, 8), '#D8DEE8', { pos: [0, 0.7, 0.02] });
+    for (const [x, c] of [[-0.2, '#E8432E'], [0.2, '#4FA844']] as const) {
+      b.matte.add(cyl(0.025, 0.025, 0.12, 8), c, { pos: [x, 0.95, -0.2] });
+      b.matte.add(sphere(0.045, 8, 6), c, { pos: [x, 1.02, -0.2] });
+    }
+    // A lemon on the shelf and a grated drip tray in front of the cup spot.
+    b.matte.add(sphere(0.07, 8, 6), '#FFE14D', { pos: [0.3, 1.0, 0.0], scale: [1.3, 1, 1] });
+    b.steel.add(rbox(0.5, 0.02, 0.2, 0.008), t.steelDark, { pos: [0, 0.565, 0.28] });
+  },
+
+  [STATION.blender]: (b, t) => {
+    cabinet(b, t, TOPS[STATION.blender]);
+    // A motor base with a dial, a tall jug and a lid, set towards the back so shakes fit in front.
+    b.matte.add(rbox(0.5, 0.2, 0.42, 0.05), '#E8432E', { pos: [0, 0.65, -0.24] });
+    b.matte.add(cyl(0.045, 0.05, 0.04, 10), '#FFFFFF', { pos: [0, 0.65, -0.02], rot: [Math.PI / 2, 0, 0] });
+    b.lamp.add(sphere(0.022, 8, 6), '#7CFF8A', { pos: [0.15, 0.68, -0.02] });
+    b.steel.add(cyl(0.2, 0.15, 0.5, 12), '#DDF1FA', { pos: [0, 1.0, -0.24] });
+    b.matte.add(cyl(0.14, 0.14, 0.04, 12), '#FFFFFF', { pos: [0, 1.0, -0.24] });
+    b.matte.add(cyl(0.2, 0.2, 0.06, 12), '#E8432E', { pos: [0, 1.28, -0.24] });
+    b.matte.add(sphere(0.045, 8, 6), '#FFFFFF', { pos: [0, 1.34, -0.24] });
+    b.steel.add(rbox(0.04, 0.3, 0.05, 0.015), '#D8DEE8', { pos: [0.24, 1.0, -0.24] });
   },
 
   [STATION.crate]: (b, t) => {

@@ -14,18 +14,22 @@ export const STATION = {
   grill: 'grill',
   board: 'board',
   fryer: 'fryer',
+  toaster: 'toaster',
+  sauce: 'sauce',
+  tap: 'tap',
+  blender: 'blender',
   plateRack: 'plateRack',
   hatch: 'hatch',
   trash: 'trash',
 } as const satisfies Record<StationKind, StationKind>;
 
 /** Stations that cook food unattended (they get heat glow, steam and a cook bar). */
-const HEAT_STATIONS: ReadonlySet<string> = new Set<HeatStationKind>([STATION.grill, STATION.fryer]);
+const HEAT_STATIONS: ReadonlySet<string> = new Set<HeatStationKind>([STATION.grill, STATION.fryer, STATION.toaster]);
 
 /**
  * Whether a station kind cooks on its own.
  * @param kind - station kind
- * @returns true for grills and fryers
+ * @returns true for grills, fryers and toasters
  */
 export function isHeatStation(kind: string): kind is HeatStationKind {
   return HEAT_STATIONS.has(kind);
@@ -45,6 +49,18 @@ export const INGREDIENT = {
   tomato: 'tomato',
   cheese: 'cheese',
   fries: 'fries',
+  onion: 'onion',
+  steak: 'steak',
+  toastedBun: 'toastedBun',
+  sauce: 'sauce',
+  cup: 'cup',
+  lemon: 'lemon',
+  lemonade: 'lemonade',
+  iceCream: 'iceCream',
+  strawberry: 'strawberry',
+  chocolate: 'chocolate',
+  strawberryShake: 'strawberryShake',
+  chocolateShake: 'chocolateShake',
 } as const;
 
 export type IngredientId = (typeof INGREDIENT)[keyof typeof INGREDIENT];

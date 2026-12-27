@@ -1,4 +1,5 @@
-import { getLevel } from '../../content/levels.js';
+import { LEVELS, getLevel } from '../../content/levels.js';
+import type { LevelDef } from '../../content/types.js';
 import { TICKS_PER_SEC } from '../constants.js';
 import { step } from '../step.js';
 import type { Command, GameEvent, GameState } from '../types.js';
@@ -58,4 +59,15 @@ export function withTicket(state: GameState, recipeId = 'burger'): GameState {
   s.tickets.push({ id: s.nextTicketId++, recipeId, patienceTicks, remainingTicks: patienceTicks });
   s.nextSpawnTick = 1e9;
   return s;
+}
+
+/**
+ * Make a hand-built level available to `getLevel` for one test file. Test levels use ids that
+ * are not in LEVEL_LIST, so they never join the campaign or the balance suite.
+ * @param def - the level
+ * @returns the same level, for chaining
+ */
+export function registerTestLevel(def: LevelDef): LevelDef {
+  LEVELS[def.id] = def;
+  return def;
 }

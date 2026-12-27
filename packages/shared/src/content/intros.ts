@@ -140,4 +140,85 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'fryer', item: 'fries', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // Same knife work as lettuce, one more thing to cut.
+    id: 'onion',
+    teaches: [{ kind: 'ingredient', id: 'onion' }],
+    steps: [
+      { station: 'crate', item: 'onion', action: 'tap' },
+      { station: 'board', holding: 'onion', action: 'tap' },
+      { station: 'board', item: 'onion', action: 'chop' },
+      { station: 'board', item: 'onion', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // A dispenser: no timer, tap it with a plate in hand and the sauce lands on the plate.
+    id: 'sauce',
+    teaches: [
+      { kind: 'station', id: 'sauce' },
+      { kind: 'ingredient', id: 'sauce' },
+    ],
+    steps: [
+      { station: 'sauce', item: 'sauce', action: 'tap' },
+      { station: 'counter', item: 'plate', holding: 'sauce', action: 'tap' },
+    ],
+  },
+  {
+    // The tap combines a cup and a cut lemon; the chef stays while it pours, then plates the drink.
+    id: 'tap',
+    teaches: [
+      { kind: 'station', id: 'tap' },
+      { kind: 'ingredient', id: 'lemonade' },
+      { kind: 'ingredient', id: 'cup' },
+      { kind: 'ingredient', id: 'lemon' },
+    ],
+    steps: [
+      { station: 'crate', item: 'cup', action: 'tap' },
+      { station: 'tap', holding: 'cup', action: 'tap' },
+      { station: 'tap', item: 'lemonade', action: 'wait' },
+      { station: 'tap', item: 'lemonade', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // The toaster is a third heat timer: short, and it burns soon after.
+    id: 'toaster',
+    teaches: [
+      { kind: 'station', id: 'toaster' },
+      { kind: 'ingredient', id: 'toastedBun' },
+    ],
+    steps: [
+      { station: 'crate', item: 'toastedBun', action: 'tap' },
+      { station: 'toaster', holding: 'toastedBun', action: 'tap' },
+      { station: 'toaster', item: 'toastedBun', action: 'wait' },
+      { station: 'toaster', item: 'toastedBun', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    id: 'steak',
+    teaches: [{ kind: 'ingredient', id: 'steak' }],
+    steps: [
+      { station: 'crate', item: 'steak', action: 'tap' },
+      { station: 'grill', holding: 'steak', action: 'tap' },
+      { station: 'grill', item: 'steak', action: 'wait' },
+      { station: 'grill', item: 'steak', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // The blender runs by itself once loaded, so the chef can leave it and come back.
+    id: 'blender',
+    teaches: [
+      { kind: 'station', id: 'blender' },
+      { kind: 'ingredient', id: 'strawberryShake' },
+      { kind: 'ingredient', id: 'chocolateShake' },
+      { kind: 'ingredient', id: 'iceCream' },
+      { kind: 'ingredient', id: 'strawberry' },
+      { kind: 'ingredient', id: 'chocolate' },
+    ],
+    steps: [
+      { station: 'crate', item: 'iceCream', action: 'tap' },
+      { station: 'blender', holding: 'iceCream', action: 'tap' },
+      { station: 'blender', item: 'strawberryShake', action: 'wait' },
+      { station: 'blender', item: 'strawberryShake', holding: 'plate', action: 'tap' },
+    ],
+  },
 ];

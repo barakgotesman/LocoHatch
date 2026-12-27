@@ -176,6 +176,14 @@ export function eventFeedback(event: GameEvent): void {
     case 'chopStarted':
       sfx('chop_start');
       return;
+    case 'workStarted':
+      // Machines (tap, blender) reuse the knife-start and ready sounds until they get their own.
+      sfx('chop_start');
+      return;
+    case 'workDone':
+      sfx('cooked');
+      haptic(12);
+      return;
     case 'chopped':
       sfx('chopped');
       haptic(10);

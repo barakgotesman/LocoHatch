@@ -11,7 +11,7 @@
 | 2 | Engine for levels 1-4 | Done: chopping, cheeseburger variants, fryer, dash, scoring, bot-based balance tests, per-level intro tutorials. See `docs/decisions/0002-m2-engine-rules.md`. |
 | 3 | Co-op (2 players) | Built and wired: protocol, rooms, server game loop, party flow (Together holds the party, host picks the level on the map), remote host. Proven with two simulated phones in a browser test. **Not yet tried on two real phones.** |
 | 4 | Art and audio pass | Merged: rich 3D map with clouds and unlock reveal, redesigned kitchen, UI kit, original music and 29 sound effects, a 3D title screen over the poster (3D logo and truck, wide-window layout), 9 chef skins with hat colours, living chefs (moving eyes, idle acts, reactions; see `docs/decisions/0004-chef-animation-layers.md`), per-level environments and layouts for levels 1-4 (`docs/decisions/0003-level-environments-and-layouts.md`), Settings, How to play, Terms and Privacy drafts. **Not yet judged on a real phone.** |
-| 5 | Levels 5-12, Chill mode, upgrades | Not started. |
+| 5 | Levels 5-12, Chill mode, upgrades | Started: multi-step engine (chains, combine machines, toaster, sauce), levels 5-6, difficulty table. Plan for 7-12 and the per-level playbook: `docs/decisions/0009-multi-step-recipes-and-level-plan.md`, `docs/level-design-playbook.md`. |
 | 6 | Polish, onboarding, 3-4 player playtest | Not started. |
 
 ## Next: stabilise (first)
@@ -37,8 +37,8 @@ Each mid-campaign system is switched on by level data, never by checking a level
 
 | Level | New element | Engine work |
 |---|---|---|
-| 5 | Drink tap, lemonade | Two-item tickets |
-| 6 | Blender, shakes | Combining ingredients |
+| 5 | Drink tap, lemonade | Built (combine machines; two things on one plate) |
+| 6 | Blender, shakes, toaster, steak, salad | Built (unattended machine) |
 | 7 | Sink | Dirty plates return and must be washed |
 | 8 | Generator and fuse box | Power system (a level flag), power meter |
 | 9 | Tacos, tortilla press, sauces | New assembly order |

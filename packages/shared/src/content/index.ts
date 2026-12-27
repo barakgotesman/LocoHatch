@@ -6,3 +6,5 @@ export * from './envs.js';
 export * from './scoring.js';
 export * from './intro.js';
 export * from './skins.js';
+export * from './machines.js';
+export * from './difficulty.js';

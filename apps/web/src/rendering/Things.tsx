@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import * as THREE from 'three';
-import { getIngredient, TICKS_PER_SEC } from '@loco/shared';
-import type { Thing } from '@loco/shared';
+import { cookOf, getIngredient, stepsOf, MACHINES, matchesInputs, TICKS_PER_SEC } from '@loco/shared';
+import type { IngredientItem, MachineStationKind, Thing } from '@loco/shared';
 import { THING } from './ids';
 import { FoodMesh, PlateMesh, foodHeight } from './models/food';
 import { usePrefersReducedMotion } from './motion';
@@ -129,7 +129,7 @@ function ReadyMarker({ late }: { late: boolean }) {
  * @param props.ticks - ticks it has been cooking
  */
 export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
-  const cook = getIngredient(itemId).cook;
+  const cook = cookOf(getIngredient(itemId));
   if (!cook) return null;
   const total = cook.burnSec * TICKS_PER_SEC;
   const done = cook.cookSec * TICKS_PER_SEC;
@@ -151,7 +151,21 @@ export function CookBar({ itemId, ticks }: { itemId: string; ticks: number }) {
  * @param props.ticks - ticks chopped so far
  */
 export function ChopBar({ itemId, ticks }: { itemId: string; ticks: number }) {
-  const chop = getIngredient(itemId).chop;
-  if (!chop) return null;
+  const chop = stepsOf(getIngredient(itemId)).find((s) => s.kind === 'chop');
+  if (chop?.kind !== 'chop') return null;
   return <Bar frac={ticks / (chop.chopSec * TICKS_PER_SEC)} fill={BAR_COLORS.chop} ticks={[1]} />;
+}
+
+/**
+ * Work progress above a combine machine once it is fully loaded: the same bar a cut uses, since
+ * both are "a chef or a motor is busy until the end tick".
+ * @param props.kind - machine station kind
+ * @param props.inputs - ingredients loaded into it
+ * @param props.ticks - ticks of work so far
+ */
+export function WorkBar({ kind, inputs, ticks }: { kind: MachineStationKind; inputs: readonly IngredientItem[]; ticks: number }) {
+  const ids = inputs.map((i) => i.id);
+  const recipe = MACHINES[kind].recipes.find((r) => matchesInputs(ids, r));
+  if (!recipe) return null;
+  return <Bar frac={ticks / (recipe.workSec * TICKS_PER_SEC)} fill={BAR_COLORS.chop} ticks={[1]} />;
 }

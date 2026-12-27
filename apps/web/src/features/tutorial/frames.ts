@@ -72,7 +72,7 @@ function load(token: string): Load {
 export function frameFor(step: IntroStep): Frame {
   const { station, item, holding, action } = step;
   const base = { station, action };
-  const heated = station === 'grill' || station === 'fryer';
+  const heated = station === 'grill' || station === 'fryer' || station === 'toaster';
 
   if (action === 'wait' && item) {
     return { ...base, before: { on: food(item), hand: null }, after: { on: food(item, 'cooked'), hand: null } };
@@ -98,9 +98,10 @@ export function frameFor(step: IntroStep): Frame {
     return { ...base, before: { on: null, hand: carried }, after: { on: station === 'trash' ? null : carried, hand: null } };
   }
   // Empty hands: take. A crate or plate rack never runs out, so the station keeps its look.
-  const endless = station === 'crate' || station === 'plateRack';
+  const dispenser = station === 'crate' || station === 'sauce';
+  const endless = dispenser || station === 'plateRack';
   const thing = item ? load(item) : station === 'plateRack' ? plated([]) : null;
-  const shown = station === 'crate' && item ? food(item) : endless ? null : thing;
+  const shown = dispenser && item ? food(item) : endless ? null : thing;
   return { ...base, before: { on: shown, hand: null }, after: { on: endless ? shown : null, hand: thing } };
 }
 

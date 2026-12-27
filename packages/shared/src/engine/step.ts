@@ -1,10 +1,13 @@
-import { getIngredient } from '../content/ingredients.js';
+import { cookOf, getIngredient } from '../content/ingredients.js';
 import { getLevel } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
 import { SCORING } from '../content/scoring.js';
-import type { HeatStationKind, LevelDef, StationDef, StationKind } from '../content/types.js';
+import { MACHINES, isMachineKind, isSubMultiset, matchesInputs } from '../content/machines.js';
+import type { MachineRecipe } from '../content/machines.js';
+import type { HeatStationKind, LevelDef, MachineStationKind, StationDef, StationKind } from '../content/types.js';
 import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
+import { completeStep, isReady, nextStep } from './prep.js';
 import { nextFloat, nextInt } from './rng.js';
 import { starsFor } from './results.js';
 import type {
@@ -44,6 +47,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   for (const command of commands) applyCommand(s, level, command, events);
   for (const chef of s.chefs) updateChef(s, level, chef, events);
   updateHeat(s, level, events);
+  updateMachines(s, level, events);
   updateTickets(s, level, events);
 
   s.tick += 1;
@@ -191,25 +195,21 @@ function startDash(chef: ChefState, action: Extract<Action, { kind: 'move' }>, e
 }
 
 /**
- * Whether an ingredient may go on a plate: chopped if it needs chopping, cooked if it needs
- * cooking, never burnt.
+ * Whether an ingredient may go on a plate: every preparation step done, never burnt.
  * @param item - the ingredient
  * @returns true if plateable
  */
 function isPlateable(item: IngredientItem): boolean {
-  if (item.cook === 'burnt') return false;
-  const def = getIngredient(item.id);
-  if (def.chop && !item.chopped) return false;
-  return def.cook ? item.cook === 'cooked' : true;
+  return isReady(item);
 }
 
 /**
- * Whether an ingredient still has to be cut on a board.
+ * Whether an ingredient's next preparation step is cutting it on a board.
  * @param item - the ingredient
- * @returns true if it needs chopping and is not chopped yet
+ * @returns true if it still has to be chopped
  */
 function needsChop(item: IngredientItem): boolean {
-  return Boolean(getIngredient(item.id).chop) && !item.chopped;
+  return nextStep(item)?.kind === 'chop';
 }
 
 /**
@@ -225,6 +225,8 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
   if (!st) return true;
   // A board can keep the chef busy; every other station acts once.
   if (def.kind === 'board') return interactBoard(chef, def, st, events);
+  // Machines can keep the chef at work too (attended ones).
+  if (isMachineKind(def.kind)) return interactMachine(chef, def, st, events);
   interactOnce(s, chef, def, st, events);
   return true;
 }
@@ -243,7 +245,8 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
   };
 
   switch (def.kind) {
-    case 'crate': {
+    case 'crate':
+    case 'sauce': {
       const item: IngredientItem = { id: def.ingredient ?? '', cook: 'raw', perfect: false, chopped: false };
       if (!chef.held) {
         chef.held = { kind: 'ingredient', item };
@@ -261,6 +264,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       return interactCounter(chef, def, st, events, block);
     case 'grill':
     case 'fryer':
+    case 'toaster':
       return interactHeat(chef, def, st, events, block);
     case 'plateRack':
       if (chef.held) return block('handsFull');
@@ -283,7 +287,9 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       return;
     }
     case 'board':
-      // Handled by interactBoard; listed so the switch stays exhaustive.
+    case 'tap':
+    case 'blender':
+      // Handled by interactBoard / interactMachine; listed so the switch stays exhaustive.
       return;
   }
 }
@@ -325,6 +331,7 @@ function interactBoard(chef: ChefState, def: StationDef, st: StationState, event
     st.progressTicks += 1;
     if (st.progressTicks < chopTicks) return false;
     there.item.chopped = true;
+    completeStep(there.item);
     events.push({ type: 'chopped', stationId: def.id });
     return true;
   }
@@ -337,7 +344,8 @@ function interactBoard(chef: ChefState, def: StationDef, st: StationState, event
     return true;
   }
   if (held.kind === 'plate') {
-    if (held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    // A chain may still need heat after the knife work: it cannot be plated half-prepared.
+    if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
     held.items.push(there.item);
     st.thing = null;
     st.progressTicks = 0;
@@ -395,12 +403,118 @@ function interactCounter(
 }
 
 /**
+ * Combine station (tap, blender...): load ingredients one tap at a time; once they match a recipe
+ * the work starts. Attended machines only progress while the chef stands there, exactly like the
+ * board (walking away pauses, tapping again resumes); unattended ones run on their own in
+ * updateMachines. The result waits in the station until a chef takes it or plates it. An
+ * empty-handed tap on a half-loaded machine takes the last input back, so a wrong item is never
+ * stuck inside.
+ * @param chef - the acting chef
+ * @param def - the machine station
+ * @param st - its runtime state
+ * @param events - event sink
+ * @returns true when the action is over, false while an attended machine is still working
+ */
+function interactMachine(chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
+  const machine = MACHINES[def.kind as MachineStationKind];
+  const block = (reason: BlockReason): boolean => {
+    events.push({ type: 'blocked', chef: chef.id, reason });
+    return true;
+  };
+  const inputs = (st.inputs ??= []);
+  const held = chef.held;
+  const there = st.thing;
+
+  if (there) {
+    if (there.kind !== 'ingredient') return true;
+    if (!held) {
+      chef.held = there;
+      st.thing = null;
+      events.push({ type: 'took', chef: chef.id, stationId: def.id });
+      return true;
+    }
+    if (held.kind === 'plate') {
+      if (held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+      held.items.push(there.item);
+      st.thing = null;
+      events.push({ type: 'plated', chef: chef.id, stationId: def.id });
+      return true;
+    }
+    return block('handsFull');
+  }
+
+  const ids = inputs.map((i) => i.id);
+  const running = machine.recipes.find((r) => matchesInputs(ids, r));
+  if (running) {
+    if (!machine.attended) return true;
+    if (held) return block('handsFull');
+    st.progressTicks += 1;
+    if (st.progressTicks < Math.round(running.workSec * TICKS_PER_SEC)) return false;
+    finishMachine(st, running, def.id, events);
+    return true;
+  }
+
+  if (!held) {
+    const back = inputs.pop();
+    if (!back) return block('handsEmpty');
+    chef.held = { kind: 'ingredient', item: back };
+    events.push({ type: 'took', chef: chef.id, stationId: def.id });
+    return true;
+  }
+  if (held.kind !== 'ingredient' || !isReady(held.item)) return block('invalid');
+  const next = [...ids, held.item.id];
+  if (!machine.recipes.some((r) => isSubMultiset(next, r.inputs))) return block('invalid');
+  inputs.push(held.item);
+  chef.held = null;
+  events.push({ type: 'placed', chef: chef.id, stationId: def.id });
+  if (!machine.recipes.some((r) => matchesInputs(next, r))) return true;
+  st.progressTicks = 0;
+  events.push({ type: 'workStarted', stationId: def.id });
+  return !machine.attended;
+}
+
+/**
+ * Replace a machine's inputs with its product.
+ * @param st - the machine's runtime state
+ * @param recipe - what it just made
+ * @param stationId - the machine
+ * @param events - event sink
+ */
+function finishMachine(st: StationState, recipe: MachineRecipe, stationId: string, events: GameEvent[]): void {
+  st.thing = { kind: 'ingredient', item: { id: recipe.output, cook: 'raw', perfect: false, chopped: false } };
+  st.inputs = [];
+  st.progressTicks = 0;
+  events.push({ type: 'workDone', stationId });
+}
+
+/**
+ * Run every unattended machine that is fully loaded. Attended machines are advanced by the chef
+ * standing at them (see interactMachine).
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param events - event sink
+ */
+function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): void {
+  for (const def of level.stations) {
+    if (!isMachineKind(def.kind)) continue;
+    const machine = MACHINES[def.kind];
+    const st = s.stations[def.id];
+    if (machine.attended || !st || st.thing || !st.inputs) continue;
+    const ids = st.inputs.map((i) => i.id);
+    const running = machine.recipes.find((r) => matchesInputs(ids, r));
+    if (!running) continue;
+    st.progressTicks += 1;
+    if (st.progressTicks >= Math.round(running.workSec * TICKS_PER_SEC)) finishMachine(st, running, def.id, events);
+  }
+}
+
+/**
  * Whether a station kind cooks food unattended.
  * @param kind - station kind
- * @returns true for grills and fryers
+ * @returns true for grills, fryers and toasters
  */
 function isHeat(kind: StationKind): kind is HeatStationKind {
-  return kind === 'grill' || kind === 'fryer';
+  return kind === 'grill' || kind === 'fryer' || kind === 'toaster';
 }
 
 /**
@@ -424,7 +538,8 @@ function interactHeat(
   if (!there) {
     if (!held) return block('handsEmpty');
     // Patties go on the grill, fries in the fryer; anything else is refused.
-    if (held.kind !== 'ingredient' || getIngredient(held.item.id).cook?.station !== def.kind || held.item.cook !== 'raw') {
+    const next = held.kind === 'ingredient' ? nextStep(held.item) : null;
+    if (held.kind !== 'ingredient' || next?.kind !== 'cook' || next.station !== def.kind || held.item.cook !== 'raw') {
       return block('invalid');
     }
     st.thing = held;
@@ -459,7 +574,7 @@ function interactHeat(
  * @returns true if inside the window
  */
 function isPerfect(item: IngredientItem, cookTicks: number): boolean {
-  const cook = getIngredient(item.id).cook;
+  const cook = cookOf(getIngredient(item.id));
   if (!cook || item.cook !== 'cooked') return false;
   const doneAt = Math.round(cook.cookSec * TICKS_PER_SEC);
   return cookTicks >= doneAt && cookTicks < doneAt + Math.round(cook.perfectSec * TICKS_PER_SEC);
@@ -477,11 +592,12 @@ function updateHeat(s: GameState, level: LevelDef, events: GameEvent[]): void {
     if (!isHeat(def.kind)) continue;
     const st = s.stations[def.id];
     if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
-    const cook = getIngredient(st.thing.item.id).cook;
+    const cook = cookOf(getIngredient(st.thing.item.id));
     if (!cook) continue;
     st.progressTicks += 1;
     if (st.progressTicks === Math.round(cook.cookSec * TICKS_PER_SEC)) {
       st.thing.item.cook = 'cooked';
+      completeStep(st.thing.item);
       events.push({ type: 'cooked', stationId: def.id });
     } else if (st.progressTicks === Math.round(cook.burnSec * TICKS_PER_SEC)) {
       st.thing.item.cook = 'burnt';

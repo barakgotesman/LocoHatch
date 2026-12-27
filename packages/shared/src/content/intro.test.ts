@@ -6,7 +6,20 @@ import { LEVEL_ORDER } from './levels.js';
 import { RECIPES } from './recipes.js';
 import type { StationKind } from './types.js';
 
-const STATION_KINDS: readonly StationKind[] = ['crate', 'counter', 'grill', 'fryer', 'board', 'plateRack', 'hatch', 'trash'];
+const STATION_KINDS: readonly StationKind[] = [
+  'crate',
+  'sauce',
+  'counter',
+  'grill',
+  'fryer',
+  'toaster',
+  'tap',
+  'blender',
+  'board',
+  'plateRack',
+  'hatch',
+  'trash',
+];
 
 /**
  * New elements of a level as sorted keys, so assertions ignore order.
@@ -46,6 +59,41 @@ describe('newInLevel', () => {
 
   it('level 4 introduces the fryer and fries', () => {
     expect(newKeys('4')).toEqual(['recipe:fries', 'ingredient:fries', 'station:fryer'].sort());
+  });
+});
+
+describe('levels 5 and 6', () => {
+  it('level 5 introduces the tap, sauce, onion and lemonade dishes', () => {
+    expect(newKeys('5')).toEqual(
+      [
+        'recipe:onionBurger',
+        'recipe:specialBurger',
+        'recipe:lemonade',
+        'recipe:burgerAndLemonade',
+        'ingredient:onion',
+        'ingredient:sauce',
+        'ingredient:lemonade',
+        'station:sauce',
+        'station:tap',
+      ].sort(),
+    );
+  });
+
+  it('level 6 introduces the toaster, blender, steak, salad and shakes', () => {
+    expect(newKeys('6')).toEqual(
+      [
+        'recipe:steakBurger',
+        'recipe:salad',
+        'recipe:strawberryShake',
+        'recipe:chocolateShake',
+        'ingredient:toastedBun',
+        'ingredient:steak',
+        'ingredient:strawberryShake',
+        'ingredient:chocolateShake',
+        'station:toaster',
+        'station:blender',
+      ].sort(),
+    );
   });
 });
 

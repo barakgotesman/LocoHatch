@@ -4,8 +4,14 @@ export interface Vec {
   y: number;
 }
 
-/** Stations that cook food unattended. */
-export type HeatStationKind = 'grill' | 'fryer';
+/** Stations that cook food unattended (a timer that runs, then a burn window). */
+export type HeatStationKind = 'grill' | 'fryer' | 'toaster';
+
+/** Stations that combine ingredients into a new one; their rules live in `content/machines.ts`. */
+export type MachineStationKind = 'tap' | 'blender';
+
+/** Stations that hand out one ingredient from an endless supply. */
+export type DispenserKind = 'crate' | 'sauce';
 
 /** Cooking timings of an ingredient that needs heat. All in seconds since it hit the heat. */
 export interface CookDef {
@@ -25,6 +31,9 @@ export interface ChopDef {
   chopSec: number;
 }
 
+/** One preparation step of an ingredient: cut it on a board, or heat it on a heat station. */
+export type ProcessStep = ({ kind: 'cook' } & CookDef) | ({ kind: 'chop' } & ChopDef);
+
 export interface IngredientDef {
   id: string;
   name: string;
@@ -32,6 +41,12 @@ export interface IngredientDef {
   cook?: CookDef;
   /** Present only for ingredients that must be chopped before they can be plated. */
   chop?: ChopDef;
+  /**
+   * Ordered preparation steps, for ingredients that need more than one (chop, then fry). When
+   * absent the legacy `chop` / `cook` fields above are the steps. At most one cook step, so an
+   * item's single cook state stays unambiguous.
+   */
+  steps?: ProcessStep[];
 }
 
 export interface RecipeDef {
@@ -43,13 +58,16 @@ export interface RecipeDef {
   value: number;
 }
 
-export type StationKind = 'crate' | 'counter' | HeatStationKind | 'board' | 'plateRack' | 'hatch' | 'trash';
+export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash';
+
+/** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
+export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck';
 
 export interface StationDef {
   id: string;
   kind: StationKind;
   pos: Vec;
-  /** Crates only: the ingredient they hand out. */
+  /** Crates and sauce dispensers only: the ingredient they hand out. */
   ingredient?: string;
 }
 
@@ -73,6 +91,10 @@ export interface LevelDef {
   maxOpenTickets: number;
   /** Score needed for 1, 2 and 3 stars. */
   starScores: [number, number, number];
+  /** Systems that make this level harder than its layout alone (see TwistId). Data only. */
+  twists?: TwistId[];
+  /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */
+  breather?: boolean;
 }
 
 /** Scoring tunables, shared by every level for now. */

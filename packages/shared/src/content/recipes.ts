@@ -9,6 +9,18 @@ export const RECIPES: Record<string, RecipeDef> = {
   cheeseburger: { id: 'cheeseburger', name: 'Cheeseburger', items: ['bun', 'patty', 'cheese'], value: 120 },
   deluxe: { id: 'deluxe', name: 'Deluxe', items: ['bun', 'patty', 'cheese', 'lettuce'], value: 170 },
   fries: { id: 'fries', name: 'Fries', items: ['fries'], value: 80 },
+  onionBurger: { id: 'onionBurger', name: 'Onion burger', items: ['bun', 'patty', 'onion'], value: 150 },
+  // Sauce needs no prep, so like cheese it adds a step but little value.
+  specialBurger: { id: 'specialBurger', name: 'Special burger', items: ['bun', 'patty', 'cheese', 'sauce'], value: 150 },
+  // Sub-recipe: "lemonade" is made by the drink tap, then plated like any ingredient.
+  lemonade: { id: 'lemonade', name: 'Lemonade', items: ['lemonade'], value: 110 },
+  // A two-part order on one plate: the cheapest way to ask for more than one thing at once.
+  burgerAndLemonade: { id: 'burgerAndLemonade', name: 'Burger and lemonade', items: ['bun', 'patty', 'lemonade'], value: 220 },
+  steakBurger: { id: 'steakBurger', name: 'Steak burger', items: ['toastedBun', 'steak', 'cheese', 'sauce'], value: 250 },
+  // Board only, no bun and no heat: all knife work.
+  salad: { id: 'salad', name: 'Salad', items: ['lettuce', 'tomato', 'onion'], value: 190 },
+  strawberryShake: { id: 'strawberryShake', name: 'Strawberry shake', items: ['strawberryShake'], value: 150 },
+  chocolateShake: { id: 'chocolateShake', name: 'Chocolate shake', items: ['chocolateShake'], value: 120 },
 };
 
 /**
