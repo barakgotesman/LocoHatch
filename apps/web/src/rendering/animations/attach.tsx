@@ -7,14 +7,18 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { Group, Mesh } from 'three';
-import type { StationDef, Thing } from '@loco/shared';
+import { starsFor } from '@loco/shared';
+import type { ChefSkinId, StationDef, Thing } from '@loco/shared';
 import type { GameHost } from '../../features/play/host';
 import { COOK, STATION, THING } from '../ids';
+import { applyLife } from '../ChefRig';
+import type { RigHandles } from '../ChefRig';
 import { matteMat } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
 import { ThingMesh } from '../Things';
 import { BURSTS, getDirector } from './director';
 import type { Arrival, StationFx } from './director';
+import { createLife, restInput, restOut, stepLife, wrapAngle } from './life';
 import { emit } from './particles';
 import { chefPose, restPose, turnToward } from './pose';
 import { basketGeometry } from './props';
@@ -163,6 +167,9 @@ export function HeldItem({ host, chefId, thing }: { host: GameHost; chefId: numb
  * @param group - positioned and turned
  * @param body - posed
  * @param carry - the held item's anchor, which follows the bob
+ * @param rig - head, eyes and appendage, moved by the life layer (gaze, blink, secondary motion)
+ * @param skin - the chef's skin, for its personality
+ * @param lite - low-end device: no idle acts and no springs
  */
 export function useChefMotion(
   host: GameHost,
@@ -170,9 +177,22 @@ export function useChefMotion(
   group: RefObject<Group | null>,
   body: RefObject<Group | null>,
   carry: RefObject<Group | null>,
+  rig: RigHandles,
+  skin: ChefSkinId,
+  lite: boolean,
 ): void {
   const reduced = usePrefersReducedMotion();
-  const memo = useRef({ x: NaN, y: NaN, heading: 0, pose: restPose() });
+  // Seeded from the chef and level, so chefs are never in sync and nothing uses Math.random.
+  const memo = useRef({
+    x: NaN,
+    y: NaN,
+    heading: 0,
+    pose: restPose(),
+    life: createLife(id * 977 + host.level.id.length * 31 + 5),
+    input: restInput(),
+    out: restOut(),
+  });
+  const hatches = useMemo(() => host.level.stations.filter((st) => st.kind === STATION.hatch), [host]);
 
   useFrame((_, delta) => {
     const g = group.current;
@@ -213,14 +233,61 @@ export function useChefMotion(
       },
       m.pose,
     );
+    // Layer 3-6: life (breathing, idle acts, reactions), gaze and blink, secondary motion.
+    const inp = m.input;
+    const chef = host.state.chefs[id];
+    inp.now = now;
+    inp.dtMs = delta * 1000;
+    inp.moving = moving;
+    inp.dashing = dashing;
+    inp.working = now < fx.chopUntil || reach < 1;
+    inp.hatchYaw = NaN;
+    let nearest = Infinity;
+    for (const h of hatches) {
+      const d = Math.hypot(h.pos.x - p.x, h.pos.y - p.y);
+      if (d < nearest) {
+        nearest = d;
+        inp.hatchYaw = wrapAngle(Math.atan2(h.pos.x - p.x, h.pos.y - p.y) - g.rotation.y);
+      }
+    }
+    inp.mateYaw = NaN;
+    let mateD = Infinity;
+    for (const c of host.state.chefs) {
+      if (c.id === id) continue;
+      const d = Math.hypot(c.pos.x - p.x, c.pos.y - p.y);
+      if (d < mateD && d < 4) {
+        mateD = d;
+        inp.mateYaw = wrapAngle(Math.atan2(c.pos.x - p.x, c.pos.y - p.y) - g.rotation.y);
+      }
+    }
+    // Carrying a dish, the eyes keep checking the hatch; otherwise they look where the chef walks.
+    inp.lookYaw = chef?.held && !Number.isNaN(inp.hatchYaw) ? inp.hatchYaw * 0.5 : 0;
+    // How close the most impatient customer is to leaving (0 = calm, 1 = about to go).
+    let worry = 0;
+    for (const t of host.state.tickets) worry = Math.max(worry, 1 - t.remainingTicks / Math.max(1, t.patienceTicks));
+    inp.impatience = Math.max(0, (worry - 0.7) / 0.3);
+    inp.cheerAt = fx.cheerAt;
+    inp.winceAt = fx.winceAt;
+    inp.celebrating = host.state.phase === 'finished' && starsFor(host.level, host.state.score) >= 3;
+    inp.poseBob = pose.bobY;
+    inp.poseLean = pose.lean;
+    inp.poseRoll = pose.roll;
+    inp.skin = skin;
+    inp.reduced = reduced;
+    inp.lite = lite;
+    const life = m.out;
+    stepLife(m.life, inp, life);
+    if (life.winceStarted && !reduced) emit(director.pool, BURSTS.sweat, p.x, 1.3, p.y);
+
     const b = body.current;
     if (b) {
-      b.position.y = pose.bobY;
-      b.rotation.set(pose.lean, pose.twist, pose.roll);
-      b.scale.set(pose.scaleXZ, pose.scaleY, pose.scaleXZ);
+      b.position.y = pose.bobY + life.bodyY;
+      b.rotation.set(pose.lean + life.lean, pose.twist + life.twist, pose.roll + life.roll);
+      b.scale.set(pose.scaleXZ * life.scaleXZ, pose.scaleY * life.scaleY, pose.scaleXZ * life.scaleXZ);
     }
+    applyLife(life, rig);
     // The held item dips with a reach and bobs with the walk.
-    if (carry.current) carry.current.position.y = 1.6 + pose.bobY - (reach < 1 && !reduced ? 0.12 * bump(reach) : 0);
+    if (carry.current) carry.current.position.y = 1.6 + pose.bobY + life.bodyY - (reach < 1 && !reduced ? 0.12 * bump(reach) : 0);
   });
 }
 
