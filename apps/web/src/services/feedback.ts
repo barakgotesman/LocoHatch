@@ -3,6 +3,7 @@ import { ensureAudio, getGraph, installAudioLifecycle, onUnlock, rampTo } from '
 import type { SfxId } from './audio/manifest';
 import { applyMusicVolume, setMusicCombo, playStinger } from './audio/music';
 import { playSfx, preloadSfx, startLoop, stopLoop } from './audio/sfx';
+import { playTruckArrival } from './audio/truck';
 import { busGain, setBusVolume } from './audio/volume';
 
 export { duckMusic, playMusic, setMusicOn, setMusicRush, stopMusic } from './audio/music';
@@ -105,6 +106,16 @@ export function haptic(pattern: number | number[]): void {
  */
 function sfx(id: SfxId, delay = 0): void {
   if (soundOn) playSfx(id, { delay });
+}
+
+/**
+ * The title screen's truck rolling in: engine, brakes and two beeps, timed to the animation.
+ * Silent until the browser allows audio (the first tap), and when sound is off.
+ * @param delaySec - seconds until the truck starts rolling
+ * @param driveSec - seconds the truck rolls before it stops
+ */
+export function truckArrivalFeedback(delaySec: number, driveSec: number): void {
+  if (soundOn) playTruckArrival(delaySec, driveSec);
 }
 
 /** Immediate acknowledgement of a tap, played before the engine has even processed it. */

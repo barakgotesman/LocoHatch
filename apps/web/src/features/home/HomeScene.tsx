@@ -9,6 +9,8 @@ import { LiveChef } from '../../rendering/LiveChef';
 import { ModelLights } from '../../rendering/models/showcase';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { FoodTruck } from '../../rendering/models/foodTruck';
+import type { TruckDrive } from '../../rendering/models/foodTruck';
+import { ARRIVAL_DELAY, ARRIVAL_SEC } from './arrival';
 import { EYE_Y } from './backdropGeo';
 import { HomeBackdrop } from './HomeBackdrop';
 import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
@@ -59,7 +61,15 @@ const CHEF_GLOW_COLOR = '#FFE2A0';
 const HOP_HEIGHT = 0.07;
 const HOP_PERIOD = 3.2;
 const HOP_LENGTH = 0.5;
-/** Showroom turntable under the truck: radius, and spin in radians per second. */
+/**
+ * The drive-in once the loading screen is gone: the truck rolls in from beyond the right edge
+ * (its cab faces left) and brakes to a stop in the centre. The timing is in arrival.ts; here: how
+ * far past the screen edge it starts, and the small bounce and nose-dip (radians) that make it feel heavy.
+ */
+const ARRIVAL_MARGIN = 3.4;
+const BOUNCE_HEIGHT = 0.035;
+const BOUNCE_RATE = 24;
+const BRAKE_PITCH = 0.022;
 /** Zoom progress below which the floating food and the hint arrow show; above it they hide. */
 const HIDE_ABOVE = 0.35;
 const NAVY = '#1D2B4F';
@@ -233,7 +243,7 @@ function Logo({ reduced }: { reduced: boolean }) {
  * @param props.anchors - handles the camera rig reads (chef, camera point, zoom, hidden things)
  * @param props.onChefTap - the chef was tapped
  */
-function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; onChefTap: () => void }) {
+function TruckStand({ reduced, look, anchors, drive, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; drive: TruckDrive; onChefTap: () => void }) {
   const hint = useRef<THREE.Group>(null);
   const hop = useRef<THREE.Group>(null);
   const glowTex = useMemo(buildGlowTexture, []);
@@ -269,7 +279,7 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
         <meshBasicMaterial color={NAVY} transparent opacity={0.2} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
       <group rotation={[0, TRUCK_YAW, 0]}>
-        <FoodTruck reduced={reduced}>
+        <FoodTruck reduced={reduced} drive={drive}>
         {/* The chef at the +x serving hatch; a new look remounts him, which plays his happy wiggle. */}
         <group ref={anchors.chef} position={CHEF_POS}>
           {/* Soft warm glow around him (read as "this one is lit"), then the chef himself. */}
@@ -317,11 +327,13 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
 /**
  * The whole scene, transparent so the showroom backdrop shows through when the backdrop fades.
  * @param props.onReady - called once the first frame can be drawn
+ * @param props.go - the loading screen is gone: start the truck's drive-in
+ * @param props.onArrived - the truck has stopped in the centre (called once)
  * @param props.look - the player's chef
  * @param props.zoomed - the camera is in on the chef (the picker is open)
  * @param props.onChefTap - the chef was tapped
  */
-function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look: ChefLook; zoomed: boolean; onChefTap: () => void }) {
+function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: () => void; go: boolean; onArrived: () => void; look: ChefLook; zoomed: boolean; onChefTap: () => void }) {
   const reduced = usePrefersReducedMotion();
   useEffect(onReady, [onReady]);
   const anchors: ChefAnchors = {
@@ -332,6 +344,50 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
   };
   const logo = useRef<THREE.Group>(null);
   anchors.hide.push(logo);
+
+  // The drive-in. `mover` carries the whole truck sideways; `driving` lights the headlight pool and the exhaust.
+  const mover = useRef<THREE.Group>(null);
+  const driving = useRef<TruckDrive>({ current: false, roll: 0 });
+  const arrival = useRef({ elapsed: 0, done: false });
+  useFrame(({ camera, size }, delta) => {
+    const g = mover.current;
+    if (!g) return;
+    const a = arrival.current;
+    // The visible half-width at the truck's depth, so the truck starts just beyond the edge on any window shape.
+    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * (size.width / size.height) * camera.position.z;
+    if (reduced) {
+      g.position.set(0, 0, 0);
+      g.rotation.z = 0;
+      driving.current.current = false;
+      if (go && !a.done) {
+        a.done = true;
+        onArrived();
+      }
+      return;
+    }
+    // A long frame (the scene compiling) must not skip the animation, so one step is capped.
+    if (go && !a.done) a.elapsed += Math.min(delta, 0.05);
+    const t = THREE.MathUtils.clamp((a.elapsed - ARRIVAL_DELAY) / ARRIVAL_SEC, 0, 1);
+    // Ease-out cubic: fast at first, braking into the stop; `speed` is its slope scaled to 0..1.
+    const e = 1 - (1 - t) ** 3;
+    const speed = (1 - t) ** 2;
+    g.position.x = (half + ARRIVAL_MARGIN) * (1 - e);
+    g.position.y = t > 0 && t < 1 ? Math.sin(a.elapsed * BOUNCE_RATE) * BOUNCE_HEIGHT * speed : 0;
+    // The nose dips as it brakes (positive z-rotation lowers the left, front, end) and settles back.
+    g.rotation.z = BRAKE_PITCH * Math.sin(Math.PI * t) * t;
+    driving.current.current = go && t > 0 && t < 0.9;
+    // The wheels turn by the distance covered, in truck units, so they slow as it brakes.
+    driving.current.roll = ((half + ARRIVAL_MARGIN) * e) / TRUCK_SCALE;
+    if (go && t >= 1 && !a.done) {
+      a.done = true;
+      onArrived();
+    }
+  });
+  // A tap on the chef only counts once the truck has stopped.
+  const tapChef = (): void => {
+    if (arrival.current.done) onChefTap();
+  };
+
   return (
     <>
       <ModelLights />
@@ -342,9 +398,12 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
       <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]} scale={LOGO_SCALE}>
         <Logo reduced={reduced} />
       </group>
-      {/* Tilted a little toward the camera so the truck's roof shows. */}
-      <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[TRUCK_TILT, 0, 0]} scale={TRUCK_SCALE}>
-        <TruckStand reduced={reduced} look={look} anchors={anchors} onChefTap={onChefTap} />
+      {/* Parked far off to the side until the first frame places it, so it never flashes in the middle. */}
+      <group ref={mover} position={[100, 0, 0]}>
+        {/* Tilted a little toward the camera so the truck's roof shows. */}
+        <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[TRUCK_TILT, 0, 0]} scale={TRUCK_SCALE}>
+          <TruckStand reduced={reduced} look={look} anchors={anchors} drive={driving.current} onChefTap={tapChef} />
+        </group>
       </group>
     </>
   );
@@ -353,14 +412,16 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
 /**
  * Title-screen canvas. Lazy-loaded by the home screen, so three.js stays out of the first paint.
  * @param props.onReady - called when the scene has started drawing
+ * @param props.go - the loading screen is gone: the truck drives in
+ * @param props.onArrived - the truck has stopped in the centre
  * @param props.look - the player's chef, shown at the truck's hatch
  * @param props.zoomed - zoom the camera in on the chef (the picker is open)
  * @param props.onChefTap - the chef was tapped
  */
-export default function HomeScene({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look: ChefLook; zoomed: boolean; onChefTap: () => void }) {
+export default function HomeScene({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: () => void; go: boolean; onArrived: () => void; look: ChefLook; zoomed: boolean; onChefTap: () => void }) {
   return (
     <Canvas flat dpr={[1, 1.5]} camera={{ fov: FOV, near: NEAR, far: FAR }} gl={{ alpha: true, antialias: true }} className="!absolute inset-0" aria-hidden>
-      <Stage onReady={onReady} look={look} zoomed={zoomed} onChefTap={onChefTap} />
+      <Stage onReady={onReady} go={go} onArrived={onArrived} look={look} zoomed={zoomed} onChefTap={onChefTap} />
     </Canvas>
   );
 }

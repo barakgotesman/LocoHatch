@@ -4,7 +4,9 @@ import { LEVEL_ORDER } from '@loco/shared';
 import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
 import type { ChefLook } from '@loco/shared';
 import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
-import { playMusic, setSoundOn, tapFeedback, unlockAudio } from '../../services/feedback';
+import { playMusic, setSoundOn, tapFeedback, truckArrivalFeedback, unlockAudio } from '../../services/feedback';
+import { prefersReducedMotion } from '../../services/motionPref';
+import { ARRIVAL_DELAY, ARRIVAL_SEC } from './arrival';
 import { ChefPicker } from './ChefPicker';
 import { ChopLoader } from './ChopLoader';
 import { InstallButton } from '../install/InstallButton';
@@ -89,6 +91,13 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   // True when the scene cannot start (no WebGL): the loading screen would wait forever, so it is dropped.
   const [sceneFailed, setSceneFailed] = useState(false);
   const loading = !sceneReady && !sceneFailed;
+  // True once the truck has driven in and stopped; the menu waits for it so the buttons never appear over a moving truck.
+  const [arrived, setArrived] = useState(false);
+  const uiHidden = !arrived && !sceneFailed;
+  // The truck's engine rolls in with it (only if the browser already allows audio, and not under reduced motion, where there is no drive-in).
+  useEffect(() => {
+    if (sceneReady && !prefersReducedMotion()) truckArrivalFeedback(ARRIVAL_DELAY, ARRIVAL_SEC);
+  }, [sceneReady]);
   // The loading screen stays mounted while it fades away, then is removed so its animation stops running.
   const [loaderGone, setLoaderGone] = useState(false);
   useEffect(() => {
@@ -129,7 +138,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       <SceneBoundary onFail={() => setSceneFailed(true)}>
         <Suspense fallback={null}>
           <div className={`absolute inset-0 transition-opacity duration-700 ${sceneReady ? 'opacity-100' : 'opacity-0'}`}>
-            <HomeScene onReady={() => setSceneReady(true)} look={look} zoomed={picking} onChefTap={() => setPicking(true)} />
+            <HomeScene onReady={() => setSceneReady(true)} go={sceneReady} onArrived={() => setArrived(true)} look={look} zoomed={picking} onChefTap={() => setPicking(true)} />
           </div>
         </Suspense>
       </SceneBoundary>
@@ -149,7 +158,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       )}
 
       {/* While the chef picker is open the menu fades out and cannot be tapped. */}
-      <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking || loading ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''} ${loading ? '[&>*]:invisible' : ''}`}>
+      <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking || uiHidden ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''} ${uiHidden ? '[&>*]:invisible' : ''}`}>
       <InstallButton />
       {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
       <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
