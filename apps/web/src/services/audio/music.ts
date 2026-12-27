@@ -4,6 +4,7 @@ import { playNotes, STINGER_FALLBACK } from './fallback';
 import { MUSIC_FILES } from './manifest';
 import type { MusicId } from './manifest';
 import { MIX } from './mix';
+import { busGain } from './volume';
 import { playSfx, stopAllLoops } from './sfx';
 
 /** A screen-level music choice. */
@@ -41,7 +42,7 @@ function musicInput(): GainNode | null {
     duckNode = g.ctx.createGain();
     duckNode.gain.value = ducked ? MIX.duck : 1;
     duckNode.connect(g.music);
-    g.music.gain.value = musicOn ? MIX.music : 0;
+    g.music.gain.value = musicOn ? busGain('music') : 0;
   }
   return duckNode;
 }
@@ -285,6 +286,15 @@ export function duckMusic(on: boolean): void {
  */
 export function setMusicOn(on: boolean): void {
   musicOn = on;
+  applyMusicVolume(0.3);
+}
+
+/**
+ * Bring the music bus to the player's chosen volume (or to silence while music is off). Called
+ * when the volume slider moves, so the change is heard at once.
+ * @param seconds - ramp length, short enough to follow a dragged slider without clicks
+ */
+export function applyMusicVolume(seconds = 0.08): void {
   const g = getGraph();
-  if (g) rampTo(g.music.gain, on ? MIX.music : 0, 0.3);
+  if (g) rampTo(g.music.gain, musicOn ? busGain('music') : 0, seconds);
 }

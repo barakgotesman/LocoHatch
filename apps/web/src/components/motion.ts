@@ -7,10 +7,9 @@
 import { useLayoutEffect } from 'react';
 import type { DependencyList, RefObject } from 'react';
 import type { gsap as GsapInstance } from 'gsap';
+import { prefersReducedMotion } from '../services/motionPref';
 
 export type Gsap = typeof GsapInstance;
-
-const MOTION_OK = '(prefers-reduced-motion: no-preference)';
 
 let lib: Gsap | null = null;
 let pending: Promise<Gsap> | null = null;
@@ -37,7 +36,7 @@ export function loadMotion(): Promise<Gsap> {
  * @returns GSAP, or null when nothing should move
  */
 export function motion(): Gsap | null {
-  return lib && window.matchMedia(MOTION_OK).matches ? lib : null;
+  return lib && !prefersReducedMotion() ? lib : null;
 }
 
 /**
@@ -48,7 +47,7 @@ export function motion(): Gsap | null {
 function installPressMotion(gsap: Gsap): void {
   document.addEventListener('pointerdown', (e) => {
     const target = e.target instanceof Element ? e.target.closest<HTMLElement>('button:not(:disabled)') : null;
-    if (!target || !window.matchMedia(MOTION_OK).matches) return;
+    if (!target || prefersReducedMotion()) return;
     gsap.to(target, { scale: 0.93, duration: 0.08, ease: 'power2.out', overwrite: 'auto' });
     const release = (): void => {
       window.removeEventListener('pointerup', release);
@@ -61,8 +60,8 @@ function installPressMotion(gsap: Gsap): void {
 }
 
 /**
- * Run GSAP animations on an element, inside gsap.matchMedia so they exist only when motion is
- * allowed, and revert them (styles included) on unmount or when `deps` change.
+ * Run GSAP animations on an element, inside a gsap.context, only when motion is allowed (see
+ * services/motionPref.ts), and revert them (styles included) on unmount or when `deps` change.
  * @param scope - root element; selector strings in `setup` are limited to it
  * @param setup - creates the tweens
  * @param deps - re-run when these change
@@ -79,17 +78,17 @@ export function useMotion(
     const root = scope.current;
     if (!root) return;
     let cancelled = false;
-    let media: ReturnType<Gsap['matchMedia']> | null = null;
+    let scoped: ReturnType<Gsap['context']> | null = null;
     const run = (gsap: Gsap): void => {
-      if (cancelled) return;
-      media = gsap.matchMedia();
-      media.add(MOTION_OK, () => setup(gsap, root), root);
+      // Checked once per mount: a change of the Reduce motion setting applies from the next screen.
+      if (cancelled || prefersReducedMotion()) return;
+      scoped = gsap.context(() => setup(gsap, root), root);
     };
     if (lib) run(lib);
     else if (late) void loadMotion().then(run);
     return () => {
       cancelled = true;
-      media?.revert();
+      scoped?.revert();
     };
     // The caller owns the dependency list; `setup` is intentionally not part of it.
   }, deps);

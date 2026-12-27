@@ -1,14 +1,16 @@
 import type { GameEvent } from '@loco/shared';
 import { ensureAudio, getGraph, installAudioLifecycle, onUnlock, rampTo } from './audio/context';
 import type { SfxId } from './audio/manifest';
-import { setMusicCombo, playStinger } from './audio/music';
+import { applyMusicVolume, setMusicCombo, playStinger } from './audio/music';
 import { playSfx, preloadSfx, startLoop, stopLoop } from './audio/sfx';
+import { busGain, setBusVolume } from './audio/volume';
 
 export { duckMusic, playMusic, setMusicOn, setMusicRush, stopMusic } from './audio/music';
 export type { MusicTrack } from './audio/music';
 export { setLoopsMuted, stopAllLoops } from './audio/sfx';
 
 let soundOn = true;
+let hapticsOn = true;
 
 // Unlock on the first gesture anywhere, and start downloading effects right after it (never
 // before: audio must not compete with the first render on 4G).
@@ -40,11 +42,55 @@ export function setSoundOn(on: boolean): void {
 }
 
 /**
+ * Whether this browser can vibrate at all. iOS Safari cannot, so the settings screen shows the
+ * haptics switch as unavailable there.
+ * @returns true when the Vibration API exists
+ */
+export function hapticsSupported(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+}
+
+/**
+ * Turn haptics on or off on their own. The master sound switch still silences them too.
+ * @param on - whether the device may vibrate
+ */
+export function setHapticsOn(on: boolean): void {
+  hapticsOn = on;
+}
+
+/**
+ * Set the music volume and apply it to the running music at once.
+ * @param percent - 0 to 100
+ */
+export function setMusicVolume(percent: number): void {
+  setBusVolume('music', percent);
+  applyMusicVolume();
+}
+
+/**
+ * Set the sound effects volume. The next effect uses it; running ones finish at the old level.
+ * @param percent - 0 to 100
+ */
+export function setSfxVolume(percent: number): void {
+  setBusVolume('sfx', percent);
+  const g = getGraph();
+  if (g) rampTo(g.sfx.gain, busGain('sfx'), 0.05);
+}
+
+/**
+ * Play the tap sound as a sample of the current effects volume (when the slider is released).
+ */
+export function previewSfx(): void {
+  ensureAudio();
+  sfx('tap');
+}
+
+/**
  * Light haptic pulse. Silently does nothing where unsupported (iOS Safari has no Vibration API).
  * @param pattern - milliseconds on/off
  */
 export function haptic(pattern: number | number[]): void {
-  if (!soundOn) return;
+  if (!soundOn || !hapticsOn) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {
