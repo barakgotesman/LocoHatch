@@ -10,13 +10,15 @@ import { LiveChef } from '../../rendering/LiveChef';
 import { DishModel, FriesModel, ModelLights } from '../../rendering/models/showcase';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { FoodTruck } from '../../rendering/models/foodTruck';
+import { EYE_Y } from './backdropGeo';
+import { HomeBackdrop } from './HomeBackdrop';
 import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
 
 /**
- * The 3D title screen, laid over the 2D poster: the Loco Hatch logo as bevelled letters up in the
- * sky, and the food truck parked where the poster's drawn truck used to stand, with food floating
- * around it. The poster is scaled by the window's height, so this is too: the same composition on
- * a tall phone and on a wide desktop window.
+ * The 3D title screen: the Loco Hatch logo as bevelled letters up in the sky, the food truck
+ * parked big in the foreground, with food floating around it, and behind it the 3D sunset seafront
+ * (HomeBackdrop) in layers of depth. The camera backs off by the window's height and width so the
+ * same composition fits a tall phone and a wide desktop window, and drifts slowly for parallax.
  */
 
 const FOV = 30;
@@ -25,7 +27,7 @@ const FOV = 30;
  * surfaces (food, truck trim) flash. These bracket the scene tightly.
  */
 const NEAR = 8;
-const FAR = 60;
+const FAR = 420;
 /** Chef zoom: how fast the camera eases in and out (higher is quicker; it snaps under reduced motion). */
 const ZOOM_RATE = 3.2;
 /** Where the zoomed camera sits relative to the chef, in the chef's own frame (x is the way he faces). */
@@ -44,6 +46,12 @@ const CHEF_HIT_RADIUS = 0.8;
 const HATCH_HIT_SIZE: [number, number, number] = [0.5, 0.9, 1.5];
 /** The truck stands still, turned so its serving hatch faces the camera (radians about y). */
 const TRUCK_YAW = -1.3;
+/** Resting camera drift for parallax: sideways and vertical half-range in scene units, and radians per second (off under reduced motion). */
+const DRIFT_X = 0.5;
+const DRIFT_Y = 0.12;
+const DRIFT_RATE = 0.32;
+/** The truck leans back a little toward the lens so its roof shows; the camera already looks down on it. */
+const TRUCK_TILT = 0.12;
 const TRUCK_SCALE = 1.55;
 /** Chef highlight: a soft warm glow behind him that pulses between these opacities (static at the first under reduced motion). */
 const CHEF_GLOW_RANGE = [0.5, 0.85] as const;
@@ -81,12 +89,12 @@ const LOGO_HALF_HEIGHT = 1.1;
 /** Scene half-height that always fits: sets the zoom, so everything scales with window height. */
 const HALF_HEIGHT = 5.4;
 /** Scene half-width that must also fit (the logo and truck), which matters on very narrow windows. */
-const HALF_WIDTH = 2.6;
+const HALF_WIDTH = 3.1;
 /**
  * Where things stand, as scene coordinates. They match the poster's drawing, which is bottom-anchored
  * and 76% of the window tall: the promenade where the truck stops is about 79% down the window.
  */
-const LOGO_POS: [number, number] = [0, 3.1];
+const LOGO_POS: [number, number] = [0, 3.6];
 const TRUCK_GROUND_Y = -3.05;
 
 /** Shared handles between the truck stand and the camera rig. */
@@ -116,7 +124,7 @@ const tmpLook = new THREE.Vector3();
  */
 function CameraRig({ zoomed, anchors, reduced }: { zoomed: boolean; anchors: ChefAnchors; reduced: boolean }) {
   const { camera, size } = useThree();
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     const aspect = size.width / size.height;
     const t = Math.tan((FOV * Math.PI) / 360);
     const dist = Math.max(HALF_WIDTH / (t * aspect), HALF_HEIGHT / t);
@@ -125,7 +133,9 @@ function CameraRig({ zoomed, anchors, reduced }: { zoomed: boolean; anchors: Che
     z.current = reduced ? goal : THREE.MathUtils.damp(z.current, goal, ZOOM_RATE, Math.min(delta, 0.05));
     if (Math.abs(z.current - goal) < 0.002) z.current = goal;
     const e = z.current * z.current * (3 - 2 * z.current);
-    tmpBase.set(0, 0, dist);
+    // A slow sideways drift (fading out as the zoom comes in) moves near things more than far ones: parallax.
+    const drift = reduced ? 0 : (1 - e) * Math.sin(clock.elapsedTime * DRIFT_RATE);
+    tmpBase.set(drift * DRIFT_X, EYE_Y + drift * DRIFT_Y, dist);
     tmpLook.set(0, 0, 0);
     const chef = anchors.chef.current;
     const cam = anchors.cam.current;
@@ -348,7 +358,7 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
 }
 
 /**
- * The whole scene, transparent so the poster shows through.
+ * The whole scene, transparent so the showroom backdrop shows through when the backdrop fades.
  * @param props.onReady - called once the first frame can be drawn
  * @param props.look - the player's chef
  * @param props.zoomed - the camera is in on the chef (the picker is open)
@@ -370,12 +380,13 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
       <ModelLights />
       {/* The logo faces the camera, and the sun is high: add a soft light from the front. */}
       <directionalLight position={[1.5, 2, 9]} intensity={1} color="#FFF1DC" />
+      <HomeBackdrop reduced={reduced} zoom={anchors.zoom} />
       <CameraRig zoomed={zoomed} anchors={anchors} reduced={reduced} />
       <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]}>
         <Logo reduced={reduced} />
       </group>
       {/* Tilted a little toward the camera so the truck's roof shows. */}
-      <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[0.22, 0, 0]} scale={TRUCK_SCALE}>
+      <group position={[0, TRUCK_GROUND_Y, 0]} rotation={[TRUCK_TILT, 0, 0]} scale={TRUCK_SCALE}>
         <TruckStand reduced={reduced} look={look} anchors={anchors} onChefTap={onChefTap} />
       </group>
     </>
