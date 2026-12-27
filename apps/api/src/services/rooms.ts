@@ -6,6 +6,9 @@ import type { Player, Room } from '../repositories/roomStore.js';
 /** Seconds a dropped player keeps their seat (spec 6). */
 export const RECONNECT_WINDOW_MS = 30_000;
 
+/** How long a host may be offline before another connected player takes over the party. */
+export const HOST_GRACE_MS = 10_000;
+
 /** Most rooms held at once, so room spam cannot exhaust the single instance. */
 export const MAX_ROOMS = 500;
 
@@ -51,7 +54,7 @@ export class RoomService {
     // Checked before leaving, so a refused caller keeps the room they are in.
     if (this.store.size >= this.maxRooms) return { ok: false, code: 'rateLimited' };
     this.leave(socketId);
-    const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], emptySince: null };
+    const room: Room = { code: this.freshCode(), hostSeat: 0, phase: 'lobby', players: [], browsing: null, emptySince: null };
     room.players.push(newPlayer(0, color, token, socketId, look));
     this.store.add(room);
     return { ok: true, room, seat: 0 };
@@ -154,7 +157,8 @@ export class RoomService {
   }
 
   /**
-   * Host starts the game once everyone connected is ready.
+   * Host starts the game for the whole party. Guests being ready is optional: the host decides.
+   * Everyone seated plays (a seat whose phone is mid-reconnect gets the game when it rejoins).
    * @param socketId - caller's socket
    * @returns the room, now in the playing phase
    */
@@ -164,21 +168,59 @@ export class RoomService {
     const { room, player } = found;
     if (player.seat !== room.hostSeat) return { ok: false, code: 'notHost' };
     if (room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
-    // The host starting counts as the host being ready.
-    if (room.players.some((p) => p !== player && !p.ready)) return { ok: false, code: 'notReady' };
     room.phase = 'playing';
+    room.browsing = null;
     return { ok: true, room };
   }
 
   /**
-   * Back to the lobby after a level ends, keeping players and clearing ready flags.
-   * @param code - room code
+   * Host tells the party which level is highlighted on the map (live preview for guests).
+   * @param socketId - caller's socket
+   * @param levelId - the level, or null when the host stops browsing; already checked by the caller
+   * @returns the room
    */
-  endGame(code: string): void {
+  browse(socketId: string, levelId: string | null): Result<{ room: Room }> {
+    const found = this.find(socketId);
+    if (!found) return { ok: false, code: 'notInRoom' };
+    if (found.player.seat !== found.room.hostSeat) return { ok: false, code: 'notHost' };
+    if (found.room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
+    found.room.browsing = levelId;
+    return { ok: true, room: found.room };
+  }
+
+  /**
+   * Host ends the party for everybody. The room is deleted at once.
+   * @param socketId - caller's socket
+   * @returns the room that was closed
+   */
+  close(socketId: string): Result<{ room: Room }> {
+    const found = this.find(socketId);
+    if (!found) return { ok: false, code: 'notInRoom' };
+    if (found.player.seat !== found.room.hostSeat) return { ok: false, code: 'notHost' };
+    this.store.delete(found.room.code);
+    return { ok: true, room: found.room };
+  }
+
+  /**
+   * Back to the lobby after a level ends: ready flags and the map preview are cleared, seats
+   * whose reconnect window ran out during the game are freed, and a host who is gone hands the
+   * party to a connected player. The room is reusable for the next level.
+   * @param code - room code
+   * @returns the room, or null if it no longer exists
+   */
+  endGame(code: string): Room | null {
     const room = this.store.get(code);
-    if (!room) return;
+    if (!room) return null;
     room.phase = 'lobby';
+    room.browsing = null;
     for (const p of room.players) p.ready = false;
+    const now = this.deps.now();
+    for (const p of room.players.filter((q) => q.disconnectedAt !== null && now - q.disconnectedAt >= RECONNECT_WINDOW_MS)) {
+      this.removePlayer(room, p);
+    }
+    if (!this.store.get(code)) return null;
+    this.ensureLiveHost(room);
+    return room;
   }
 
   /**
@@ -195,6 +237,8 @@ export class RoomService {
     if (room.phase === 'playing') {
       player.socketId = null;
       player.disconnectedAt = this.deps.now();
+      // Leaving on purpose is not a blip: the party moves on to someone who is still here.
+      if (player.seat === room.hostSeat) this.ensureLiveHost(room);
     } else {
       this.removePlayer(room, player);
     }
@@ -232,12 +276,17 @@ export class RoomService {
         deleted.push(room.code);
         continue;
       }
+      // A host who stays offline past the grace period hands the party to a connected player.
+      const host = room.players[room.hostSeat];
+      if (host?.disconnectedAt != null && now - host.disconnectedAt >= HOST_GRACE_MS && this.ensureLiveHost(room)) {
+        changed.push(room.code);
+      }
       // In a game, an expired seat stays as an idle chef; only lobby seats are freed.
       if (room.phase !== 'lobby') continue;
       const expired = room.players.filter((p) => p.disconnectedAt !== null && now - p.disconnectedAt >= RECONNECT_WINDOW_MS);
       if (expired.length === 0) continue;
       for (const p of expired) this.removePlayer(room, p);
-      changed.push(room.code);
+      if (!changed.includes(room.code)) changed.push(room.code);
     }
     return { changed, deleted };
   }
@@ -263,6 +312,7 @@ export class RoomService {
       code: room.code,
       hostSeat: room.hostSeat,
       phase: room.phase,
+      browsing: room.browsing,
       players: room.players.map((p) => ({ seat: p.seat, color: p.color, skin: p.skin, hat: p.hat, ready: p.ready, connected: p.socketId !== null })),
     };
   }
@@ -282,19 +332,38 @@ export class RoomService {
   }
 
   /**
-   * Drop a player from a lobby and keep seats compact (seat = chef index at game start).
+   * Drop a player from a lobby and keep seats compact (seat = chef index at game start). The
+   * host role follows the player, not the seat number, so it survives the renumbering.
    * @param room - the room
    * @param player - who leaves
    */
   private removePlayer(room: Room, player: Player): void {
-    const wasHost = player.seat === room.hostSeat;
+    const host = room.players[room.hostSeat];
     room.players = room.players.filter((p) => p !== player);
     room.players.forEach((p, i) => (p.seat = i));
-    // The longest-standing remaining player inherits the host role.
-    if (wasHost || room.hostSeat >= room.players.length) room.hostSeat = 0;
     if (room.players.length === 0) {
       this.store.delete(room.code);
+      return;
     }
+    if (host && host !== player) {
+      room.hostSeat = host.seat;
+    } else {
+      // The host left: the longest-standing connected player inherits the role.
+      room.hostSeat = Math.max(0, room.players.findIndex((p) => p.socketId !== null));
+    }
+  }
+
+  /**
+   * Make sure the host is someone who is connected, if anyone else is.
+   * @param room - the room
+   * @returns true when the host changed
+   */
+  private ensureLiveHost(room: Room): boolean {
+    if (room.players[room.hostSeat]?.socketId) return false;
+    const next = room.players.find((p) => p.socketId !== null);
+    if (!next || next.seat === room.hostSeat) return false;
+    room.hostSeat = next.seat;
+    return true;
   }
 
   /**

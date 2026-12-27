@@ -56,8 +56,12 @@ export const ClientMessages = {
   'room:color': z.object({ color: ColorSchema }),
   /** Cosmetic only; the hat defaults to the skin's own colour when omitted. */
   'room:skin': z.object({ skin: SkinSchema, hat: HatSchema.optional() }),
-  /** Host only. */
+  /** Host only. Starts the level for everyone in the party; guests being ready is optional. */
   'room:start': z.object({ levelId: z.string().min(1).max(16) }),
+  /** Host only: the level currently highlighted on the map (null when not browsing), shown to guests as a live preview. */
+  'room:browse': z.object({ levelId: z.string().min(1).max(16).nullable() }),
+  /** Host only: end the party for everyone. */
+  'room:close': z.object({}),
   'room:leave': z.object({}),
   'game:intent': IntentSchema,
   'game:emote': z.object({ emote: z.enum(EMOTES) }),
@@ -88,7 +92,12 @@ export interface RoomView {
   hostSeat: number;
   phase: 'lobby' | 'playing';
   players: PublicPlayer[];
+  /** The level the host has highlighted on the map right now, if any. Optional for older clients. */
+  browsing?: string | null;
 }
+
+/** Why a party ended: the host closed it, or nobody came back within the reconnect window. */
+export type RoomClosedReason = 'host' | 'expired';
 
 export type ErrorCode =
   | 'invalid'
@@ -110,6 +119,8 @@ export interface ServerMessages {
   'room:state': RoomView;
   /** Sent to one socket: which seat (chef index) it controls. */
   'room:joined': { code: string; seat: number };
+  /** The party is gone: the room no longer exists and the socket has left it. */
+  'room:closed': { reason: RoomClosedReason };
   /** countdownMs: time left before the first tick (less than 3 s for a phone rejoining). */
   'game:start': { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] };
   /** Full engine state, 10 times per second. */

@@ -1,6 +1,6 @@
 import type { Server, Socket } from 'socket.io';
 import { ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
-import type { ClientEvent, ClientPayload, ErrorCode, ServerMessages } from '@loco/shared';
+import type { ClientEvent, ClientPayload, ErrorCode, RoomClosedReason, ServerMessages } from '@loco/shared';
 import { COUNTDOWN_MS, GameSession } from '../services/gameSession.js';
 import { AddressGuard, clientAddress } from '../services/addressGuard.js';
 import { RateLimiter } from '../services/rateLimit.js';
@@ -29,6 +29,8 @@ export interface SocketDeps {
   seed: () => number;
   /** Pre-game countdown; tests shorten it. */
   countdownMs?: number;
+  /** Cap on real time one session may catch up per timer call; tests raise it to finish a level quickly. */
+  maxCatchUpMs?: number;
   /** Read the client address from the proxy's X-Forwarded-For (true behind Railway). */
   trustProxy?: boolean;
 }
@@ -60,12 +62,24 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     io.to(room.code).emit('room:state', rooms.view(room));
   };
 
-  /** Stop a room's game and return everyone to the lobby. */
+  /** Stop a room's game and return everyone to the party lobby, ready for the next level. */
   const endSession = (code: string): void => {
     sessions.delete(code);
-    rooms.endGame(code);
-    const room = rooms.store.get(code);
+    const room = rooms.endGame(code);
     if (room) broadcast(room);
+  };
+
+  /**
+   * Tell a room it is gone and detach every socket from its channel.
+   * @param code - the closed room's code
+   * @param reason - why it closed
+   * @param memberSocketIds - sockets that were seated in it
+   */
+  const announceClosed = (code: string, reason: RoomClosedReason, memberSocketIds: string[]): void => {
+    sessions.delete(code);
+    io.to(code).emit('room:closed', { reason });
+    for (const id of memberSocketIds) toldSeat.delete(id);
+    io.in(code).socketsLeave(code);
   };
 
   const startSession = (room: Room, levelId: string): void => {
@@ -90,7 +104,7 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     last = t;
     for (const [code, session] of sessions) {
       try {
-        session.advance(dt);
+        session.advance(dt, deps.maxCatchUpMs);
       } catch (error) {
         // One broken game must not take every other room down with it.
         console.error(`session ${code} failed`, error);
@@ -102,7 +116,10 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
   const sweepTimer = setInterval(() => {
     const { changed, deleted } = rooms.sweep();
     guard.sweep();
-    for (const code of deleted) sessions.delete(code);
+    for (const code of deleted) {
+      sessions.delete(code);
+      // Nobody is connected any more; a phone that comes back later learns from roomNotFound.
+    }
     for (const code of changed) {
       const room = rooms.store.get(code);
       if (room) broadcast(room);
@@ -201,6 +218,22 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       const r = rooms.start(socket.id);
       if (!r.ok) return fail(r.code);
       startSession(r.room, levelId);
+    });
+
+    on('room:browse', ({ levelId }) => {
+      // Same check as room:start: only real level ids reach the room state everyone receives.
+      if (levelId !== null && !Object.hasOwn(LEVELS, levelId)) return fail('unknownLevel');
+      const r = rooms.browse(socket.id, levelId);
+      if (!r.ok) return fail(r.code);
+      broadcast(r.room);
+    });
+
+    on('room:close', () => {
+      const found = rooms.find(socket.id);
+      const members = found?.room.players.flatMap((p) => (p.socketId ? [p.socketId] : [])) ?? [];
+      const r = rooms.close(socket.id);
+      if (!r.ok) return fail(r.code);
+      announceClosed(r.room.code, 'host', members);
     });
 
     on('room:leave', () => {
