@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClientMessages, IntentSchema, RoomCodeSchema, intentToCommand } from './messages.js';
+import { ClientMessages, IntentSchema, LevelEndEventSchema, RoomCodeSchema, intentToCommand } from './messages.js';
 
 describe('protocol', () => {
   it('accepts room codes case-insensitively and rejects confusable letters', () => {
@@ -58,5 +58,13 @@ describe('protocol', () => {
     expect(suggest.safeParse({}).success).toBe(false);
     // A client cannot name a seat: extra keys are stripped.
     expect(suggest.parse({ levelId: '2', seat: 0 })).toEqual({ levelId: '2' });
+  });
+});
+
+describe("award results", () => {
+  it("accepts a levelEnd with or without awards", () => {
+    expect(LevelEndEventSchema.safeParse({ type: "levelEnd", score: 10, stars: 1 }).success).toBe(true);
+    expect(LevelEndEventSchema.safeParse({ type: "levelEnd", score: 10, stars: 1, awards: [{ id: "bestPass", seat: 1 }] }).success).toBe(true);
+    expect(LevelEndEventSchema.safeParse({ type: "levelEnd", score: 10, stars: 1, awards: [{ id: "x", seat: 9 }] }).success).toBe(false);
   });
 });

@@ -57,6 +57,19 @@ const RoadAtSchema = z.number().finite().min(0).max(MAX_ROAD_AT);
 export const EMOTES = ['needBun', 'mine', 'thanks', 'hurry'] as const;
 export type Emote = (typeof EMOTES)[number];
 
+/**
+ * End-of-level awards as carried by the `levelEnd` event inside `game:events`. Optional so an
+ * older server's event (no awards) stays valid. Clients only ever receive this; they never send
+ * stats. The web client parses it with this schema before showing anything.
+ */
+export const AwardResultSchema = z.object({ id: z.string().min(1).max(32), seat: z.number().int().min(0).max(MAX_PLAYERS - 1) });
+export const LevelEndEventSchema = z.object({
+  type: z.literal('levelEnd'),
+  score: z.number(),
+  stars: z.number().int().min(0).max(3),
+  awards: z.array(AwardResultSchema).max(16).optional(),
+});
+
 /** Messages a client may send, keyed by socket event name. */
 export const ClientMessages = {
   'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional() }),

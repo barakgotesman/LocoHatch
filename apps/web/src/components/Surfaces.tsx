@@ -54,17 +54,20 @@ export function Card({ tone = 'stucco', className = '', children }: { tone?: 'st
  * @param props.label - accessible name of the dialog
  * @param props.onClose - Escape / backdrop handler; omit for dialogs that must be answered
  * @param props.placement - where the panel sits
+ * @param props.widthClass - Tailwind max-width class of the panel (default: phone width)
  * @param props.children - the panel
  */
 export function Modal({
   label,
   onClose,
   placement = 'center',
+  widthClass = 'max-w-sm',
   children,
 }: {
   label: string;
   onClose?: () => void;
   placement?: 'center' | 'bottom';
+  widthClass?: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +102,7 @@ export function Modal({
         if (onClose && e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} className="w-full max-w-sm">
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} className={`w-full ${widthClass}`}>
         {children}
       </div>
     </div>

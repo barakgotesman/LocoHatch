@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gapToNextStar, introCards, starsFor } from '@loco/shared';
-import type { GameEvent, GameState } from '@loco/shared';
+import type { GameEvent, GameState, SeatLook } from '@loco/shared';
 import { animateEvents } from '../../rendering/animations/director';
 import { GameScene } from '../../rendering/Scene';
 import {
@@ -17,6 +17,14 @@ import {
 import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
 import { IntroModal } from '../tutorial/IntroModal';
 
+/** Dev-only sample party for `?awards=preview`. */
+const PREVIEW_LOOKS: SeatLook[] = [
+  { color: 'red', skin: 'classic', hat: 'white' },
+  { color: 'blue', skin: 'pirate', hat: 'red' },
+  { color: 'green', skin: 'viking', hat: 'yellow' },
+  { color: 'yellow', skin: 'robot', hat: 'blue' },
+];
+
 // Opened rarely, from the pause menu, so it is its own chunk.
 const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/HowToPlayScreen')).HowToPlayScreen }));
 
@@ -26,6 +34,8 @@ import type { GameHost } from './host';
 import { PauseMenu } from './PauseMenu';
 import { ResultsScreen } from './ResultsScreen';
 import { ResultsPostcard } from '../postcard/PostcardEntry';
+import type { ResultData } from './ResultsScreen';
+import { parseAwards } from './parseAwards';
 import { useHud } from './hudStore';
 
 /**
@@ -54,7 +64,9 @@ function PlayRun({
   const paused = useHud((s) => s.paused);
   const finished = useHud((s) => s.finished);
   const [sound, setSound] = useState(() => loadProgress().settings.sound);
-  const [result, setResult] = useState<{ score: number; stars: number; gap: number | null; best: boolean } | null>(null);
+  const [result, setResult] = useState<ResultData | null>(null);
+  // Dev preview only (see the effect below): four different chefs for the sample awards.
+  const [previewLooks, setPreviewLooks] = useState<SeatLook[] | null>(null);
   // The full guide, opened over the pause menu. The run stays paused underneath.
   const [guide, setGuide] = useState(false);
   const saved = useRef(false);
@@ -104,6 +116,7 @@ function PlayRun({
             stars: starsFor(host.level, e.score),
             gap: gapToNextStar(host.level, e.score),
             best: e.score > before,
+            awards: parseAwards(e),
           });
         }
       }
@@ -113,6 +126,26 @@ function PlayRun({
       host.onTick = () => {};
     };
   }, [host, levelId, sound]);
+
+  // Dev only: `?awards=preview` opens the results with sample awards, so the strip can be checked
+  // without playing a co-op round. `import.meta.env.DEV` is false in production builds, so this is
+  // dropped from them.
+  useEffect(() => {
+    if (!import.meta.env.DEV || new URLSearchParams(window.location.search).get('awards') !== 'preview') return;
+    setPreviewLooks(PREVIEW_LOOKS);
+    setResult({
+      score: 640,
+      stars: 2,
+      gap: 120,
+      best: false,
+      awards: [
+        { id: 'fastChopper', seat: 0 },
+        { id: 'bestPass', seat: 1 },
+        { id: 'goldenTouch', seat: 2 },
+        { id: 'hatchHero', seat: 3 },
+      ],
+    });
+  }, []);
 
   const setPaused = (value: boolean) => {
     host.paused = value;
@@ -161,7 +194,7 @@ function PlayRun({
         />
       )}
 
-      {result && <ResultsScreen result={result} onAgain={onRetry} onMap={onExit} />}
+      {result && <ResultsScreen result={result} looks={previewLooks ?? host.looks} onAgain={onRetry} onMap={onExit} />}
       {/* Postcard entry: its own block, separate from the results card. */}
       {result && <ResultsPostcard source={{ levelId, stars: result.stars, score: result.score, looks: host.looks, chefCount: host.state.chefs.length }} />}
     </div>

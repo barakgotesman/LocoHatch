@@ -147,13 +147,14 @@ const SEAT_SCALE = 54;
 const SEAT_FEET = 16;
 
 /**
- * Four chefs standing in the lobby's four seat windows, drawn by a single orthographic canvas
- * laid over the windows (pixel units, so each chef lines up with its column).
+ * Chefs standing in a row of equal columns (the lobby's four seat windows, or one per player on the
+ * results screen), drawn by a single orthographic canvas laid over the columns (pixel units, so each chef lines up with its column).
  * @param props.looks - the look of each of the four seats, or null for an empty seat
  */
 function Lineup({ looks }: { looks: (SeatLook | null)[] }) {
   const { size } = useThree();
-  const cw = (size.width - SEAT_GAP * 3) / 4;
+  // Any number of chefs: the lobby draws 4 columns, the results screen draws one per player.
+  const cw = (size.width - SEAT_GAP * (looks.length - 1)) / looks.length;
   // Chefs that were there from the start just stand; one who changes skin afterwards wiggles.
   const [armed, setArmed] = useState(false);
   useEffect(() => {
