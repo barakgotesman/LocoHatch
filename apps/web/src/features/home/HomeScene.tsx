@@ -64,6 +64,8 @@ interface ArrivalState {
   done: boolean;
   /** Seconds since it stopped. */
   since: number;
+  /** How far off to the right the truck started, fixed when the drive begins (NaN before). */
+  startX: number;
 }
 
 /** Chef highlight: a soft warm glow behind him that pulses between these opacities (static at the first under reduced motion). */
@@ -378,7 +380,7 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
   // The drive-in. `mover` carries the whole truck sideways; `driving` lights the headlight pool and the exhaust.
   const mover = useRef<THREE.Group>(null);
   const driving = useRef<TruckDrive>({ current: false, roll: 0 });
-  const arrival = useRef<ArrivalState>({ elapsed: 0, done: false, since: 0 });
+  const arrival = useRef<ArrivalState>({ elapsed: 0, done: false, since: 0, startX: Number.NaN });
   useFrame(({ camera, size }, delta) => {
     const g = mover.current;
     if (!g) return;
@@ -403,13 +405,17 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
     // Ease-out cubic: fast at first, braking into the stop; `speed` is its slope scaled to 0..1.
     const e = 1 - (1 - t) ** 3;
     const speed = (1 - t) ** 2;
-    g.position.x = (half + ARRIVAL_MARGIN) * (1 - e);
+    // The start distance is fixed once the drive begins. It must not follow the camera: the camera moves
+    // when the chef picker opens, and the wheels (which turn by distance rolled) would start spinning.
+    const startX = go && !Number.isNaN(a.startX) ? a.startX : half + ARRIVAL_MARGIN;
+    if (go && Number.isNaN(a.startX)) a.startX = startX;
+    g.position.x = startX * (1 - e);
     g.position.y = t > 0 && t < 1 ? Math.sin(a.elapsed * BOUNCE_RATE) * BOUNCE_HEIGHT * speed : 0;
     // The nose dips as it brakes (positive z-rotation lowers the left, front, end) and settles back.
     g.rotation.z = BRAKE_PITCH * Math.sin(Math.PI * t) * t;
     driving.current.current = go && t > 0 && t < 0.9;
     // The wheels turn by the distance covered, in truck units, so they slow as it brakes.
-    driving.current.roll = ((half + ARRIVAL_MARGIN) * e) / TRUCK_SCALE;
+    driving.current.roll = (startX * e) / TRUCK_SCALE;
     if (go && t >= 1 && !a.done) {
       a.done = true;
       onArrived();
