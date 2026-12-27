@@ -56,8 +56,9 @@ function Vignette({ tint }: { tint: string }) {
  * @param props.theme - active theme
  * @param props.center - world point the sun and its shadow frustum are centred on
  * @param props.halfSize - half extent of the shadow frustum (covers the truck, not the world)
+ * @param props.sunOffset - where the sun sits relative to the centre; a low sun casts long shadows
  */
-export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [number, number, number]; halfSize: [number, number] }) {
+export function Lighting({ theme, center, halfSize, sunOffset = [-4.5, 9, 3.5] }: { theme: Theme; center: [number, number, number]; halfSize: [number, number]; sunOffset?: [number, number, number] }) {
   const { gl } = useThree();
   const target = useMemo(() => new THREE.Object3D(), []);
   const l = theme.light;
@@ -97,7 +98,7 @@ export function Lighting({ theme, center, halfSize }: { theme: Theme; center: [n
       <primitive object={target} position={center} />
       <directionalLight
         // Low and to the front-left: long enough shadows to give stations and chefs volume.
-        position={[cx - 4.5, cy + 9, cz + 3.5]}
+        position={[cx + sunOffset[0], cy + sunOffset[1], cz + sunOffset[2]]}
         target={target}
         intensity={l.sunIntensity}
         color={l.sun}

@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { isWalkable } from '@loco/shared';
+import { getLevelEnv, isWalkable } from '@loco/shared';
 import type { LevelDef, StationDef } from '@loco/shared';
 import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
@@ -11,6 +11,8 @@ import { ACTIVE_THEME as THEME } from './theme';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
 import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
 import { DevHooks } from './DevHooks';
+import { LevelEnvironment } from './env/LevelEnvironment';
+import { levelTheme } from './env/levelTheme';
 import { HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
@@ -303,6 +305,9 @@ export function GameScene({ host }: { host: GameHost }) {
   const lastFloorTap = useRef<{ x: number; y: number; at: number } | null>(null);
 
   const quality = QUALITY[deviceQuality()];
+  // Each level has its own sky, light and street (data in content/envs.ts); the kitchen stays shared.
+  const env = getLevelEnv(level.id);
+  const theme = levelTheme(env);
 
   const addMarker = useCallback((x: number, z: number) => {
     const id = nextId.current++;
@@ -343,15 +348,16 @@ export function GameScene({ host }: { host: GameHost }) {
 
   return (
     <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
-      <color attach="background" args={[THEME.sky]} />
+      <color attach="background" args={[theme.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
-      <fog attach="fog" args={[THEME.sky, 34, 70]} />
-      <Lighting theme={THEME} center={[(level.cols - 1) / 2, 0, (level.rows - 1) / 2 - 1]} halfSize={[level.cols / 2 + 2.5, level.rows / 2 + 3]} />
+      <fog attach="fog" args={[theme.sky, env.fogNear, env.fogFar]} />
+      <Lighting theme={theme} sunOffset={env.light.sunOffset} center={[(level.cols - 1) / 2, 0, (level.rows - 1) / 2 - 1]} halfSize={[level.cols / 2 + 2.5, level.rows / 2 + 3]} />
       <CameraRig level={level} />
       <Clock host={host} />
       {import.meta.env.DEV && <DevHooks host={host} />}
-      <TruckDressing level={level} theme={THEME} />
-      <StationModels level={level} host={host} theme={THEME} />
+      <TruckDressing level={level} theme={theme} bareStreet />
+      <LevelEnvironment level={level} env={env} theme={theme} />
+      <StationModels level={level} host={host} theme={theme} />
       {/* No floating badges: each station is recognisable from its own model. */}
       <Stations host={host} onTap={onStation} />
       {/* Every chef is drawn; in co-op the others are teammates. Long-press clears only your own queue. */}
@@ -361,8 +367,8 @@ export function GameScene({ host }: { host: GameHost }) {
       <ChefLongPress host={host} id={host.seat} />
       <Customers host={host} />
       <AnimationLayer host={host} customerModel={customerModel} slotX={(slot) => slotX(level, slot)} />
-      <PeopleShadows host={host} customerSpot={(slot) => slotX(level, slot)} customerZ={CUSTOMER_Z} tint={THEME.shadowTint} />
-      <LightPools level={level} theme={THEME} />
+      <PeopleShadows host={host} customerSpot={(slot) => slotX(level, slot)} customerZ={CUSTOMER_Z} tint={theme.shadowTint} />
+      <LightPools level={level} theme={theme} />
       <HeatGlow level={level} host={host} />
       {quality.sparks && <Sizzle level={level} host={host} />}
       {markers.map((m) => (

@@ -486,8 +486,9 @@ function truckBody(m: ModelBuilder, s: ModelBuilder, w: ModelBuilder, l: ModelBu
  * @param l - lamp builder
  * @param t - theme
  * @param level - level grid
+ * @param bare - draw only the curb: the level's own scenery supplies markings and props
  */
-function street(m: ModelBuilder, s: ModelBuilder, w: ModelBuilder, l: ModelBuilder, t: Theme, level: LevelDef): void {
+function street(m: ModelBuilder, s: ModelBuilder, w: ModelBuilder, l: ModelBuilder, t: Theme, level: LevelDef, bare: boolean): void {
   const { x0, x1, z0, z1 } = bounds(level);
   const cx = (x0 + x1) / 2;
   const curbZ = z0 - 0.45;
@@ -497,6 +498,8 @@ function street(m: ModelBuilder, s: ModelBuilder, w: ModelBuilder, l: ModelBuild
   m.add(new THREE.PlaneGeometry(40, SIDEWALK_Y - STREET_Y), t.sidewalk, { pos: [cx, (SIDEWALK_Y + STREET_Y) / 2, curbZ] });
   m.add(rbox(40, 0.06, 0.16, 0.03), '#FFF8EA', { pos: [cx, SIDEWALK_Y - 0.02, curbZ - 0.06] });
   for (let x = x0 - 6; x < x1 + 6; x += 1.4) m.add(rbox(0.7, 0.062, 0.17, 0.03), PROP.bloomYellow, { pos: [x, SIDEWALK_Y - 0.019, curbZ - 0.06] });
+
+  if (bare) return;
 
   // Parking bay lines either side of the truck plus a crosswalk at the far end.
   for (const x of [x0 - 0.95, x1 + 0.95]) m.add(rbox(0.1, 0.01, z1 - z0 + 1.5, 0.004), '#F4F1E8', { pos: [x, STREET_Y + 0.005, (z0 + z1) / 2 + 0.6] });
@@ -638,21 +641,22 @@ function bunting(m: ModelBuilder, t: Theme, level: LevelDef): void {
  * The truck, its floor and the street, merged per material for a handful of draw calls.
  * @param props.level - level whose grid the truck wraps
  * @param props.theme - active theme
+ * @param props.bareStreet - leave the street and pavement empty for a level environment to dress
  */
-export function TruckDressing({ level, theme }: { level: LevelDef; theme: Theme }) {
+export function TruckDressing({ level, theme, bareStreet = false }: { level: LevelDef; theme: Theme; bareStreet?: boolean }) {
   const built = useMemo(() => {
     const m = new ModelBuilder();
     const s = new ModelBuilder();
     const w = new ModelBuilder();
     const l = new ModelBuilder();
     truckBody(m, s, w, l, theme, level);
-    street(m, s, w, l, theme, level);
+    street(m, s, w, l, theme, level, bareStreet);
     bunting(m, theme, level);
     truckDetails(m, s, w, l, theme, level);
     // Darken everything towards the ground it stands on.
     const ao = { floor: 0, reach: 0.75, strength: 0.3, tint: theme.shadowTint };
     return { matte: shade(m.build(), ao), steel: shade(s.build(), ao), wood: shade(w.build(), ao), lamp: l.build(), floor: floorGeometry(level, theme), rug: rugGeometry(level, theme), awning: awningGeometry(level) };
-  }, [level, theme]);
+  }, [level, theme, bareStreet]);
 
   const floorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: floorTexture(theme), vertexColors: true, roughness: 0.8 }), [theme]);
   const rugMat = useMemo(() => new THREE.MeshStandardMaterial({ map: rugTexture(theme), vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [theme]);

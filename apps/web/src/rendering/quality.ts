@@ -15,10 +15,10 @@ export interface DeviceHints {
 const LOW_CORES = 4;
 const LOW_MEMORY_GB = 3;
 
-/** Settings per tier. */
+/** Settings per tier. weather and ambient scale particle counts and street-life counts (1 = full). */
 export const QUALITY = {
-  low: { shadowMapSize: 512, rimLight: false, sparks: false },
-  high: { shadowMapSize: 1024, rimLight: true, sparks: true },
+  low: { shadowMapSize: 512, rimLight: false, sparks: false, weather: 0.4, ambient: 0.6 },
+  high: { shadowMapSize: 1024, rimLight: true, sparks: true, weather: 1, ambient: 1 },
 } as const;
 
 /**
