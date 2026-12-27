@@ -31,6 +31,7 @@ describe('protocol', () => {
     expect(ClientMessages['room:join'].safeParse({ code: 'WXYZ', color: 'red', token: 'abcdefgh12', skin: 'pirate' }).success).toBe(true);
     expect(ClientMessages['room:skin'].safeParse({ skin: 'robot' }).success).toBe(true);
     expect(ClientMessages['room:skin'].safeParse({ skin: 'robot', hat: 'purple' }).success).toBe(true);
+    expect(ClientMessages['room:skin'].safeParse({ skin: 'shihtzu', hat: 'red' }).success).toBe(true);
     expect(ClientMessages['room:skin'].safeParse({ skin: 'wizard' }).success).toBe(false);
     expect(ClientMessages['room:skin'].safeParse({ skin: 'robot', hat: '#ff0000' }).success).toBe(false);
     expect(ClientMessages['room:skin'].safeParse({}).success).toBe(false);

@@ -48,6 +48,7 @@ export const SKIN_LIFE: Record<ChefSkinId, SkinLife> = {
   astronaut: { float: 0.03, openMax: 1, swing: 1.4, hatSway: 0.8 },
   robot: { float: 0, openMax: 1, swing: 1.5, hatSway: 0.3 },
   cowboy: { float: 0, openMax: 1, swing: 1.2, hatSway: 1 },
+  shihtzu: { float: 0, openMax: 1, swing: 1.6, hatSway: 1.3 },
 };
 
 /** Which skin-specific idle act runs as variant 4. */
@@ -61,6 +62,7 @@ const SPECIAL_ACT: Record<ChefSkinId, string> = {
   astronaut: 'float',
   robot: 'glitch',
   cowboy: 'tip',
+  shihtzu: 'tilt',
 };
 
 /** What a chef is doing and what just happened to it, written by the caller each frame. */
@@ -350,6 +352,12 @@ function applyAct(i: LifeInput, o: LifeOut, act: string, p: number): void {
         o.headYaw += 0.16 * (Math.floor(p * 40) % 2 === 0 ? 1 : -1);
         o.eyeOpen *= Math.floor(p * 14) % 2 === 0 ? 1 : 0.12;
       }
+      break;
+    case 'tilt':
+      // The classic curious dog head tilt, held, with a little perk of the eyes.
+      o.headRoll += 0.38 * arc;
+      o.headPitch -= 0.08 * arc;
+      o.eyeSize *= 1 + 0.1 * arc;
       break;
     case 'tip':
       // Tipping the hat: nod down and hold.

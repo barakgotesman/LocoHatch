@@ -39,6 +39,7 @@ export const APP_PIVOT: Record<ChefSkinId, [number, number, number]> = {
   astronaut: [0.18, 1.25, -0.1],
   robot: [0, 1.2, 0],
   cowboy: [0.38, 1.12, 0.05],
+  shihtzu: [0, 1.16, 0.04],
 };
 
 /**
@@ -377,7 +378,65 @@ const cowboy: SkinBuilder = (b, jacket, hat) => {
   b.add(sphere(0.045, 7, 5), '#FFD23F', { pos: [0.38, 0.9, 0.05] });
 };
 
-const BUILDERS: Record<ChefSkinId, SkinBuilder> = { classic, mexican, pirate, sushi, pizzaiolo, viking, astronaut, robot, cowboy };
+/**
+ * Shih Tzu: a fluffy cream dog with golden patches. Round head with a long fur fringe falling
+ * over big dark eyes, a short flat muzzle with a dark nose and a pink tongue, long floppy ears,
+ * a plumed tail, and a topknot tied with a bow in the hat colour (the swinging part). Eyes are
+ * plain dark ovals so they still read on a phone and slide and blink with the living-chef layer.
+ * @param b - the rig
+ * @param jacket - jacket colour
+ * @param hat - bow colour
+ */
+const shihtzu: SkinBuilder = (b, jacket, hat) => {
+  const cream = '#F7EEDB';
+  const gold = '#C98A4B';
+  const goldDark = '#A86F3A';
+  const r = HEAD_R;
+  boots(b, '#F1E3C8');
+  torso(b, jacket);
+  // Small cream bib and a plumed tail curling up behind (body part, so it stays with the hips).
+  b.add(rbox(0.3, 0.3, 0.06, 0.03), cream, { pos: [0, 0.4, 0.255], rot: [0.08, 0, 0] });
+  b.add(sphere(0.12, 10, 8), cream, { pos: [0, 0.42, -0.32], scale: [0.8, 1.3, 0.9] });
+  b.add(sphere(0.09, 8, 6), gold, { pos: [0, 0.6, -0.36], scale: [0.9, 1.1, 0.9] });
+  arms(b, jacket, cream);
+  // Head: a big round fluffy ball with a golden cap and back, cheek fluff and a flat muzzle.
+  b.use('head');
+  b.add(sphere(r, 18, 14), cream, { pos: [0, HEAD_Y, 0] });
+  b.add(sphere(r * 0.98, 14, 10), gold, { pos: [0, HEAD_Y + 0.06, -0.05], scale: [1, 0.85, 0.92] });
+  for (const s of [-1, 1]) {
+    b.add(sphere(0.1, 8, 6), cream, { pos: [s * 0.17, HEAD_Y - 0.08, 0.13], scale: [1, 0.9, 0.9] });
+    // Long floppy ears with a darker fringe hanging down past the jaw.
+    b.add(sphere(0.12, 10, 8), gold, { pos: [s * 0.27, HEAD_Y - 0.1, -0.01], scale: [0.4, 1.7, 0.85], rot: [0, 0, s * 0.12] });
+    b.add(sphere(0.07, 8, 6), goldDark, { pos: [s * 0.29, HEAD_Y - 0.28, -0.01], scale: [0.45, 1.2, 0.8] });
+  }
+  // White blaze up the middle of the face, short muzzle, nose, mouth and a little tongue.
+  b.add(sphere(0.07, 8, 6), cream, { pos: [0, HEAD_Y + 0.1, 0.19], scale: [0.8, 1.6, 0.6] });
+  b.add(sphere(0.115, 12, 9), cream, { pos: [0, HEAD_Y - 0.07, 0.19], scale: [1.15, 0.8, 0.8] });
+  b.add(sphere(0.04, 8, 6), '#1A1A22', { pos: [0, HEAD_Y - 0.03, 0.29], scale: [1.3, 0.9, 0.8] });
+  b.add(rbox(0.07, 0.016, 0.02, 0.006), '#3A2A2A', { pos: [0, HEAD_Y - 0.115, 0.285] });
+  b.add(sphere(0.03, 6, 5), '#FF7B8E', { pos: [0.02, HEAD_Y - 0.14, 0.275], scale: [0.9, 1.2, 0.5] });
+  // Moustache and beard fluff around the muzzle.
+  for (const s of [-1, 1]) b.add(sphere(0.045, 7, 5), cream, { pos: [s * 0.09, HEAD_Y - 0.1, 0.25], scale: [1, 0.8, 0.8] });
+  // Fur fringe over the brow, falling from the topknot to just above the eyes.
+  for (const [x, w] of [[-0.15, 0.8], [-0.075, 1], [0, 1.05], [0.075, 1], [0.15, 0.8]] as const) {
+    const z = Math.sqrt(Math.max(0.0001, r * r - x * x)) * 0.9;
+    b.add(sphere(0.055, 8, 6), cream, { pos: [x, HEAD_Y + 0.115 - Math.abs(x) * 0.25, z], scale: [w, 1.3, 0.62], rot: [0, 0, -x * 0.9] });
+  }
+  // Topknot of fur (static) under the bow.
+  b.add(sphere(0.07, 8, 6), cream, { pos: [0, HEAD_Y + 0.25, 0.04], scale: [0.9, 1.1, 0.9] });
+  // Eyes: big dark ovals with a glint, no whites, set just under the fringe.
+  for (const x of [-0.095, 0.095]) {
+    b.parts.eyes.add(sphere(0.054, 10, 8), '#14141C', { pos: [x, HEAD_Y + 0.01, r * 0.86], scale: [1, 1.12, 0.6] });
+    b.parts.eyes.add(sphere(0.016, 5, 4), '#FFFFFF', { pos: [x + 0.016, HEAD_Y + 0.03, r * 0.86 + 0.03] });
+  }
+  // The bow: two loops and a knot in the hat colour, swinging on the topknot.
+  b.use('app');
+  const knot = mixColor(hat, '#000000', 0.25);
+  for (const s of [-1, 1]) b.add(sphere(0.075, 9, 7), hat, { pos: [s * 0.09, 1.2, 0.04], scale: [1.15, 0.85, 0.5], rot: [0, 0, s * 0.35] });
+  b.add(sphere(0.04, 7, 5), knot, { pos: [0, 1.2, 0.045] });
+};
+
+const BUILDERS: Record<ChefSkinId, SkinBuilder> = { classic, mexican, pirate, sushi, pizzaiolo, viking, astronaut, robot, cowboy, shihtzu };
 
 /** The four finished parts of a chef, each a vertex-coloured geometry. */
 export type RigGeometry = Record<PartName, THREE.BufferGeometry>;

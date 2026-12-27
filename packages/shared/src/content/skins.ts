@@ -5,7 +5,7 @@
  */
 
 /** Every skin a player can wear, in carousel order. */
-export const CHEF_SKIN_IDS = ['classic', 'mexican', 'pirate', 'sushi', 'pizzaiolo', 'viking', 'astronaut', 'robot', 'cowboy'] as const;
+export const CHEF_SKIN_IDS = ['classic', 'mexican', 'pirate', 'sushi', 'pizzaiolo', 'viking', 'astronaut', 'robot', 'cowboy', 'shihtzu'] as const;
 export type ChefSkinId = (typeof CHEF_SKIN_IDS)[number];
 
 /**
@@ -46,6 +46,7 @@ export const CHEF_SKINS: Record<ChefSkinId, ChefSkinDef> = {
   astronaut: { id: 'astronaut', nameKey: 'skin.astronaut', name: 'Astro', defaultHat: 'orange' },
   robot: { id: 'robot', nameKey: 'skin.robot', name: 'Robot', defaultHat: 'yellow' },
   cowboy: { id: 'cowboy', nameKey: 'skin.cowboy', name: 'Cowboy', defaultHat: 'orange' },
+  shihtzu: { id: 'shihtzu', nameKey: 'skin.shihtzu', name: 'Shih Tzu', defaultHat: 'red' },
 };
 
 export const DEFAULT_SKIN: ChefSkinId = 'classic';
