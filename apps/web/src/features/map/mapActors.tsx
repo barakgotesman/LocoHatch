@@ -465,6 +465,7 @@ export function Clouds({
  * Pulls the camera along unless the player is dragging.
  * @param props.curve - road
  * @param props.at - road position to reach, in pad units (fractions lie between pads)
+ * @param props.liveAt - written every frame with where the truck is now (pad units), for the street people
  * @param props.focus - shared camera focus
  * @param props.lift - ground height under a road z
  * @param props.onArrive - reached the position
@@ -472,12 +473,14 @@ export function Clouds({
 export function Truck({
   curve,
   at,
+  liveAt,
   focus,
   lift,
   onArrive,
 }: {
   curve: THREE.CatmullRomCurve3;
   at: number;
+  liveAt: React.RefObject<number>;
   focus: React.RefObject<Focus>;
   lift: (z: number) => number;
   onArrive: (at: number) => void;
@@ -508,6 +511,7 @@ export function Truck({
     drive.current = moving;
     t.current = reduced || Math.abs(diff) <= step ? goal : t.current + Math.sign(diff) * step;
     curve.getPoint(t.current, p);
+    liveAt.current = t.current * Math.max(1, SLOT_COUNT - 1);
     // Tangent from the raw parameter matches getPoint; reverse it when driving back down.
     curve.getTangent(THREE.MathUtils.clamp(t.current, 0, 1), tan);
     fwd.copy(tan);

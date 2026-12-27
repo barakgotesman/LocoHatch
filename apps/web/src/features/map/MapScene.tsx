@@ -6,6 +6,7 @@ import type * as THREE from 'three';
 import type { Progress } from '../../storage/progress';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { LEVEL_ORDER } from '@loco/shared';
+import { PeopleLayer } from './PeopleLayer';
 import { Birds, Clouds, SuggestionPins, Tokens, Truck } from './mapActors';
 import type { PadSuggestion, RevealState } from './mapActors';
 import { CameraRig, DRAG_TAP_PX, FOV } from './mapCamera';
@@ -75,13 +76,15 @@ export interface MapSceneProps {
  * animations that live in shaders (swaying palms, bobbing boats) and the drifting ripples.
  * @param props.slots - pads
  * @param props.curve - road curve
+ * @param props.liveAt - the truck's live position in pad units, for the street people to give way to
  */
-function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.CatmullRomCurve3 }) {
+function World({ slots, curve, liveAt }: { slots: readonly MapSlot[]; curve: THREE.CatmullRomCurve3; liveAt: React.RefObject<number> }) {
   const reduced = usePrefersReducedMotion();
   const built = useMemo(
     () => ({ sea: buildSea(), coast: buildCoast(slots), road: buildRoadMesh(slots, curve), regions: buildProps(slots, curve) }),
     [slots, curve],
   );
+  const seaTaken = useMemo(() => built.regions.flatMap((r) => r.seaTaken), [built]);
   const shadows = useMemo(() => shadowMesh(built.regions.flatMap((r) => r.shadows)), [built]);
 
   useFrame((_, delta) => {
@@ -108,6 +111,7 @@ function World({ slots, curve }: { slots: readonly MapSlot[]; curve: THREE.Catmu
           <mesh geometry={r.glow} material={glowMat} raycast={() => null} />
         </group>
       ))}
+      <PeopleLayer slots={slots} curve={curve} seaTaken={seaTaken} liveAt={liveAt} />
     </>
   );
 }
@@ -120,6 +124,8 @@ export function MapScene({ progress, open, target, mode = 'drive', onGo, onSugge
   const slots = useMemo(buildSlots, []);
   const curve = useMemo(() => buildRoad(slots), [slots]);
   const shakes = useRef(new Map<number, number>());
+  /** The truck's live position in pad units. */
+  const liveAt = useRef(target.at);
   const reveal = useRef<RevealState>({ index: -1, p: 0, done: false });
   const clock = useRef<THREE.Clock | null>(null);
   const light = useRef<THREE.DirectionalLight>(null);
@@ -190,7 +196,7 @@ export function MapScene({ progress, open, target, mode = 'drive', onGo, onSugge
         <directionalLight ref={light} color="#FFE0B5" intensity={2.3} position={SUN_OFFSET} />
         <directionalLight color={RIM.color} intensity={RIM.intensity} position={RIM.position} />
         <CameraRig focus={focus} minZ={slots[slots.length - 1]!.pos.z} maxZ={slots[0]!.pos.z} light={light} />
-        <World slots={slots} curve={curve} />
+        <World slots={slots} curve={curve} liveAt={liveAt} />
         <Clouds slots={slots} covered={covered} revealIndex={revealIndex} reveal={reveal} shakes={shakes} onRevealDone={onRevealDone} />
         {/* Invisible ground that catches taps on the road and the verges (pads and props sit above it). */}
         <mesh position={[0, 0.05, slots[0]!.pos.z - groundDepth / 2 + GROUND_MARGIN]} rotation-x={-Math.PI / 2} visible={false} onClick={onGround}>
@@ -198,7 +204,7 @@ export function MapScene({ progress, open, target, mode = 'drive', onGo, onSugge
         </mesh>
         <Tokens slots={slots} open={open} progress={progress} selected={parkedLevel} onPad={onPad} shakes={shakes} reveal={reveal} />
         <SuggestionPins slots={slots} suggestions={suggestions} />
-        <Truck curve={curve} at={target.at} focus={focus} lift={(z) => heightAt(slots, z)} onArrive={(at) => onArrive?.(at)} />
+        <Truck curve={curve} at={target.at} liveAt={liveAt} focus={focus} lift={(z) => heightAt(slots, z)} onArrive={(at) => onArrive?.(at)} />
         <Birds focus={focus} />
       </Canvas>
       {/* A soft vignette pulls the eye to the road and calms the corners. */}

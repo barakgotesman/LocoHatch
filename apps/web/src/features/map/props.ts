@@ -48,10 +48,12 @@ export interface RegionBake {
   glow: THREE.BufferGeometry;
   /** Contact shadow decals of the region's props. */
   shadows: THREE.Matrix4[];
+  /** Footprints out on the water (landmarks), so swimmers and boats can keep clear of them. */
+  seaTaken: Spot[];
 }
 
 /** A taken footprint. */
-interface Spot {
+export interface Spot {
   x: number;
   z: number;
   r: number;
@@ -346,7 +348,7 @@ class Region {
    * @returns the region bake
    */
   build(): RegionBake {
-    return { solid: this.solid.build(), glow: this.glow.build(), shadows: this.shadows };
+    return { solid: this.solid.build(), glow: this.glow.build(), shadows: this.shadows, seaTaken: this.placed.filter((p) => p.x < shoreX(p.z) + 0.2) };
   }
 }
 
@@ -387,6 +389,11 @@ function highRise(rg: Region): (look: number) => PropModel {
   return (look) => tower(7 + Math.floor(rg.rnd() * 9), TOWER_GLASS[look]!, 0.42 + rg.rnd() * 0.22, rg.rnd() < 0.35);
 }
 
+/** Where the sea front's breakwaters and sailboats sit, shared with the swimmers' layout so they keep clear. */
+export const BREAKWATER = { first: 2.2, step: 4.3, halfLength: 0.9, offset: 1.05 } as const;
+/** The two sailboats of a sea front: z from the stretch's near/far end, and offset from the shore. */
+export const SAILBOATS = [{ from: 'near', dz: -4.4, offset: 0.85 }, { from: 'far', dz: 1.6, offset: 2.0 }] as const;
+
 /**
  * The sea front every stretch shares: palms and lamps along the promenade, a breakwater with
  * surf offshore and now and then a boat.
@@ -405,7 +412,7 @@ function seaFront(rg: Region): void {
     else rg.add(seat, 0.2, x, z, -Math.PI / 2);
   }
   // Breakwaters: separate runs with gaps, parallel to the shore.
-  for (let z = near - 2.2, i = 0; z > far; z -= 4.3, i++) {
+  for (let z = near - BREAKWATER.first, i = 0; z > far; z -= BREAKWATER.step, i++) {
     if (!rg.harbour(z)) rg.put(breakwater(31 + i * 7 + Math.round(near), 9), shoreX(z) - 1.05, WATER_Y, z, i % 2 ? 0.16 : -0.14);
   }
   if (!rg.harbour(near - 4.4)) rg.put(sailboat(rg.pick([C.red, C.blue, C.navy])), shoreX(near - 4.4) - 0.85, WATER_Y, near - 4.4, 0.5 + rg.rnd(), 0.9);
