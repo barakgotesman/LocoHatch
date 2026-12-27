@@ -106,7 +106,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       {/* The poster keeps its shape and is scaled by window height; bands of its own colours (above) carry it to the edges. */}
       <PosterArt
         truck={!sceneReady}
-        className="pointer-events-none absolute bottom-0 left-1/2 h-[76%] w-auto max-w-none -translate-x-1/2"
+        className="pointer-events-none absolute bottom-0 left-1/2 h-[76%] w-auto max-w-none -translate-x-1/2 [-webkit-mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
       />
       <SceneBoundary>
         <Suspense fallback={null}>
@@ -138,7 +138,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       </div>
 
       <div
-        className="relative z-10 mt-auto flex w-full max-w-[340px] flex-col items-stretch gap-3 px-4"
+        // On a wide window the buttons sit bottom-left instead of dead centre, so the 3D truck is not covered.
+        className="relative z-10 mt-auto flex w-full max-w-[340px] flex-col items-stretch gap-3 px-4 landscape:absolute landscape:bottom-0 landscape:left-[max(24px,5vw)] landscape:mt-0 landscape:w-[300px] landscape:px-0"
         style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
       >
         <div data-rise>
