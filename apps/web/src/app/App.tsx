@@ -188,8 +188,8 @@ export function App() {
   return (
     <div className="relative h-full overflow-hidden">
       <Suspense fallback={<Loading />}>{view()}</Suspense>
-      {screen.kind === 'home' && <PartyBubble onOpen={() => go({ kind: 'party' })} top="calc(env(safe-area-inset-top) + 76px)" />}
-      {screen.kind === 'map' && <PartyBubble onOpen={() => go({ kind: 'party' })} top="calc(env(safe-area-inset-top) + 12px)" />}
+      {screen.kind === 'home' && <PartyBubble onOpen={() => go({ kind: 'party' })} place={{ bottom: 'calc(max(20px, env(safe-area-inset-bottom)) + 168px)' }} />}
+      {screen.kind === 'map' && <PartyBubble onOpen={() => go({ kind: 'party' })} place={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} />}
       <PartyNotices onPartyScreen={screen.kind === 'party'} />
       <ScreenWipe ref={wipe} />
     </div>

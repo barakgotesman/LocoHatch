@@ -11,9 +11,9 @@ import { selectIsHost, usePartyStore } from './partyStore';
  * and one state glyph: the host sees a tick once a friend is ready, a guest sees an hourglass
  * while the host chooses. Tapping it opens the Together screen. Hidden with no party.
  * @param props.onOpen - open the Together screen
- * @param props.top - CSS top offset, so each screen can park it clear of its own buttons
+ * @param props.place - top or bottom offset, so each screen can park it clear of its own controls
  */
-export function PartyBubble({ onOpen, top }: { onOpen: () => void; top: string }) {
+export function PartyBubble({ onOpen, place }: { onOpen: () => void; place: { top: string } | { bottom: string } }) {
   const room = usePartyStore((s) => s.room);
   const seat = usePartyStore((s) => s.seat);
   const rejoining = usePartyStore((s) => s.rejoining);
@@ -52,7 +52,7 @@ export function PartyBubble({ onOpen, top }: { onOpen: () => void; top: string }
       onClick={onOpen}
       aria-label={`Party ${room.code}, ${room.players.length} of ${MAX_PLAYERS} players, ${state.label}. Open`}
       className="press tag absolute right-3 z-10 flex min-h-12 items-center gap-2 py-1.5 pl-3 pr-5"
-      style={{ top, '--face': 'var(--color-stucco)', '--label': 'var(--color-navy)' } as CSSProperties}
+      style={{ ...place, ...({ '--face': 'var(--color-stucco)', '--label': 'var(--color-navy)' } as CSSProperties) }}
     >
       <span className="flex items-center -space-x-1" aria-hidden>
         {room.players.map((p) => (
