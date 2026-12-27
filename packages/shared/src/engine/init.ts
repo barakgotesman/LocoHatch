@@ -34,8 +34,10 @@ export function createGame(levelId: string, seed: number, players = 1): GameStat
     nextSpawnTick: Math.round(level.firstTicketSec * TICKS_PER_SEC),
     score: 0,
     streak: 0,
-    stats: { served: 0, expired: 0, trashed: 0, bestStreak: 0 },
+    stats: { served: 0, expired: 0, trashed: 0, bestStreak: 0, ...(level.regulars ? { regularsServed: 0, vipsServed: 0 } : {}) },
     chefStats: level.chefSpawns.slice(0, players).map(() => ({ chops: 0, plated: 0, served: 0, perfect: 0, passed: 0, burntTrashed: 0 })),
     placedBy: {},
+    // Only levels with a regulars block carry the extra state, so every other level is unchanged.
+    ...(level.regulars ? { customers: { loyalty: {}, vipsArrived: 0 } } : {}),
   };
 }

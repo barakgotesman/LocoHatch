@@ -43,6 +43,12 @@ export interface ChefState {
   dashCooldownTicks: number;
 }
 
+/** Who is at the hatch, when the order comes from a regular or a VIP. Absent for ordinary customers. */
+export interface CustomerRef {
+  personaId: string;
+  kind: 'regular' | 'vip';
+}
+
 export interface Ticket {
   id: number;
   recipeId: string;
@@ -50,6 +56,16 @@ export interface Ticket {
   remainingTicks: number;
   /** Ticket twist, present only on levels that enable modifiers. */
   modifier?: TicketModifier;
+  /** Regulars and VIPs only (levels with a `regulars` block). */
+  customer?: CustomerRef;
+}
+
+/** Regulars bookkeeping. Present only on levels that enable regulars. */
+export interface CustomerState {
+  /** Times each regular was served earlier in the run, by persona id. */
+  loyalty: Record<string, number>;
+  /** How many VIPs have arrived so far, for the per-level cap. */
+  vipsArrived: number;
 }
 
 export interface GameStats {
@@ -57,6 +73,10 @@ export interface GameStats {
   expired: number;
   trashed: number;
   bestStreak: number;
+  /** Regulars served this run. Present only on levels that enable regulars. */
+  regularsServed?: number;
+  /** VIPs served this run. Present only on levels that enable regulars. */
+  vipsServed?: number;
 }
 
 /**
@@ -99,6 +119,8 @@ export interface GameState {
   chefStats: ChefStats[];
   /** Counter id -> chef who last put something there; lets a teammate's pickup count as a pass. */
   placedBy: Record<string, number>;
+  /** Regulars and VIPs bookkeeping. Present only on levels that enable regulars. */
+  customers?: CustomerState;
 }
 
 /** What a player asks for. Intents only: never positions or scores. */
@@ -140,6 +162,11 @@ export type GameEvent =
   /** `modifier` is present only when the new ticket has a twist. */
   | { type: 'ticketNew'; ticketId: number; modifier?: TicketModifier }
   | { type: 'ticketExpired'; ticketId: number }
+  // Regulars and VIPs (only emitted on levels that enable them).
+  | { type: 'customerArrived'; ticketId: number; personaId: string; kind: 'regular' | 'vip' }
+  | { type: 'regularServed'; ticketId: number; personaId: string; bonusTip: number; loyaltyTier: number; timesServed: number }
+  | { type: 'vipServed'; ticketId: number; personaId: string; bonusTip: number }
+  | { type: 'vipLeft'; ticketId: number; personaId: string }
   | { type: 'levelEnd'; score: number; stars: number; awards?: AwardResult[] };
 
 export interface StepResult {

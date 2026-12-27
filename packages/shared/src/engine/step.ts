@@ -9,6 +9,7 @@ import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
 import { isWellDone, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
+import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
 import type {
   Action,
   BlockReason,
@@ -570,7 +571,9 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const tip = Math.round(SCORING.tipMax * (ticket.remainingTicks / ticket.patienceTicks) * (rush ? 2 : 1));
   const perfect = plate.items.filter((i) => i.perfect).length;
-  const points = (ticketValue(ticket) + tip + perfect * SCORING.perfectBonus) * multiplier;
+  // Regulars and VIPs: extra tip from content tunables; 0 (and no state touched) for everyone else.
+  const bonusTip = customerBonusTip(s, ticket, tip);
+  const points = (ticketValue(ticket) + tip + bonusTip + perfect * SCORING.perfectBonus) * multiplier;
 
   s.score += points;
   s.streak = inOrder ? s.streak + 1 : 0;
@@ -583,12 +586,13 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
     chef: chef.id,
     ticketId: ticket.id,
     points,
-    tip,
+    tip: tip + bonusTip,
     perfect,
     multiplier,
     inOrder,
     ...(ticket.modifier ? { modifier: ticket.modifier } : {}),
   });
+  recordCustomerServed(s, ticket, bonusTip, events);
 }
 
 /**
@@ -604,6 +608,7 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
     s.streak = 0;
     s.stats.expired += 1;
     events.push({ type: 'ticketExpired', ticketId: gone.id });
+    recordCustomerLeft(gone, events);
   }
   s.tickets = left;
 
@@ -619,15 +624,28 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
     return;
   }
 
-  const recipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
+  const randomRecipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
+  // Regulars and VIPs: null (and no RNG drawn) unless the level enables them.
+  const pick = pickCustomer(s, level);
+  const recipeId = pick?.recipeId ?? randomRecipeId;
   // Only levels with a modifier config draw extra random numbers; plain levels keep their stream.
-  const modifier = level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
-  const patienceTicks = ticketPatienceTicks(level, modifier);
-  const ticket: Ticket = { id: s.nextTicketId, recipeId, patienceTicks, remainingTicks: patienceTicks };
+  // A regular's or VIP's ticket is never twisted: a regular's favourite stays their exact order.
+  const modifier = !pick && level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
+  const patienceTicks = Math.round(ticketPatienceTicks(level, modifier) * (pick?.patienceMult ?? 1));
+  const ticket: Ticket = {
+    id: s.nextTicketId,
+    recipeId,
+    patienceTicks,
+    remainingTicks: patienceTicks,
+    ...(pick ? { customer: pick.customer } : {}),
+  };
   if (modifier) ticket.modifier = modifier;
   s.nextTicketId += 1;
   s.tickets.push(ticket);
   events.push({ type: 'ticketNew', ticketId: ticket.id, ...(modifier ? { modifier } : {}) });
+  if (pick) {
+    events.push({ type: 'customerArrived', ticketId: ticket.id, personaId: pick.customer.personaId, kind: pick.customer.kind });
+  }
 
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;
