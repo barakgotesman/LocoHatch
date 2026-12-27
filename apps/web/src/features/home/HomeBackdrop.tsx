@@ -17,12 +17,12 @@ const SEA_SCROLL = 0.012;
 const CLOUD_SWING = 2.2;
 const CLOUD_RATE = 0.07;
 /** Sun glow: colour, apparent size multiple of the sun's radius, and opacity. */
-const SUN_GLOW_COLOR = '#FFB070';
-const SUN_GLOW_SCALE = 2.5;
-const SUN_GLOW_OPACITY = 0.3;
-/** Roughness of the lit solid scene (matte, like the map's props). */
-const SOLID_ROUGHNESS = 0.85;
-
+const SUN_GLOW_COLOR = '#FFB347';
+const SUN_GLOW_SCALE = 3.0;
+const SUN_GLOW_OPACITY = 0.4;
+/** The pink sun path on the water: colour and opacity. */
+const PATH_COLOR = '#FF9F7A';
+const PATH_OPACITY = 0.5;
 /**
  * @param props.reduced - no waves and no cloud drift
  * @param props.zoom - the camera rig's zoom progress 0..1; the backdrop fades out as it rises
@@ -37,11 +37,13 @@ export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { curr
       return m;
     };
     return {
-      solid: flat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: SOLID_ROUGHNESS, metalness: 0 })),
+      // Lighting (haze, sun rim, lavender shade) is painted into the vertex colours, so no lights are needed.
+      solid: flat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
       glow: flat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
       sky: flat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
       clouds: flat(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
       sea: flat(new THREE.MeshBasicMaterial({ map: seaTex, toneMapped: false })),
+      path: new THREE.MeshBasicMaterial({ color: PATH_COLOR, transparent: true, opacity: PATH_OPACITY, depthWrite: false, toneMapped: false }),
       sun: new THREE.SpriteMaterial({ map: glowTex, color: SUN_GLOW_COLOR, transparent: true, opacity: SUN_GLOW_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending }),
     };
   }, [seaTex, glowTex]);
@@ -66,8 +68,8 @@ export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { curr
     lastFade.current = fade;
     const blend = fade < 0.999;
     for (const [key, m] of Object.entries(mats)) {
-      if (key === 'sun') {
-        m.opacity = SUN_GLOW_OPACITY * fade;
+      if (key === 'sun' || key === 'path') {
+        m.opacity = (key === 'sun' ? SUN_GLOW_OPACITY : PATH_OPACITY) * fade;
         continue;
       }
       m.transparent = blend;
@@ -79,9 +81,10 @@ export function HomeBackdrop({ reduced, zoom }: { reduced: boolean; zoom: { curr
   return (
     <group>
       <mesh geometry={geos.sky} material={mats.sky} raycast={() => null} frustumCulled={false} renderOrder={-3} />
-      <sprite material={mats.sun} position={[sun.x, sun.y, sun.z + 2]} scale={[geos.sunRadius * SUN_GLOW_SCALE, geos.sunRadius * SUN_GLOW_SCALE, 1]} renderOrder={-2} raycast={() => null} />
+      <sprite material={mats.sun} position={[sun.x, sun.y, sun.z + 8]} scale={[geos.sunRadius * SUN_GLOW_SCALE, geos.sunRadius * SUN_GLOW_SCALE, 1]} renderOrder={-2} raycast={() => null} />
       <mesh ref={clouds} geometry={geos.clouds} material={mats.clouds} raycast={() => null} frustumCulled={false} renderOrder={-2} />
       <mesh geometry={geos.sea} material={mats.sea} raycast={() => null} frustumCulled={false} renderOrder={-1} />
+      <mesh geometry={geos.path} material={mats.path} raycast={() => null} frustumCulled={false} renderOrder={0} />
       <mesh geometry={geos.solid} material={mats.solid} raycast={() => null} frustumCulled={false} />
       <mesh geometry={geos.glow} material={mats.glow} raycast={() => null} frustumCulled={false} />
     </group>

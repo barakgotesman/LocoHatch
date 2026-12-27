@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { ChefLook } from '@loco/shared';
 import * as THREE from 'three';
-import { COOK } from '../../rendering/ids';
 import { SEAT_JACKET } from '../../rendering/jackets';
 import { LiveChef } from '../../rendering/LiveChef';
-import { DishModel, FriesModel, ModelLights } from '../../rendering/models/showcase';
+import { ModelLights } from '../../rendering/models/showcase';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { FoodTruck } from '../../rendering/models/foodTruck';
 import { EYE_Y } from './backdropGeo';
@@ -16,7 +15,7 @@ import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
 
 /**
  * The 3D title screen: the Loco Hatch logo as bevelled letters up in the sky, the food truck
- * parked big in the foreground, with food floating around it, and behind it the 3D sunset seafront
+ * parked big in the foreground, and behind it the 3D sunset seafront
  * (HomeBackdrop) in layers of depth. The camera backs off by the window's height and width so the
  * same composition fits a tall phone and a wide desktop window, and drifts slowly for parallax.
  */
@@ -27,7 +26,7 @@ const FOV = 30;
  * surfaces (food, truck trim) flash. These bracket the scene tightly.
  */
 const NEAR = 8;
-const FAR = 420;
+const FAR = 260;
 /** Chef zoom: how fast the camera eases in and out (higher is quicker; it snaps under reduced motion). */
 const ZOOM_RATE = 3.2;
 /** Where the zoomed camera sits relative to the chef, in the chef's own frame (x is the way he faces). */
@@ -50,8 +49,8 @@ const TRUCK_YAW = -1.3;
 const DRIFT_X = 0.5;
 const DRIFT_Y = 0.12;
 const DRIFT_RATE = 0.32;
-/** The truck leans back a little toward the lens so its roof shows; the camera already looks down on it. */
-const TRUCK_TILT = 0.12;
+/** No lean: the camera already looks down on the roof, and a lean sank the near wheels into the promenade. */
+const TRUCK_TILT = 0;
 const TRUCK_SCALE = 1.55;
 /** Chef highlight: a soft warm glow behind him that pulses between these opacities (static at the first under reduced motion). */
 const CHEF_GLOW_RANGE = [0.5, 0.85] as const;
@@ -94,7 +93,9 @@ const HALF_WIDTH = 3.1;
  * Where things stand, as scene coordinates. They match the poster's drawing, which is bottom-anchored
  * and 76% of the window tall: the promenade where the truck stops is about 79% down the window.
  */
-const LOGO_POS: [number, number] = [0, 3.6];
+const LOGO_POS: [number, number] = [0, 3.85];
+/** The logo is a little smaller than its natural size so the skyline fits between it and the truck on a tall phone. */
+const LOGO_SCALE = 0.84;
 const TRUCK_GROUND_Y = -3.05;
 
 /** Shared handles between the truck stand and the camera rig. */
@@ -105,7 +106,7 @@ interface ChefAnchors {
   cam: RefObject<THREE.Group | null>;
   /** Zoom progress 0..1, written by the rig and read by things that must hold still or hide. */
   zoom: { current: number };
-  /** Things hidden while zoomed in (the floating food), so they cannot drift into the close-up. */
+  /** Things hidden while zoomed in (the logo), so they cannot get in the way of the close-up. */
   hide: RefObject<THREE.Group | null>[];
 }
 
@@ -229,16 +230,14 @@ function Logo({ reduced }: { reduced: boolean }) {
 }
 
 /**
- * The truck turning gently on the promenade, a soft shadow under it, food floating around it, and
+ * The truck turning gently on the promenade, a soft shadow under it, and
  * the player's chef standing on the serving counter. The chef is the tap target for the picker.
  * @param props.reduced - hold still
  * @param props.look - the chef at the hatch
- * @param props.anchors - handles the camera rig reads (chef, camera point, zoom, hidden food)
+ * @param props.anchors - handles the camera rig reads (chef, camera point, zoom, hidden things)
  * @param props.onChefTap - the chef was tapped
  */
 function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; look: ChefLook; anchors: ChefAnchors; onChefTap: () => void }) {
-  const burger = anchors.hide[0]!;
-  const fries = anchors.hide[1]!;
   const hint = useRef<THREE.Group>(null);
   const hop = useRef<THREE.Group>(null);
   const podium = useRef<THREE.Group>(null);
@@ -270,21 +269,13 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
     // A small hop at the start of every period draws the eye; the truck itself never moves.
     const phase = t % HOP_PERIOD;
     if (hop.current) hop.current.position.y = phase < HOP_LENGTH ? Math.sin((phase / HOP_LENGTH) * Math.PI) * HOP_HEIGHT : 0;
-    if (burger.current) {
-      burger.current.position.y = 2.6 + Math.sin(t * 1.2) * 0.16;
-      burger.current.rotation.y = t * 0.6;
-    }
-    if (fries.current) {
-      fries.current.position.y = 2.3 + Math.sin(t * 1.2 + 2) * 0.16;
-      fries.current.rotation.y = -t * 0.5;
-    }
   });
   return (
     <group>
       {/* Soft shadow on the promenade. */}
-      <mesh position={[0, 0.02, -0.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.9, 1.15, 1]}>
+      <mesh position={[0, 0.04, -0.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.9, 1.15, 1]}>
         <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color={NAVY} transparent opacity={0.2} depthWrite={false} />
+        <meshBasicMaterial color={NAVY} transparent opacity={0.2} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
       {/* The showroom turntable: only seen once zoomed in; its facets turn slowly. */}
       <group ref={podium} position={[0, -0.02, 0]} visible={false}>
@@ -339,20 +330,6 @@ function TruckStand({ reduced, look, anchors, onChefTap }: { reduced: boolean; l
         </group>
         </FoodTruck>
       </group>
-      <group ref={burger} position={[-1.7, 2.6, 1.2]} scale={1.5}>
-        <DishModel
-          items={[
-            { id: 'patty', cook: COOK.cooked },
-            { id: 'cheese' },
-            { id: 'lettuce', chopped: true },
-            { id: 'tomato', chopped: true },
-            { id: 'bun' },
-          ]}
-        />
-      </group>
-      <group ref={fries} position={[1.8, 2.3, 1.3]} scale={1.6}>
-        <FriesModel cook={COOK.cooked} />
-      </group>
     </group>
   );
 }
@@ -371,7 +348,7 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
     chef: useRef<THREE.Group>(null),
     cam: useRef<THREE.Group>(null),
     zoom: useRef(0),
-    hide: [useRef<THREE.Group>(null), useRef<THREE.Group>(null)],
+    hide: [],
   };
   const logo = useRef<THREE.Group>(null);
   anchors.hide.push(logo);
@@ -382,7 +359,7 @@ function Stage({ onReady, look, zoomed, onChefTap }: { onReady: () => void; look
       <directionalLight position={[1.5, 2, 9]} intensity={1} color="#FFF1DC" />
       <HomeBackdrop reduced={reduced} zoom={anchors.zoom} />
       <CameraRig zoomed={zoomed} anchors={anchors} reduced={reduced} />
-      <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]}>
+      <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]} scale={LOGO_SCALE}>
         <Logo reduced={reduced} />
       </group>
       {/* Tilted a little toward the camera so the truck's roof shows. */}
