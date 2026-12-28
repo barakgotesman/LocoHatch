@@ -67,5 +67,5 @@ export const LEVEL_11: LevelDef = {
   // 5 plates solo (4 open orders + 1), +1 per extra chef: generous, only stops plate spam.
   plates: { base: 5, perChef: 1 },
   // Set from the bot's worst seed (about 6600): 3 stars is just under it.
-  starScores: [900, 3100, 6300],
+  starScores: [1000, 3400, 6700],
 };

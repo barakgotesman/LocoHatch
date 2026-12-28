@@ -66,7 +66,11 @@ describe('campaign difficulty order', () => {
     }
   });
 
-  it('the bot still reaches every level three-star score, so each level is beatable', () => {
+  it('the pipelined bot reaches every level three-star score, so each level is beatable', () => {
     for (const r of rows) expect(r.botShare, `level ${r.id}`).toBeGreaterThanOrEqual(1);
+  });
+
+  it('the one-dish floor bot reaches at least one star on every level, so a beginner can pass', () => {
+    for (const r of rows) expect(r.floorOneStar, `level ${r.id}`).toBeGreaterThanOrEqual(1);
   });
 });

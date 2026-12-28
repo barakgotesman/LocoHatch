@@ -16,7 +16,9 @@ function hatches(xs: number[]): StationDef[] {
  * the extinguisher puts out one fire (three-second recharge). A chef who trashes burnt food
  * promptly never sees a flame; the fire is the cost of forgetting, never a surprise.
  *
- * The menu is the existing recipes only; the lead adds the later dishes after the merge.
+ * The menu is the steak burger, fries, pepperoni pizza and chocolate shake plus two Tel Aviv
+ * dishes that keep every heat station busy at once: the falafel pita (toaster and fryer) and the
+ * shakshuka (an egg on the grill, a chopped tomato and a toasted pita on one plate).
  */
 export const LEVEL_16: LevelDef = {
   id: '16',
@@ -53,6 +55,13 @@ export const LEVEL_16: LevelDef = {
     { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 4 } },
     { id: 'counter-2', kind: 'counter', pos: { x: 5, y: 4 } },
     { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 7 } },
+    // The pita and shakshuka corners: eggs beside the extinguisher end of the heat row, pita and
+    // tomatoes on the right wall by the boards, falafel and hummus on the lower right wall.
+    { id: 'crate-egg', kind: 'crate', pos: { x: 0, y: 0 }, ingredient: 'egg' },
+    { id: 'crate-tomato', kind: 'crate', pos: { x: 8, y: 1 }, ingredient: 'tomato' },
+    { id: 'crate-pita', kind: 'crate', pos: { x: 7, y: 0 }, ingredient: 'pita' },
+    { id: 'hummus', kind: 'sauce', pos: { x: 8, y: 7 }, ingredient: 'hummus' },
+    { id: 'crate-falafel', kind: 'crate', pos: { x: 8, y: 8 }, ingredient: 'falafel' },
   ],
   chefSpawns: [
     { x: 4, y: 5 },
@@ -61,15 +70,15 @@ export const LEVEL_16: LevelDef = {
     { x: 2, y: 5 },
   ],
   durationSec: 180,
-  recipes: ['steakBurger', 'fries', 'pepperoniPizza', 'chocolateShake'],
-  patienceSec: 70,
+  recipes: ['steakBurger', 'fries', 'pepperoniPizza', 'chocolateShake', 'falafelPita', 'shakshuka'],
+  patienceSec: 74,
   firstTicketSec: 3,
-  spawnIntervalSec: 13,
+  spawnIntervalSec: 14.3,
   rushSec: 30,
-  rushSpawnIntervalSec: 9,
+  rushSpawnIntervalSec: 9.9,
   maxOpenTickets: 5,
   plates: { base: 5, perChef: 1 },
   fire: { igniteAfterSec: 10, warnSec: 4, spreadAfterSec: 6, extinguisherCooldownSec: 3 },
   twists: ['fire'],
-  starScores: [700, 2700, 5400],
+  starScores: [800, 3100, 6150],
 };

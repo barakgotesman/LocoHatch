@@ -56,11 +56,11 @@ export const LEVEL_12: LevelDef = {
   ],
   durationSec: 170,
   recipes: ['falafelPita', 'hummusPita', 'steakBurger', 'fries', 'chocolateShake'],
-  patienceSec: 85,
+  patienceSec: 81,
   firstTicketSec: 3,
-  spawnIntervalSec: 15,
+  spawnIntervalSec: 13.5,
   rushSec: 35,
-  rushSpawnIntervalSec: 9,
+  rushSpawnIntervalSec: 8.1,
   maxOpenTickets: 4,
   plates: { base: 6, perChef: 1 },
   // Every combo part is on the menu (the validator checks); a combo is one shared, longer timer.
@@ -78,5 +78,5 @@ export const LEVEL_12: LevelDef = {
   // TEMPORARY: the one-dish test bot cannot survive this gate level's target (about 130), so it is paced
   // below level 11. Retune with the pipelining bot, then remove this flag.
   breather: true,
-  starScores: [950, 3500, 6900],
+  starScores: [1000, 3800, 7700],
 };

@@ -15,8 +15,8 @@ function hatches(xs: number[]): StationDef[] {
  * pulled "well done" in the last seconds before it burns. A 8 x 10 stall: the dough, table and
  * topping wall on the left, two ovens on the right, and three boards in the middle lane so slicing
  * never queues behind the dough. The plate rack is by the hatch, the trash in the far corner.
- * (The lead adds the falafel pita to this menu; its "hold the topping" twist then switches on
- * through `modifiers.removable`.)
+ * The falafel pita is on the menu too (toaster and fryer in the bottom right corner): it is the
+ * dish with a topping that can be held, so the "hold the hummus" twist can fire here.
  */
 export const LEVEL_14: LevelDef = {
   id: '14',
@@ -44,6 +44,13 @@ export const LEVEL_14: LevelDef = {
     { id: 'trash', kind: 'trash', pos: { x: 7, y: 9 } },
     { id: 'counter-2', kind: 'counter', pos: { x: 3, y: 6 } },
     { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 6 } },
+    // The falafel pita corner: toaster and fryer under the ovens, the hummus and the two crates
+    // along the bottom wall next to the vegetable crates.
+    { id: 'toaster-0', kind: 'toaster', pos: { x: 7, y: 7 } },
+    { id: 'fryer-0', kind: 'fryer', pos: { x: 7, y: 8 } },
+    { id: 'hummus', kind: 'sauce', pos: { x: 2, y: 9 }, ingredient: 'hummus' },
+    { id: 'crate-falafel', kind: 'crate', pos: { x: 5, y: 9 }, ingredient: 'falafel' },
+    { id: 'crate-pita', kind: 'crate', pos: { x: 1, y: 9 }, ingredient: 'pita' },
   ],
   chefSpawns: [
     { x: 3, y: 5 },
@@ -52,12 +59,12 @@ export const LEVEL_14: LevelDef = {
     { x: 5, y: 5 },
   ],
   durationSec: 170,
-  recipes: ['veggiePizza', 'pepperoniSlices', 'margheritaSlices'],
-  patienceSec: 115,
+  recipes: ['veggiePizza', 'pepperoniSlices', 'margheritaSlices', 'falafelPita'],
+  patienceSec: 98,
   firstTicketSec: 4,
-  spawnIntervalSec: 21,
+  spawnIntervalSec: 14.7,
   rushSec: 30,
-  rushSpawnIntervalSec: 14,
+  rushSpawnIntervalSec: 9.8,
   maxOpenTickets: 3,
   plates: { base: 3, perChef: 1 },
   modifiers: {
@@ -67,8 +74,9 @@ export const LEVEL_14: LevelDef = {
     // Every crate here is on the truck: a pinch more cheese, a leaf of basil or a pepperoni slice.
     extraIngredients: ['cheese', 'basil', 'pepperoni'],
     // No recipe on this menu has these as separate plate items yet; the falafel pita will.
-    removable: ['tomato', 'onion', 'lettuce'],
+    // Only the falafel pita has a topping to hold (the pizzas are one item), so "no hummus" is the one that can fire.
+    removable: ['hummus'],
   },
   twists: ['modifiers'],
-  starScores: [480, 1800, 3550],
+  starScores: [600, 2200, 4400],
 };
