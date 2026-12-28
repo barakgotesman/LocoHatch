@@ -260,7 +260,7 @@ Co-op: same, with `Lobby` before `Play`.
 In co-op the host's truck and upgrades are used; every player earns coins.
 
 - Host taps **Create** and gets a 4-letter room code (no ambiguous letters like O/I), a share link and a QR code.
-- Friends join without an account. They pick a chef color and tap ready.
+- Friends join without an account. Nobody picks a colour beforehand: the host starts as red and a guest is given the first free colour. Once in the party each player chooses their chef colour (only free ones) and taps ready.
 - A dropped player has 30 seconds to reconnect; meanwhile the chef stands idle.
 - Quick emotes replace chat ("need bun", "fire!", "mine").
 

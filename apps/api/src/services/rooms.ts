@@ -1,4 +1,4 @@
-import { CHEF_SKINS, DEFAULT_SKIN, LEVEL_ORDER, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
+import { CHEF_COLORS, CHEF_SKINS, DEFAULT_SKIN, LEVEL_ORDER, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ChefSkinId, ErrorCode, HatColorId, RoomView, SeatLook } from '@loco/shared';
 import { RoomStore } from '../repositories/roomStore.js';
 import type { Player, Room } from '../repositories/roomStore.js';
@@ -65,7 +65,7 @@ export class RoomService {
    * @param code - room code (already upper-cased by the schema)
    * @param socketId - caller's socket
    * @param token - caller's reconnect token
-   * @param color - wanted chef color (ignored on reconnect)
+   * @param color - preferred chef color; if taken the first free color is used (ignored on reconnect)
    * @param look - optional skin and hat (ignored on reconnect)
    * @returns the room and seat, or why not
    */
@@ -91,11 +91,13 @@ export class RoomService {
     if (current?.room === room) return { ok: true, room, seat: current.player.seat };
     if (room.phase !== 'lobby') return { ok: false, code: 'alreadyPlaying' };
     if (room.players.length >= MAX_PLAYERS) return { ok: false, code: 'roomFull' };
-    if (room.players.some((p) => p.color === color)) return { ok: false, code: 'colorTaken' };
+    // Nobody picks a colour before joining: a guest takes the wanted colour if it is free, else the first free one, and chooses properly once in the party.
+    const free = CHEF_COLORS.find((c) => c === color && !room.players.some((p) => p.color === c)) ?? CHEF_COLORS.find((c) => !room.players.some((p) => p.color === c));
+    if (!free) return { ok: false, code: 'roomFull' };
 
     this.leave(socketId);
     const seat = room.players.length;
-    room.players.push(newPlayer(seat, color, token, socketId, look));
+    room.players.push(newPlayer(seat, free, token, socketId, look));
     room.emptySince = null;
     this.store.bindSocket(socketId, code);
     return { ok: true, room, seat };

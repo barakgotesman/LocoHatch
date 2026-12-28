@@ -57,15 +57,24 @@ describe('rooms', () => {
     expect(first.ok && second.ok && first.room.code !== second.room.code).toBe(true);
   });
 
-  it('joins by code, refuses taken colors, full rooms and unknown codes', () => {
+  it('joins by code, refuses full rooms and unknown codes', () => {
     const { svc } = setup();
     const code = hosted(svc);
     expect(svc.join('ZZZZ', 'b', 'token-bbbb', 'blue')).toEqual({ ok: false, code: 'roomNotFound' });
-    expect(svc.join(code, 'b', 'token-bbbb', 'red')).toEqual({ ok: false, code: 'colorTaken' });
     expect(svc.join(code, 'b', 'token-bbbb', 'blue')).toMatchObject({ ok: true, seat: 1 });
     svc.join(code, 'c', 'token-cccc', 'green');
     svc.join(code, 'd', 'token-dddd', 'yellow');
     expect(svc.join(code, 'e', 'token-eeee', 'yellow')).toMatchObject({ ok: false });
+  });
+
+  it('gives a joining guest the first free colour when the wanted one is taken', () => {
+    const { svc } = setup();
+    const code = hosted(svc);
+    // The host is red; the client asks for red by default, since nobody chooses before joining.
+    const guest = svc.join(code, 'b', 'token-bbbb', 'red');
+    expect(guest.ok && guest.room.players[guest.seat]?.color).toBe('blue');
+    const third = svc.join(code, 'c', 'token-cccc', 'red');
+    expect(third.ok && third.room.players[third.seat]?.color).toBe('green');
   });
 
   it('only the host starts; guests being ready is optional', () => {

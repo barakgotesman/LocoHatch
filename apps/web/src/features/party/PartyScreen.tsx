@@ -56,6 +56,9 @@ function ConfirmButton({ label, armedLabel, glyph, onConfirm }: { label: string;
   );
 }
 
+/** Colour asked for when creating or joining: nobody picks one beforehand. The host starts as red, a guest gets the first free colour (the server decides), and everyone chooses inside the party. */
+const START_COLOR: ChefColor = 'red';
+
 /**
  * Together: the party. With no party it offers Create and Join; with one it shows the room code,
  * the seats (each player's chef), colour and chef changes, and leave. The host gets Play (go and
@@ -73,7 +76,6 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
   const busy = usePartyStore((s) => s.busy);
   const error = usePartyStore((s) => s.error);
   const isHost = usePartyStore(selectIsHost);
-  const [color, setPickColor] = useState<ChefColor>('red');
   // The chef skin and hat colour are picked on the main menu; the party only sends the saved look when joining.
   const [look] = useState<ChefLook>(loadLook);
   const [code, setCode] = useState(codeFromLink);
@@ -134,14 +136,9 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
         <div className="flex w-full flex-1 flex-col items-center justify-center gap-6 px-4 py-4">
           {!room ? (
             <>
-              <div data-rise className="flex gap-3.5" role="group" aria-label="Chef color">
-                {CHEF_COLORS.map((c) => (
-                  <Swatch key={c} color={c} selected={c === color} disabled={false} onPick={() => setPickColor(c)} />
-                ))}
-              </div>
               <div data-rise className="flex w-full max-w-xs items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <Button tone="primary" size="xl" icon="plus" block disabled={!connected || busy} onClick={() => void createParty(color, look)}>
+                  <Button tone="primary" size="xl" icon="plus" block disabled={!connected || busy} onClick={() => void createParty(START_COLOR, look)}>
                     Create
                   </Button>
                 </div>
@@ -166,7 +163,7 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
                   tone="sea"
                   diameter={64}
                   disabled={!connected || busy || code.length !== ROOM_CODE_LENGTH}
-                  onClick={() => void joinParty(code, color, look)}
+                  onClick={() => void joinParty(code, START_COLOR, look)}
                   aria-label="Join"
                 />
               </div>

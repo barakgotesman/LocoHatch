@@ -7,7 +7,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 | Event | Payload | Notes |
 | --- | --- | --- |
 | `room:create` | `{ color, token, skin?, hat?, contentVersion? }` | Opens a room, caller is host in seat 0. |
-| `room:join` | `{ code, color, token, skin?, hat?, contentVersion? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. |
+| `room:join` | `{ code, color, token, skin?, hat?, contentVersion? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. `color` is a preference: if it is taken the server seats the guest in the first free colour (no `colorTaken`), and the guest changes it with `room:color`. |
 | `room:ready` | `{ ready }` | Lobby only. Optional: the host may start whether or not guests are ready. |
 | `room:color` | `{ color }` | Seat colour (jacket). Unique per room; `colorTaken` if used. |
 | `room:skin` | `{ skin, hat? }` | Cosmetic chef skin and hat colour. Lobby only. Not unique: several players may wear the same skin. A missing `hat` becomes the skin's default. |
