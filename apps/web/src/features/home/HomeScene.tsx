@@ -8,6 +8,8 @@ import { SEAT_JACKET } from '../../rendering/jackets';
 import { LiveChef } from '../../rendering/LiveChef';
 import { ModelLights } from '../../rendering/models/showcase';
 import { usePrefersReducedMotion } from '../../rendering/motion';
+import { PostFx } from '../../rendering/postfx';
+import { QUALITY, deviceQuality } from '../../rendering/quality';
 import { FoodTruck } from '../../rendering/models/foodTruck';
 import type { TruckDrive } from '../../rendering/models/foodTruck';
 import { ARRIVAL_DELAY, ARRIVAL_SEC } from './arrival';
@@ -15,6 +17,8 @@ import { CHEF_ARRIVAL_SEC, CHEF_KITCHEN, chefPose } from './chefArrival';
 import type { ChefPose } from './chefArrival';
 import { EYE_Y } from './backdropGeo';
 import { HomeBackdrop } from './HomeBackdrop';
+import { Gliders, Helicopters, LampGlows, Motes, Motorboat } from './HomeEffects';
+import { StreetLife } from './StreetLife';
 import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
 
 /**
@@ -90,6 +94,10 @@ const NAVY = '#1D2B4F';
 const CORAL = '#F26B3A';
 const CREAM = '#F6F1E6';
 const GOLD = '#F4B23E';
+/** The menu glows this much more than a day level: it is the postcard, and nothing there needs to stay readable. */
+const HOME_BLOOM_GAIN = 1.5;
+/** The dusk look of the menu: a darker, purple-tinted frame with the sun's warm light washing over it. */
+const DUSK = { darken: 0.66, vignette: 0.3, tint: '#F2DCEB', wash: 1 } as const;
 /** Width of each logo line in scene units. */
 const LOGO_WIDTH = 4.1;
 /** Logo sparkles: x and y in logo space (0..LOGO_WIDTH, 0..2.2), size, and twinkle phase. */
@@ -367,6 +375,9 @@ function TruckStand({ reduced, look, anchors, drive, arrival, onChefTap }: { red
  */
 function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: () => void; go: boolean; onArrived: () => void; look: ChefLook; zoomed: boolean; onChefTap: () => void }) {
   const reduced = usePrefersReducedMotion();
+  const quality = QUALITY[deviceQuality()];
+  // The sun's world position, filled in by the backdrop; the dusk grade spreads its light from there.
+  const sun = useMemo(() => new THREE.Vector3(), []);
   useEffect(onReady, [onReady]);
   const anchors: ChefAnchors = {
     chef: useRef<THREE.Group>(null),
@@ -431,7 +442,15 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
       <ModelLights />
       {/* The logo faces the camera, and the sun is high: add a soft light from the front. */}
       <directionalLight position={[1.5, 2, 9]} intensity={1} color="#FFF1DC" />
-      <HomeBackdrop reduced={reduced} />
+      {/* Weak phones keep the plain painting; the rest get bloom, god rays and drifting motes. */}
+      {quality.bloom > 0 && <PostFx strength={quality.bloom * HOME_BLOOM_GAIN} toneMap={false} grade={{ ...DUSK, sun }} />}
+      <HomeBackdrop reduced={reduced} glow={quality.lampBoost} sunOut={sun} />
+      {quality.bloom > 0 && <LampGlows boost={quality.lampBoost} />}
+      {!reduced && <Helicopters count={quality.ambient} boost={quality.lampBoost} />}
+      {!reduced && <Gliders count={quality.ambient} />}
+      {!reduced && <Motorboat />}
+      {!reduced && <StreetLife count={quality.ambient} />}
+      {quality.bloom > 0 && <Motes count={quality.ambient} boost={quality.lampBoost} reduced={reduced} />}
       <CameraRig zoomed={zoomed} anchors={anchors} reduced={reduced} />
       <group ref={logo} position={[LOGO_POS[0], LOGO_POS[1], 0]} scale={LOGO_SCALE}>
         <Logo reduced={reduced} />

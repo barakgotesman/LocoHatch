@@ -62,6 +62,61 @@ function model(fn: (s: Baker, g: Baker) => void): BackdropModel {
   return { solid: s.build(), glow: g.empty ? undefined : g.build() };
 }
 
+/** Window light colours: mostly warm tungsten, some cool office white. */
+const WINDOW_WARM = '#FFD27A';
+const WINDOW_COOL = '#D6EAFF';
+
+/**
+ * A repeatable 0..1 value for a (row, column, salt) triple, so which windows are lit is the same
+ * on every load and differs from one building to the next.
+ * @param i - row
+ * @param j - column
+ * @param salt - per-building number
+ * @returns a value in [0, 1)
+ */
+function pick(i: number, j: number, salt: number): number {
+  const s = Math.sin(i * 12.9898 + j * 78.233 + salt * 37.719) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+/** Where and how a facade's lit windows are laid out. */
+interface LitGrid {
+  /** Storeys and window columns. */
+  rows: number;
+  cols: number;
+  /** Facade width, height of one storey, and the y of the first storey's base. */
+  w: number;
+  rowH: number;
+  y0: number;
+  /** z of the facade plane. */
+  z: number;
+  /** Window size. */
+  winW: number;
+  winH: number;
+  /** Share of storeys that are lit (an office floor with its lights on), and the building's salt. */
+  share: number;
+  salt: number;
+}
+
+/**
+ * Lit windows on a flat facade: whole storeys have their lights on (most of their windows glow),
+ * with a few stray lit windows elsewhere, like an evening skyline. They go into the unlit glow
+ * baker, so they stay bright against the dusk shade.
+ * @param g - glow baker
+ * @param grid - the facade layout
+ */
+function litWindows(g: Baker, grid: LitGrid): void {
+  for (let i = 0; i < grid.rows; i++) {
+    const floorOn = pick(i, 0, grid.salt) < grid.share;
+    for (let j = 0; j < grid.cols; j++) {
+      const on = floorOn ? pick(i, j + 1, grid.salt) < 0.78 : pick(i, j + 1, grid.salt) < 0.05;
+      if (!on) continue;
+      const tone = pick(j, i, grid.salt + 5) < 0.8 ? WINDOW_WARM : WINDOW_COOL;
+      g.add(new THREE.PlaneGeometry(grid.winW, grid.winH), tone, { pos: [((j + 0.5) / grid.cols - 0.5) * grid.w, grid.y0 + (i + 0.5) * grid.rowH, grid.z] });
+    }
+  }
+}
+
 /**
  * Round a box's x ends: a box plus two half cylinders (the Bauhaus streamline corner).
  * @param b - baker
@@ -95,7 +150,7 @@ function pillSlab(b: Baker, w: number, h: number, d: number, color: Paint, y: nu
  * @returns model about 0.14 * floors + 0.3 tall
  */
 export function whiteCityBlock(floors: number, w: number, d: number, wall: string, detail: boolean, flip = false): BackdropModel {
-  return model((s) => {
+  return model((s, g) => {
     const fh = 0.14;
     const front = d / 2 + 0.004;
     const base = detail ? 0.12 : 0;
@@ -109,6 +164,8 @@ export function whiteCityBlock(floors: number, w: number, d: number, wall: strin
       pillSlab(s, w, fh, d, wall, y, flip, !flip);
       // One long ribbon window per floor with a thin white sill under it.
       s.add(new THREE.BoxGeometry(w * 0.78, fh * 0.34, 0.01), TLV.ribbon, { pos: [0, y + fh * 0.58, front] });
+      // Lights on behind some of the ribbon windows, in a few sections of the strip.
+      if (pick(i, 0, floors + w * 10) < 0.5) litWindows(g, { rows: 1, cols: 4, w: w * 0.78, rowH: fh, y0: y + fh * 0.41, z: front + 0.008, winW: w * 0.78 * 0.2, winH: fh * 0.3, share: 1, salt: i + floors * 3 + w * 10 });
       s.add(new THREE.BoxGeometry(w * 0.82, 0.012, 0.03), TLV.white, { pos: [0, y + fh * 0.38, front + 0.006] });
       if (detail) {
         // Half-round balcony ring on the rounded corner, alternating sides floor by floor.
@@ -141,14 +198,24 @@ export function whiteCityBlock(floors: number, w: number, d: number, wall: strin
  * @returns model
  */
 export function azrieliTower(kind: 'round' | 'square' | 'triangle'): BackdropModel {
-  return model((s) => {
+  return model((s, g) => {
     const grid: Paint = bands(TLV.glass, TLV.glassDark, 0.09, 'y');
     if (kind === 'round') {
       s.add(cyl(0.34, 0.34, 3.0, 14), grid, { pos: [0, 1.5, 0] });
+      // Lit storeys wrap the cylinder: small panes placed round the front half, each turned to face outward.
+      for (let i = 0; i < 28; i++) {
+        if (pick(i, 0, 3) >= 0.4) continue;
+        for (let j = 0; j < 9; j++) {
+          if (pick(i, j + 1, 3) >= 0.75) continue;
+          const a = ((j + 0.5) / 9 - 0.5) * Math.PI * 0.9;
+          g.add(new THREE.PlaneGeometry(0.1, 0.06), pick(j, i, 8) < 0.8 ? WINDOW_WARM : WINDOW_COOL, { pos: [Math.sin(a) * 0.343, 0.15 + i * 0.1, Math.cos(a) * 0.343], rot: [0, a, 0] });
+        }
+      }
       s.add(cyl(0.36, 0.36, 0.08, 14), TLV.glassDark, { pos: [0, 3.04, 0] });
       s.add(cyl(0.38, 0.38, 0.1, 14), TLV.concrete, { pos: [0, 0.05, 0] });
     } else if (kind === 'square') {
       s.add(new THREE.BoxGeometry(0.66, 2.7, 0.66), grid, { pos: [0, 1.35, 0] });
+      litWindows(g, { rows: 26, cols: 6, w: 0.62, rowH: 0.1, y0: 0.15, z: 0.334, winW: 0.08, winH: 0.06, share: 0.4, salt: 11 });
       // The roof edge leans toward the viewer: a wedge on top.
       s.add(new THREE.BoxGeometry(0.68, 0.1, 0.5), TLV.glassDark, { pos: [0, 2.72, 0.06], rot: [0.25, 0, 0] });
       s.add(new THREE.BoxGeometry(0.72, 0.1, 0.72), TLV.concrete, { pos: [0, 0.05, 0] });
@@ -169,9 +236,10 @@ export function azrieliTower(kind: 'round' | 'square' | 'triangle'): BackdropMod
  * @returns model
  */
 export function glassSlab(floors: number, w: number, tint: string = TLV.glass): BackdropModel {
-  return model((s) => {
+  return model((s, g) => {
     const h = floors * 0.07;
     s.add(new THREE.BoxGeometry(w, h, w * 0.8), bands(tint, TLV.glassDark, 0.14, 'y'), { pos: [0, h / 2, 0] });
+    litWindows(g, { rows: floors, cols: 5, w: w * 0.9, rowH: 0.07, y0: 0.02, z: w * 0.4 + 0.004, winW: w * 0.14, winH: 0.036, share: 0.3, salt: floors * 7 + w * 100 });
     s.add(new THREE.BoxGeometry(w * 0.6, 0.06, w * 0.5), TLV.concrete, { pos: [0, h + 0.03, 0] });
   });
 }
@@ -198,11 +266,12 @@ export function crane(): BackdropModel {
  * @returns model
  */
 export function hotelSlab(floors: number, w: number, wall: string): BackdropModel {
-  return model((s) => {
+  return model((s, g) => {
     const h = floors * 0.1;
     const d = w * 0.55;
     const paint: Paint = wall === 'striped' ? bands(TLV.teal, TLV.yellow, 0.22, 'y') : bands(wall, TLV.cream, 0.1, 'y');
     s.add(new THREE.BoxGeometry(w, h, d), paint, { pos: [0, h / 2, 0] });
+    litWindows(g, { rows: floors, cols: 6, w: w * 0.88, rowH: 0.1, y0: 0.02, z: d / 2 + 0.004, winW: w * 0.1, winH: 0.05, share: 0.45, salt: floors * 5 + w * 90 });
     if (wall === 'striped') s.add(new THREE.BoxGeometry(w * 1.001, h * 0.34, d * 1.002), bands(TLV.blue, TLV.orange, 0.22, 'y'), { pos: [0, h * 0.5, 0] });
     s.add(new THREE.BoxGeometry(w * 0.75, h * 0.14, d * 0.8), TLV.white, { pos: [0, h + h * 0.07, -d * 0.1] });
     s.add(new THREE.BoxGeometry(w * 0.45, h * 0.12, d * 0.6), TLV.cream, { pos: [0, h + h * 0.2, -d * 0.15] });

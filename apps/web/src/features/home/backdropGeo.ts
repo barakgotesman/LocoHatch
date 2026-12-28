@@ -3,6 +3,7 @@ import { cyl, decoRandom } from '../../rendering/models/build';
 import { Baker } from '../map/bake';
 import { lifeguardTowerMonster, lifeguardTowerPod, lifeguardTowerPortrait, lifeguardTowerStairs, lighthouse, matkotPlayers, portWallGate, bikeCluster, coffeeKiosk } from '../map/landmarksCoast';
 import { C, bench, clockTower, fishingBoat, palm, sailboat, stoneHouse, umbrella } from '../map/mapModels';
+import { sitter, sitterPair } from './peopleModels';
 import { TLV, azrieliTower, chairRow, crane, glassSlab, hotelSlab, promLamp, shadeHut, stoneBlobs, tram, whiteCityBlock } from './backdropModels';
 import type { BackdropModel } from './backdropModels';
 
@@ -66,7 +67,7 @@ export const SKY_Z = -200;
 /** Gap between stacked sky layers (gradient, sun, slices), in world units: wide enough that depth precision never makes them fight. */
 const SKY_LAYER_GAP = 3;
 /** Sun: apparent x, radius and height of its centre above the horizon (left of the truck, low). */
-const SUN_X = -0.85;
+export const SUN_X = -0.85;
 const SUN_RADIUS = 0.8;
 const SUN_RISE = 0.12;
 /** Poster-style slices across the lower sun, as [bottom, height] fractions of the radius from the sun's centre. */
@@ -339,6 +340,19 @@ function bakeProps(solid: Baker, glow: Baker): void {
     add({ model: umbrella(pastel[i % pastel.length]!), x, z, s: 2.2 + rnd() * 0.4 });
     if (i % 2 === 0) add({ model: chairRow(3 + (i % 3)), x: x + 0.5 * side, z: z + 0.9, s: 2.3, rot: Math.PI });
   }
+  // Sunbathers on towels between the umbrellas (the strollers are animated, in StreetLife).
+  const sandY = GROUND_Y - 0.14;
+  const sunbathers: [number, number, number, number, boolean][] = [
+    [-3.7, -5.6, 0, 0.3, false],
+    [3.9, -4.7, 1, -0.4, true],
+    [-5.3, -3.6, 2, 0.1, false],
+    [6.3, -6.3, 3, 0.5, true],
+    [-8.1, -6.0, 4, -0.2, true],
+    [9.3, -5.0, 5, 0.2, false],
+    [-2.6, -7.0, 2, 0.2, true],
+    [1.6, -6.6, 4, -0.1, false],
+  ];
+  for (const [x, z, i, rot, pair] of sunbathers) add({ model: pair ? sitterPair(i) : sitter(i), x, z, s: 3, y: sandY, rot });
   add({ model: matkotPlayers(), x: -3.1, z: -4.4, s: 2.4 });
   add({ model: matkotPlayers(), x: 5.2, z: -3.7, s: 2.4, rot: 0.4 });
   add({ model: shadeHut(), x: -6.5, z: -4.0, s: 2.6 });
