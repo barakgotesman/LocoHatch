@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL_LIST } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
-import { getIngredient, stepsOf } from '../content/ingredients.js';
+import { getIngredient, slicedFrom, stepsOf } from '../content/ingredients.js';
 import { producerOf } from '../content/machines.js';
 import { approachTiles, findPath } from './grid.js';
 import { starsFor } from './results.js';
@@ -14,6 +14,12 @@ describe.each(LEVEL_LIST.map((l) => [l.id, l] as const))('level %s', (_id, level
     const kinds = new Set(level.stations.map((s) => s.kind));
     /** An ingredient is available when something hands it out or a machine in the level makes it from available parts. */
     const available = (id: string): boolean => {
+      // Slices are cut from a whole pizza on a board: available when the pizza is.
+      const cut = slicedFrom(id);
+      if (cut) {
+        expect(kinds.has('board'), `board for ${id}`).toBe(true);
+        return available(cut.source.id);
+      }
       const prod = producerOf(id);
       const supplied = prod
         ? kinds.has(prod.machine.kind) && prod.recipe.inputs.every(available)
