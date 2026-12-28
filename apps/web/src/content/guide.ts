@@ -42,7 +42,7 @@ export const STATION_NOTES: readonly StationNote[] = [
   { station: 'grill', name: 'Grill', does: 'Cooks patties, then burns them' },
   { station: 'board', name: 'Board', does: 'Chop veg while you stay' },
   { station: 'fryer', name: 'Fryer', does: 'Crisp fries, watch the clock' },
-  { station: 'plateRack', name: 'Plates', does: 'Always a clean plate' },
+  { station: 'plateRack', name: 'Plates', does: 'A few plates, return spares' },
   { station: 'hatch', name: 'Hatch', does: 'Serve finished orders here' },
   { station: 'trash', name: 'Trash', does: 'Bin burnt or wrong food' },
 ];

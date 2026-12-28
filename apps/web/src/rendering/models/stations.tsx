@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { LevelDef, StationDef, StationKind } from '@loco/shared';
 import { COOK, STATION, THING } from '../ids';
@@ -118,7 +118,36 @@ function cabinet(b: Builders, t: Theme, top: number): void {
 }
 
 /** Builders keyed by station kind. */
-const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
+/** Plates drawn in a rack when nothing says otherwise (menus, tutorial pictures): the original full look. */
+const FULL_RACK = 8;
+/** Most plates a rack stack can show; a bigger pool is drawn as a full rack. */
+export const MAX_RACK_PLATES = 12;
+
+/**
+ * Rack body with `count` plates in two dowelled stacks: the shape of the stack tells how many
+ * plates are left (no text, never colour alone). The plates are part of the merged model, and the
+ * game swaps the whole geometry when the count changes, so the rack never costs extra draw calls.
+ * @param b - builders
+ * @param t - theme
+ * @param count - plates to show, split over the two stacks (left first)
+ * @returns nothing: a rack has no hot surface (the type matches the other builders)
+ */
+function plateRack(b: Builders, t: Theme, count: number): undefined {
+  cabinet(b, t, 0.5);
+  const shown = Math.max(0, Math.min(MAX_RACK_PLATES, count));
+  const left = Math.ceil(shown / 2);
+  for (const [x, n] of [[-0.18, left], [0.2, shown - left]] as const) {
+    for (let i = 0; i < n; i++) {
+      b.matte.add(lathe([[0, 0], [0.16, 0], [0.2, 0.02], [0.21, 0.03], [0, 0.03]], 18), FOOD.plate, { pos: [x, 0.5 + i * 0.034, 0] });
+      b.matte.add(ring(0.185, 0.012, 18), t.wainscot, { pos: [x, 0.52 + i * 0.034, 0] });
+    }
+    // The dowels stay when a stack is empty, so a bare rack still reads as a plate rack.
+    for (const dz of [-1, 1]) b.steel.add(cyl(0.012, 0.012, 0.26, 6), t.steel, { pos: [x, 0.63, dz * 0.23] });
+  }
+  return undefined;
+}
+
+const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
   [STATION.counter]: (b, t) => {
     cabinet(b, t, TOPS[STATION.counter]);
     // A striped cloth folded over the front edge; the top stays clear for food.
@@ -339,18 +368,7 @@ const BUILDERS: Record<StationKind, (b: Builders, t: Theme) => StationModel['hea
     }
   },
 
-  [STATION.plateRack]: (b, t) => {
-    cabinet(b, t, 0.5);
-    // Two stacks of plates held by steel dowels; each plate has a colored rim band, and the
-    // plates are part of the model so the rack never costs extra draw calls.
-    for (const [x, n] of [[-0.18, 5], [0.2, 3]] as const) {
-      for (let i = 0; i < n; i++) {
-        b.matte.add(lathe([[0, 0], [0.16, 0], [0.2, 0.02], [0.21, 0.03], [0, 0.03]], 18), FOOD.plate, { pos: [x, 0.5 + i * 0.034, 0] });
-        b.matte.add(ring(0.185, 0.012, 18), t.wainscot, { pos: [x, 0.52 + i * 0.034, 0] });
-      }
-      for (const dz of [-1, 1]) b.steel.add(cyl(0.012, 0.012, 0.26, 6), t.steel, { pos: [x, 0.63, dz * 0.23] });
-    }
-  },
+  [STATION.plateRack]: (b, t) => plateRack(b, t, FULL_RACK),
 
   [STATION.hatch]: (b, t) => {
     // Truck-painted cabinet under a wooden pass ledge with a trim-colored front band.
@@ -408,26 +426,33 @@ const modelCache = new WeakMap<Theme, Map<string, StationModel>>();
  * Get the model for a station kind under a theme, building it on first use.
  * @param kind - station kind
  * @param theme - active theme
+ * @param plates - plate racks only: how many plates to draw in the stacks (default: a full rack)
  * @returns cached model
  */
-export function stationModel(kind: string, theme: Theme): StationModel {
+export function stationModel(kind: string, theme: Theme, plates?: number): StationModel {
   let byKind = modelCache.get(theme);
   if (!byKind) {
     byKind = new Map();
     modelCache.set(theme, byKind);
   }
-  let model = byKind.get(kind);
+  // Racks are cached per plate count, so changing the count swaps geometry and nothing else.
+  const shown = kind === STATION.plateRack && plates !== undefined ? Math.max(0, Math.min(MAX_RACK_PLATES, plates)) : undefined;
+  const key = shown === undefined ? kind : `${kind}#${shown}`;
+  let model = byKind.get(key);
   if (!model) {
     const b: Builders = { matte: new ModelBuilder(), steel: new ModelBuilder(), wood: new ModelBuilder(), lamp: new ModelBuilder() };
-    const builder = Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind as StationKind] : undefined;
+    const builder =
+      shown !== undefined
+        ? (bb: Builders, t: Theme) => plateRack(bb, t, shown)
+        : Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind as StationKind] : undefined;
     let heat: StationModel['heat'];
     if (builder) heat = builder(b, theme);
     else fallback(b, theme);
     const parts: StationModel['parts'] = {};
     const ao = { floor: 0, reach: stationTop(kind), strength: 0.34, tint: theme.shadowTint };
-    for (const key of MAT_KEYS) if (!b[key].empty) parts[key] = shade(b[key].build(), ao);
+    for (const slot of MAT_KEYS) if (!b[slot].empty) parts[slot] = shade(b[slot].build(), ao);
     model = { parts, heat, lamp: b.lamp.empty ? undefined : b.lamp.build() };
-    byKind.set(kind, model);
+    byKind.set(key, model);
   }
   return model;
 }
@@ -456,6 +481,33 @@ function KindPart({ geometry, material, defs }: { geometry: THREE.BufferGeometry
     if (ref.current) placeInstances(ref.current, defs);
   }, [defs]);
   return <instancedMesh ref={ref} args={[geometry, material, defs.length]} castShadow receiveShadow raycast={() => null} />;
+}
+
+/**
+ * Every plate rack of the level. The racks share one pool, so they all show the same stack: its
+ * height is the number of plates left (shape, not colour). When the count changes the parts are
+ * rebuilt from a cached geometry for that count; the number of meshes, and so draw calls, stays the
+ * same. Display only: it reads the pool, it never changes it.
+ * @param props.defs - the rack stations
+ * @param props.host - running game
+ * @param props.theme - active theme
+ */
+function RackKind({ defs, host, theme }: { defs: readonly StationDef[]; host: GameHost; theme: Theme }) {
+  // A state from an older server may not carry the pool: draw the full rack then.
+  const read = (): number => (typeof host.state.plates === 'number' ? host.state.plates : FULL_RACK);
+  const [count, setCount] = useState(read);
+  useFrame(() => {
+    const now = read();
+    if (now !== count) setCount(now);
+  });
+  const model = stationModel(STATION.plateRack, theme, count);
+  return (
+    <group>
+      {(Object.keys(model.parts) as MatKey[]).map((slot) => (
+        <KindPart key={`${slot}-${count}`} geometry={model.parts[slot]!} material={MATERIALS[slot]} defs={defs} />
+      ))}
+    </group>
+  );
 }
 
 const HOT: Record<HeatKind, THREE.Color> = { [HEAT.grill]: new THREE.Color(STATION_COLOR.heatHot), [HEAT.oil]: new THREE.Color(STATION_COLOR.oilHot) };
@@ -586,6 +638,7 @@ export function StationModels({ level, host, theme }: { level: LevelDef; host: G
     <group>
       {lamps && <mesh geometry={lamps} material={lampMat} raycast={() => null} />}
       {groups.map(([kind, defs]) => {
+        if (kind === STATION.plateRack) return <RackKind key={kind} defs={defs} host={host} theme={theme} />;
         const model = stationModel(kind, theme);
         return (
           <group key={kind}>
