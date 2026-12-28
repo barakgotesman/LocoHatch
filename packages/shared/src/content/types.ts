@@ -75,7 +75,7 @@ export interface RecipeDef {
 /** Power stations: the generator is the scenery that supplies power, the fuse box is where a blown fuse is reset. */
 export type PowerStationKind = 'generator' | 'fuseBox';
 
-export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
+export type StationKind = DispenserKind | 'counter' | 'extinguisher' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
 export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves';
@@ -207,6 +207,8 @@ export interface LevelDef {
   power?: PowerConfig;
   /** Systems that make this level harder than its layout alone (see TwistId). Data only. */
   twists?: TwistId[];
+  /** Fire and the extinguisher. Absent on every level without fire (burnt food then only burns, never ignites). */
+  fire?: FireConfig;
   /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */
   breather?: boolean;
 }
@@ -277,4 +279,20 @@ export interface ScoringDef {
   perfectBonus: number;
   /** Streak multiplier is min(multiplierCap, 1 + streak). */
   multiplierCap: number;
+}
+
+/**
+ * Fire of one level, switched on by being present (never by a level number). A heat station whose
+ * burnt food is left alone smokes, then ignites; a fire that is ignored spreads to a neighbouring
+ * heat station; a chef puts fires out at the extinguisher. Fire never hurts chefs or plates.
+ */
+export interface FireConfig {
+  /** Seconds a burnt item may sit on the heat before the station ignites (counted from burning). */
+  igniteAfterSec: number;
+  /** Smoke, a warning tone and a wobble start this many seconds before ignition. Less than igniteAfterSec. */
+  warnSec: number;
+  /** Seconds a fire burns before it spreads to the next adjacent heat station (and again every such interval). */
+  spreadAfterSec: number;
+  /** Seconds after one use before the extinguisher can be used again. */
+  extinguisherCooldownSec: number;
 }

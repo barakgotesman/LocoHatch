@@ -5,9 +5,10 @@ import { SCORING } from '../content/scoring.js';
 import { SINK } from '../content/sink.js';
 import { MACHINES, isMachineKind, isSubMultiset, matchesInputs } from '../content/machines.js';
 import type { MachineRecipe } from '../content/machines.js';
-import type { HeatStationKind, LevelDef, MachineStationKind, SliceDef, StationDef, StationKind } from '../content/types.js';
+import type { LevelDef, MachineStationKind, SliceDef, StationDef } from '../content/types.js';
 import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
+import { isHeatKind, updateFire, useExtinguisher } from './fire.js';
 import { completeStep, isReady, nextStep } from './prep.js';
 import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
@@ -55,6 +56,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   for (const chef of s.chefs) updateChef(s, level, chef, events);
   updatePower(s, level, events);
   updateHeat(s, level, events);
+  updateFire(s, level, events);
   updateMachines(s, level, events);
   updateTickets(s, level, events);
   tally(s, events);
@@ -99,6 +101,11 @@ function tally(s: GameState, events: readonly GameEvent[]): void {
       case 'trashed': {
         const mine = s.chefStats[e.chef];
         if (mine && e.burnt) mine.burntTrashed += 1;
+        break;
+      }
+      case 'extinguished': {
+        const mine = s.chefStats[e.chef];
+        if (mine) mine.fires = (mine.fires ?? 0) + 1;
         break;
       }
       case 'served': {
@@ -289,6 +296,11 @@ function sliceOf(item: IngredientItem): SliceDef | null {
 function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEvent[]): boolean {
   const st = s.stations[def.id];
   if (!st) return true;
+  // A station on fire cannot be used until the extinguisher puts it out.
+  if (st.fire !== undefined) {
+    events.push({ type: 'blocked', chef: chef.id, reason: 'onFire' });
+    return true;
+  }
   // A board can keep the chef busy; every other station acts once.
   if (def.kind === 'board') return interactBoard(s, chef, def, st, events);
   // The sink keeps the chef at work too: washing only advances while they stand there.
@@ -361,6 +373,11 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'fuseBox':
       // The generator is scenery; the fuse box is handled by interactFuse. Listed so the switch stays exhaustive.
       return;
+    case 'extinguisher': {
+      const why = useExtinguisher(s, getLevel(s.levelId), chef.id, def, st, events);
+      if (why) block(why);
+      return;
+    }
     case 'board':
     case 'sink':
     case 'tap':
@@ -601,7 +618,8 @@ function interactMachine(chef: ChefState, def: StationDef, st: StationState, eve
       return true;
     }
     if (held.kind === 'plate') {
-      if (held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+      // A made pizza still has to bake: it cannot be plated raw straight from the table.
+      if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
       held.items.push(there.item);
       st.thing = null;
       events.push({ type: 'plated', chef: chef.id, stationId: def.id });
@@ -675,15 +693,6 @@ function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): voi
     st.progressTicks += 1;
     if (st.progressTicks >= Math.round(running.workSec * TICKS_PER_SEC)) finishMachine(st, running, def.id, events);
   }
-}
-
-/**
- * Whether a station kind cooks food unattended.
- * @param kind - station kind
- * @returns true for grills, fryers, toasters and ovens
- */
-function isHeat(kind: StationKind): kind is HeatStationKind {
-  return kind === 'grill' || kind === 'fryer' || kind === 'toaster' || kind === 'oven';
 }
 
 /**
@@ -762,11 +771,12 @@ function isPerfect(item: IngredientItem, cookTicks: number): boolean {
  */
 function updateHeat(s: GameState, level: LevelDef, events: GameEvent[]): void {
   for (const def of level.stations) {
-    if (!isHeat(def.kind)) continue;
+    if (!isHeatKind(def.kind)) continue;
     // A brown-out pauses the clock: nothing cooks further, nothing burns, nothing is lost.
     if (isPowerCut(s, level, def.kind)) continue;
     const st = s.stations[def.id];
-    if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
+    // A burning station's cooking is frozen (its food already burnt up).
+    if (!st || st.fire !== undefined || !st.thing || st.thing.kind !== 'ingredient') continue;
     const cook = cookOf(getIngredient(st.thing.item.id));
     if (!cook) continue;
     st.progressTicks += 1;

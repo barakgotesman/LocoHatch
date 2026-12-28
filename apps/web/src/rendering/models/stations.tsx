@@ -30,6 +30,7 @@ const TOPS: Record<StationKind, number> = {
   [STATION.plateRack]: 0.62,
   [STATION.hatch]: 0.62,
   [STATION.trash]: 0.7,
+  [STATION.extinguisher]: 0.62,
   [STATION.fryer]: 0.62,
   [STATION.toaster]: 0.62,
   [STATION.oven]: 0.62,
@@ -477,6 +478,21 @@ const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat
       const a = (i / 12) * Math.PI * 2;
       b.matte.add(rbox(0.03, 0.4, 0.03, 0.01), '#2E6A49', { pos: [Math.sin(a) * 0.325, 0.3, Math.cos(a) * 0.325], rot: [0, a, 0] });
     }
+  },
+
+  // A tall red cylinder on a steel plinth, with a black hose, a nozzle and a white band: reads as
+  // "fire" by its shape and its tall silhouette, not by its colour alone.
+  [STATION.extinguisher]: (b, t) => {
+    b.steel.add(rbox(0.8, 0.12, 0.8, 0.03), t.steelDark, { pos: [0, 0.06, 0] });
+    b.matte.add(cyl(0.2, 0.2, 0.62, 16), '#D7263D', { pos: [0, 0.43, 0] });
+    b.matte.add(sphere(0.2, 12, 8), '#D7263D', { pos: [0, 0.74, 0], scale: [1, 0.7, 1] });
+    b.matte.add(cyl(0.205, 0.205, 0.1, 16), '#FFFFFF', { pos: [0, 0.5, 0] });
+    b.steel.add(cyl(0.05, 0.05, 0.1, 10), t.steel, { pos: [0, 0.92, 0] });
+    b.steel.add(rbox(0.16, 0.04, 0.05, 0.015), t.steel, { pos: [0.06, 0.98, 0] });
+    b.matte.add(rbox(0.04, 0.5, 0.04, 0.015), '#1B1B1F', { pos: [0.24, 0.55, 0.05], rot: [0, 0, -0.25] });
+    b.matte.add(rbox(0.12, 0.05, 0.05, 0.02), '#1B1B1F', { pos: [0.3, 0.3, 0.05] });
+    // Wall sign: a warning triangle's worth of yellow plate behind it.
+    b.matte.add(rbox(0.5, 0.05, 0.04, 0.015), '#FFD23F', { pos: [0, 0.2, -0.3] });
   },
 };
 

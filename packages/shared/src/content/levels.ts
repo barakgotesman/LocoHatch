@@ -1,3 +1,4 @@
+import { LEVEL_16 } from './campaign/level16.js';
 import type { LevelDef, StationDef } from './types.js';
 import { LEVEL_7 } from './campaign/level07.js';
 import { LEVEL_8 } from './campaign/level08.js';
@@ -312,7 +313,7 @@ export const LEVEL_6: LevelDef = {
 };
 
 /** Campaign order. The home screen and "continue" walk this list. */
-export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_15];
+export const LEVEL_LIST: readonly LevelDef[] = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_15, LEVEL_16];
 
 export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));
 

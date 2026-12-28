@@ -26,6 +26,7 @@ export const STATION = {
   hatch: 'hatch',
   trash: 'trash',
   sink: 'sink',
+  extinguisher: 'extinguisher',
 } as const satisfies Record<StationKind, StationKind>;
 
 /** Stations that cook food unattended (they get heat glow, steam and a cook bar). */

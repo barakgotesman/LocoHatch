@@ -85,6 +85,10 @@ export function botCommands(s: GameState): Command[] {
     const fuse = stations('fuseBox')[0];
     if (fuse) return tap(fuse.id);
   }
+  // Fire first (levels with fire only): spray whatever burns, hands full or not. A burning
+  // station cannot be used, so nothing else could make progress there anyway.
+  const extinguisher = stations('extinguisher')[0];
+  if (extinguisher && level.stations.some((d) => s.stations[d.id]?.fire !== undefined)) return tap(extinguisher.id);
 
   // Clear burnt food off the heat first: it is useless and blocks the station.
   for (const def of HEAT_KINDS.flatMap((k) => stations(k))) {
@@ -149,15 +153,12 @@ export function botCommands(s: GameState): Command[] {
     for (const id of missing) {
       const prod = producerOf(id);
       if (prod) {
-        // A pizza is plated from the oven once baked; other machine foods straight from the machine.
-        const hk = heatKind(id);
-        if (hk) {
-          const baked = stations(hk).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked');
-          if (baked) return tap(baked.id);
-          continue;
-        }
-        const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id);
+        const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id && isReady(at(d)!));
         if (ready) return tap(ready.id);
+        // A made dish that still needs heat (a pizza) is collected from the oven once baked.
+        const hk = heatKind(id);
+        const baked = hk ? stations(hk).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked') : undefined;
+        if (baked) return tap(baked.id);
         continue;
       }
       const kind = heatKind(id);
@@ -202,6 +203,13 @@ export function botCommands(s: GameState): Command[] {
   // Hands empty. Count what is already in progress so nothing is prepared twice.
   for (const id of want) {
     if (producerOf(id)) {
+      const hk = heatKind(id);
+      if (hk) {
+        // Made, but not baked yet: carry it from the machine to the heat, then leave it there.
+        const made = stations(producerOf(id)!.machine.kind).find((d) => at(d)?.id === id);
+        if (made) return tap(made.id);
+        if (stations(hk).some((d) => at(d)?.id === id)) continue;
+      }
       const act = feedMachine(id);
       if (act) return act;
       continue;

@@ -204,6 +204,19 @@ export function eventFeedback(event: GameEvent): void {
       sfx('burnt');
       haptic([30, 40, 30]);
       return;
+    case 'smoking':
+      // The warning tone before a fire; the smoke column in the scene is the visual half.
+      sfx('ticket_expired');
+      haptic([20, 30, 20]);
+      return;
+    case 'ignited':
+      sfx('burnt');
+      haptic([40, 40, 40]);
+      return;
+    case 'extinguished':
+      sfx('perfect');
+      haptic(14);
+      return;
     case 'chopStarted':
       sfx('chop_start');
       return;
