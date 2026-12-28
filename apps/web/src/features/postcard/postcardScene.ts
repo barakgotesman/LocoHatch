@@ -8,6 +8,8 @@ import { buildScenery } from '../../rendering/env/scenery';
 import { buildFoodTruckBody, buildFoodTruckChrome, buildFoodTruckGlass, buildFoodTruckLamps, truckMaterials } from '../../rendering/models/foodTruck';
 import { chefGeometry } from '../../rendering/models/characters';
 import { ensureFont, paintPostcard } from './postcardPaint';
+import { DEFAULT_CHEF_EXTENT, TRUCK_YAW, TRUCK_Z, placeChefs, postcardCamera } from './postcardFraming';
+import type { ChefExtent } from './postcardFraming';
 
 /**
  * The postcard's own tiny 3D scene, drawn once into an offscreen canvas and never on screen:
@@ -16,16 +18,22 @@ import { ensureFont, paintPostcard } from './postcardPaint';
  * it can run without mounting a Canvas, and it lives in its own lazy chunk.
  */
 
-/** Truck pose in the scenery's world: parked on the pavement in front of the buildings, hatch toward the camera. */
-const TRUCK_Z = -1.6;
-const TRUCK_YAW = -1.22;
-/** Camera: distance and height from the truck, and where it looks (truck units). */
-const CAM = { fov: 34, back: 11.5, side: 3.2, height: 3.2, lookY: 1.25, lookDown: 0 };
-/** Chefs stand in front of the truck: how far forward, the half-width they spread over, their size, and the row set-back. */
-const CHEF = { forward: 3.0, spread: 1.7, scale: 1.0, rowBack: 0.9 };
 /** Soft round shadow under each chef. */
 const SHADOW_COLOR = '#111A33';
 const SHADOW_OPACITY = 0.28;
+
+/**
+ * A chef geometry's size at scale 1, for the framing helper.
+ * @param geo - the chef's geometry, feet at y = 0
+ * @returns half the widest reach and the height
+ */
+function extentOf(geo: THREE.BufferGeometry): ChefExtent {
+  geo.computeBoundingBox();
+  const b = geo.boundingBox;
+  if (!b) return DEFAULT_CHEF_EXTENT;
+  const reach = Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z));
+  return { halfWidth: reach, height: b.max.y };
+}
 
 /** What a finished render reports. */
 export interface PostcardRender {
@@ -138,26 +146,26 @@ export function createPostcardRenderer(): PostcardRenderer {
       scene.add(truck);
 
       const poses = choosePoses(spec.seed, spec.retake, chefs.length);
-      chefs.forEach((c, i) => {
+      const meshes = chefs.map((c) => new THREE.Mesh(chefGeometry(c.jacket, c.skin, c.hat), matteMat));
+      // Size each chef from its own geometry (hats, horns and sombreros differ), then let the
+      // framing helper keep every body inside the picture.
+      const spots = placeChefs(lay.cx, width / height, poses, meshes.map((m) => extentOf(m.geometry)));
+      meshes.forEach((g, i) => {
         const p = poses[i];
-        if (!p) return;
-        const g = new THREE.Mesh(chefGeometry(c.jacket, c.skin, c.hat), matteMat);
-        const x = lay.cx + p.x * CHEF.spread;
-        const z = TRUCK_Z + CHEF.forward - p.row * CHEF.rowBack;
-        g.position.set(x, p.hop, z);
-        g.scale.setScalar(CHEF.scale);
+        const spot = spots[i];
+        if (!p || !spot) return;
+        g.position.set(spot.x, p.hop, spot.z);
+        g.scale.setScalar(spot.scale);
         // Rotation order Y then Z keeps the lean about the chef's own forward axis.
         g.rotation.set(0, p.yaw, p.lean, 'YXZ');
         const s = new THREE.Mesh(shadowGeo, shadowMat);
         s.rotation.x = -Math.PI / 2;
-        s.position.set(x, 0.03, z);
-        s.scale.setScalar(CHEF.scale * (1 - p.hop * 1.5));
+        s.position.set(spot.x, 0.03, spot.z);
+        s.scale.setScalar(spot.scale * (1 - p.hop * 1.5));
         scene.add(g, s);
       });
 
-      const cam = new THREE.PerspectiveCamera(CAM.fov, width / height, 0.5, 200);
-      cam.position.set(lay.cx + CAM.side, CAM.height, TRUCK_Z + CAM.back);
-      cam.lookAt(lay.cx, CAM.lookY, TRUCK_Z + CAM.lookDown);
+      const cam = postcardCamera(lay.cx, width / height);
 
       renderer.render(scene, cam);
       const drawCalls = renderer.info.render.calls;
