@@ -43,6 +43,7 @@ export const DIFFICULTY = {
     // Every served plate costs a wash trip (walk to the sink, stand there), so it weighs more than a flag.
     dirtyPlates: 7,
     waves: 10,
+    combos: 5,
   } satisfies Record<TwistId, number>,
 } as const;
 

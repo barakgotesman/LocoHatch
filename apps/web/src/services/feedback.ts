@@ -242,6 +242,11 @@ export function eventFeedback(event: GameEvent): void {
       haptic([12, 30, 18]);
       return;
     }
+    case 'comboPart':
+      // One part of a combo ticked off: the base chime, no streak change to sing about.
+      sfx('served_x1');
+      haptic(12);
+      return;
     case 'trashed':
       sfx(event.burnt ? 'trashed_burnt' : 'trashed');
       return;

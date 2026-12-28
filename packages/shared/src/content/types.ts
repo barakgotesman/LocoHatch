@@ -78,7 +78,7 @@ export type PowerStationKind = 'generator' | 'fuseBox';
 export type StationKind = DispenserKind | 'counter' | 'extinguisher' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
-export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves';
+export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves' | 'combos';
 
 export interface StationDef {
   id: string;
@@ -124,6 +124,23 @@ export interface ModifierConfig {
   extraIngredients?: string[];
   /** Ingredient ids a `remove` ticket may leave out (only when the recipe has them). */
   removable?: string[];
+}
+
+/** One bundle a combo ticket may ask for: 2-3 recipes served separately, picked by weight. */
+export interface ComboOption {
+  /** Recipe ids, 2 or 3 of them (repeats allowed). Each must be in the level's `recipes`. */
+  recipes: string[];
+  /** Relative chance of this bundle among the level's options. Above 0. */
+  weight: number;
+}
+
+/** Level data that switches combo tickets on. Absent means no combos and no extra RNG use. */
+export interface ComboConfig {
+  options: ComboOption[];
+  /** Chance (0-1) that a new ordinary ticket becomes a combo, when the cap allows. */
+  chance: number;
+  /** Most combo tickets open at once. */
+  maxOpen: number;
 }
 
 /**
@@ -193,6 +210,11 @@ export interface LevelDef {
   dirtyPlates?: boolean;
   /** Ticket twists. Leave out for a plain level (no twists, no extra RNG use). */
   modifiers?: ModifierConfig;
+  /**
+   * Combo tickets (2-3 dishes on one order). Leave out for none. Not supported together with
+   * `regulars` (the level validator rejects it); a combo ticket is never twisted by `modifiers`.
+   */
+  combos?: ComboConfig;
   /** Score needed for 1, 2 and 3 stars. */
   starScores: [number, number, number];
   /** Regulars and VIPs. Absent on every level that does not use them (the engine then does nothing extra). */

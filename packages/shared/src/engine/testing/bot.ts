@@ -6,6 +6,7 @@ import type { LevelDef, StationDef } from '../../content/types.js';
 import { createGame } from '../init.js';
 import { isReady, nextStep } from '../prep.js';
 import { step } from '../step.js';
+import { nextRecipeId } from '../tickets.js';
 import type { Command, GameState, IngredientItem, Thing } from '../types.js';
 
 /**
@@ -143,7 +144,8 @@ export function botCommands(s: GameState): Command[] {
 
   const ticket = s.tickets[0];
   if (!ticket) return held?.kind === 'ingredient' ? tap(trash.id) : (washing() ?? []);
-  const want = getRecipe(ticket.recipeId).items;
+  // A combo ticket is served one part at a time: cook the first part still open.
+  const want = getRecipe(nextRecipeId(ticket)).items;
 
   if (held?.kind === 'plate') {
     const missing = missingItems(want, held.items);
