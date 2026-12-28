@@ -733,9 +733,7 @@ function modelFor(item: FoodItem): FoodModel {
   if (!isKnown(item.id)) return part(PART.unknown);
   const spec = INGREDIENT_MODELS[item.id];
   const state = spec.varies === VARIES.cook ? item.cook : spec.varies === VARIES.chop ? String(!!item.chopped) : '';
-  const base = cached(`${item.id}:${state}`, () => spec.build(item));
-  // A perfect pull adds a floating star to the item's own geometry (still one draw call).
-  return item.perfect ? cached(`${item.id}:${state}:star`, () => withStar(base)) : base;
+  return cached(`${item.id}:${state}`, () => spec.build(item));
 }
 
 /**
@@ -745,49 +743,6 @@ function modelFor(item: FoodItem): FoodModel {
  */
 export function foodHeight(item: FoodItem): number {
   return modelFor(item).height;
-}
-
-/** Star size (outer and inner radius, tile units), how far it leans back to face the camera, and its lift. */
-const STAR_OUTER = 0.12;
-const STAR_INNER = 0.054;
-const STAR_TILT = 0.7;
-/** Gap between the top of an item and the centre of its star. */
-const STAR_LIFT = 0.16;
-
-/**
- * The star that marks food pulled inside its golden window: a small gold star on a darker
- * backing, tilted toward the camera so it reads from above. It is merged into the item's own
- * geometry, so a perfect item is still one draw call, and it is a shape cue, not a recolour: the
- * meat keeps its cook-state colour wherever it is.
- * @param b - builder of the item the star belongs to
- * @param x - star centre x
- * @param y - star centre height
- * @param z - star centre z
- */
-function addStar(b: ModelBuilder, x: number, y: number, z: number): void {
-  const shape = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? STAR_OUTER : STAR_INNER;
-    const a = Math.PI / 2 + (i * Math.PI) / 5;
-    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  shape.closePath();
-  const tilt = -STAR_TILT;
-  b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }), FOOD.perfectStarEdge, { pos: [x, y, z - 0.012], rot: [tilt, 0, 0], scale: [1.3, 1.3, 1] });
-  b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }), FOOD.perfectStar, { pos: [x, y, z], rot: [tilt, 0, 0] });
-}
-
-/**
- * A model with the perfect-pull star floating above it.
- * @param base - the plain model
- * @returns a new model, same height (the star floats and takes no stack space)
- */
-function withStar(base: FoodModel): FoodModel {
-  const b = new ModelBuilder();
-  b.addBaked(base.geometry);
-  addStar(b, 0, base.height + STAR_LIFT, 0);
-  return { geometry: b.build(), height: base.height };
 }
 
 /** How far the crown is raised, tilted toward the camera and shifted back over fillings (see stackModel). */
@@ -866,31 +821,29 @@ function platedPatty(cook: CookState): FoodModel {
 
 /**
  * One filling as it is drawn inside a burger: wider layers that peek out of the bun. Anything
- * without a special layer keeps its normal model. Never carries the perfect star (the stack has
- * one star on top instead of one per layer).
+ * without a special layer keeps its normal model.
  * @param item - the filling
  * @returns the layer
  */
 function platedFilling(item: FoodItem): FoodModel {
-  const plain = { ...item, perfect: false };
   switch (item.id) {
     case INGREDIENT.lettuce:
-      return item.chopped ? cached('plated:lettuce', platedLettuce) : modelFor(plain);
+      return item.chopped ? cached('plated:lettuce', platedLettuce) : modelFor(item);
     case INGREDIENT.tomato:
-      return item.chopped ? cached('plated:tomato', platedTomato) : modelFor(plain);
+      return item.chopped ? cached('plated:tomato', platedTomato) : modelFor(item);
     case INGREDIENT.cheese:
       return cached('plated:cheese', platedCheese);
     case INGREDIENT.patty:
       return cached(`plated:patty:${item.cook}`, () => platedPatty(item.cook));
     default:
-      return modelFor(plain);
+      return modelFor(item);
   }
 }
 
 const stackCache = new Map<string, FoodModel>();
 
 /**
- * Everything standing on a plate (bun heel, fillings, crown, side items and the perfect star)
+ * Everything standing on a plate (bun heel, fillings, crown and side items)
  * merged into ONE cached geometry per distinct contents. The crown is lifted and tilted toward
  * the camera when there are fillings, so the layers show; an empty bun stays closed. Presentation
  * only: the engine's plate contents are unchanged.
@@ -898,13 +851,12 @@ const stackCache = new Map<string, FoodModel>();
  * @returns the merged stack, with its base at the plate's base (y = 0)
  */
 function stackModel(items: readonly FoodItem[]): FoodModel {
-  const key = items.map((i) => `${i.id}.${i.cook}.${i.chopped ? 1 : 0}.${i.perfect ? 1 : 0}`).join('|');
+  const key = items.map((i) => `${i.id}.${i.cook}.${i.chopped ? 1 : 0}`).join('|');
   const hit = stackCache.get(key);
   if (hit) return hit;
   const bun = items.find(isBun);
   const fillings = items.filter((i) => !isBun(i) && !isSideItem(i));
   const sides = items.filter((i) => isSideItem(i));
-  const perfect = items.some((i) => i.perfect);
   // Shift the stack off-centre when something stands beside it, so neither hides the other. A
   // plate holding only a side item (a drink, fries) puts it in the middle.
   const hasStack = bun !== undefined || fillings.length > 0;
@@ -922,20 +874,16 @@ function stackModel(items: readonly FoodItem[]): FoodModel {
     b.addBaked(layer.geometry, { pos: [sx, top, 0] });
     top += layer.height;
   }
-  let starY = top + STAR_LIFT;
   if (bun) {
     const crown = bunPart('crown', look);
     const open = fillings.length > 0;
     b.addBaked(crown.geometry, open ? { pos: [sx, top + CROWN_LIFT, CROWN_SHIFT_Z], rot: [CROWN_TILT, 0, 0] } : { pos: [sx, top, 0] });
-    starY = top + (open ? CROWN_LIFT : 0) + crown.height + STAR_LIFT - 0.04;
   }
   sides.forEach((item, i) => {
-    const m = modelFor({ ...item, perfect: false });
+    const m = modelFor(item);
     const at: [number, number, number] = hasStack ? [0.17, PLATE_SURFACE, 0.12 - i * 0.18] : [0, PLATE_SURFACE, (i - (sides.length - 1) / 2) * 0.2];
     b.addBaked(m.geometry, { pos: at, scale: [0.75, 0.75, 0.75] });
-    if (!hasStack) starY = Math.max(starY, PLATE_SURFACE + m.height * 0.75 + STAR_LIFT);
   });
-  if (perfect) addStar(b, sx, starY, 0);
   const model = { geometry: b.build(), height: top };
   stackCache.set(key, model);
   return model;
