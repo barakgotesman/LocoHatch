@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_SLOT_COUNT, DISTRICTS, DISTRICT_LEVEL_IDS, districtOfLevel } from './districts.js';
+import { LEVEL_ENVS, getLevelEnv } from './envs.js';
 import { LEVEL_ORDER } from './levels.js';
 import { postcardAlt, stampFor, stopName } from './postcard.js';
 
@@ -26,5 +27,21 @@ describe('districts', () => {
     expect(stopName('9')).toBe('White City');
     expect(stampFor('9', 3).emblem).toBe('tower');
     expect(postcardAlt('5', 2, 1)).toContain('Gordon Beach');
+  });
+});
+
+describe('level environments', () => {
+  it('exist for every campaign id 1-20, so no shipped level falls back to level 1', () => {
+    for (let n = 1; n <= 20; n++) {
+      const id = String(n);
+      expect(Object.hasOwn(LEVEL_ENVS, id), `level ${id} has no environment`).toBe(true);
+      expect(LEVEL_ENVS[id]!.id).toBe(id);
+      expect(getLevelEnv(id)).toBe(LEVEL_ENVS[id]);
+    }
+  });
+  it('light the end of each district differently from its start', () => {
+    expect(LEVEL_ENVS['8']!.sky).not.toBe(LEVEL_ENVS['7']!.sky);
+    expect(LEVEL_ENVS['16']!.light.bulbIntensity).toBeGreaterThan(LEVEL_ENVS['13']!.light.bulbIntensity);
+    expect(LEVEL_ENVS['20']!.light.bulbIntensity).toBeGreaterThan(LEVEL_ENVS['17']!.light.bulbIntensity);
   });
 });
