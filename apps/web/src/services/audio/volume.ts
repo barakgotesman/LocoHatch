@@ -13,6 +13,7 @@ export const VOLUME_MIN = 0;
 export const VOLUME_MAX = 100;
 
 const level: Record<Bus, number> = { music: VOLUME_MAX, sfx: VOLUME_MAX };
+let master = VOLUME_MAX;
 
 /**
  * Force any input into a whole percent between 0 and 100.
@@ -60,4 +61,29 @@ export function setBusVolume(bus: Bus, percent: number): void {
  */
 export function getBusVolume(bus: Bus): number {
   return level[bus];
+}
+
+/**
+ * Remember the master volume (it scales both buses, through the audio graph's master node).
+ * @param percent - slider value (clamped)
+ */
+export function setMasterVolume(percent: number): void {
+  master = clampPercent(percent);
+}
+
+/**
+ * The remembered master volume.
+ * @returns whole percent
+ */
+export function getMasterVolume(): number {
+  return master;
+}
+
+/**
+ * The gain of the master node: 0 is silent, 1 (master 100) leaves the balanced mix untouched.
+ * The audible level of a bus is MIX[bus] x masterGain() x scale(bus volume).
+ * @returns 0 to 1
+ */
+export function masterGain(): number {
+  return percentToScale(master);
 }

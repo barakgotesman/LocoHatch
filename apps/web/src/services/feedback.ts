@@ -4,7 +4,7 @@ import type { SfxId } from './audio/manifest';
 import { applyMusicVolume, setMusicCombo, playStinger } from './audio/music';
 import { playSfx, preloadSfx, startLoop, stopLoop } from './audio/sfx';
 import { playTruckArrival } from './audio/truck';
-import { busGain, setBusVolume } from './audio/volume';
+import { busGain, masterGain, setBusVolume, setMasterVolume as storeMasterVolume } from './audio/volume';
 
 export { duckMusic, playMusic, setMusicOn, setMusicRush, stopMusic } from './audio/music';
 export type { MusicTrack } from './audio/music';
@@ -17,9 +17,7 @@ let hapticsOn = true;
 // before: audio must not compete with the first render on 4G).
 installAudioLifecycle();
 onUnlock(() => {
-  // The sound toggle may have been set before the audio graph existed.
-  const g = getGraph();
-  if (g && !soundOn) g.master.gain.value = 0;
+  // The master volume is applied when the graph is built (audio/context.ts), so nothing to do for it here.
   void preloadSfx();
 });
 
@@ -33,13 +31,14 @@ export function unlockAudio(): void {
 }
 
 /**
- * Turn all sound (effects, music) and haptics on or off.
- * @param on - whether sound plays
+ * Set the master volume over music and effects. 0 mutes everything, haptics included.
+ * @param percent - 0 to 100
  */
-export function setSoundOn(on: boolean): void {
-  soundOn = on;
+export function setMasterVolume(percent: number): void {
+  storeMasterVolume(percent);
+  soundOn = masterGain() > 0;
   const g = getGraph();
-  if (g) rampTo(g.master.gain, on ? 1 : 0, 0.15);
+  if (g) rampTo(g.master.gain, masterGain(), 0.1);
 }
 
 /**

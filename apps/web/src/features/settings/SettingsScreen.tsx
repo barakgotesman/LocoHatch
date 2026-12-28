@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Button, Card, Icon, Modal, PageShell, Slider, Toast } from '../../components';
+import { Button, Card, Icon, IconButton, Modal, PageShell, Slider, Toast } from '../../components';
 import { AUDIO_CREDIT, GAME_NAME, MADE_BY } from '../../content/credits';
 import { applySettings } from '../../services/applySettings';
+import { setMaster, toggleMute } from '../../services/masterVolume';
 import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
 import { loadProgress, resetProgress, resetTutorials, saveSettings } from '../../storage/progress';
 import type { MotionChoice, QualityChoice, Settings } from '../../storage/settingsModel';
@@ -27,19 +28,21 @@ const DANGER = { '--face': 'var(--color-red)', '--label': '#fff' } as CSSPropert
 const NOTICE_MS = 2200;
 
 /**
- * Settings: sound and music volume, vibration, reduced motion, graphics quality, tutorials and a
+ * Settings: master volume, music and effects volume, vibration, reduced motion, graphics quality, tutorials and a
  * confirmed reset, then the footer with version, credits and links to the guide and legal pages.
  * Every change is saved at once and applied at once (services/applySettings.ts).
  * @param props.onBack - return to Home
  * @param props.onHowTo - open How to play
- * @param props.onTerms - open the Terms of Use
- * @param props.onPrivacy - open the Privacy Policy
+ * @param props.onTerms - open the Terms of Use (omitted in the in-game overlay, which hides the link)
+ * @param props.onPrivacy - open the Privacy Policy (omitted in the in-game overlay, which hides the link)
  */
-export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack: () => void; onHowTo: () => void; onTerms: () => void; onPrivacy: () => void }) {
+export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack: () => void; onHowTo: () => void; onTerms?: () => void; onPrivacy?: () => void }) {
   const [settings, setSettings] = useState<Settings>(() => loadProgress().settings);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const canVibrate = hapticsSupported();
+  // With the master at 0 the two sliders have no audible effect; they stay adjustable so a level can be set before unmuting.
+  const muted = settings.master === 0;
 
   useEffect(() => {
     if (!notice) return;
@@ -61,21 +64,41 @@ export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack
     <PageShell title="Settings" icon="gear" onBack={onBack} escapeBack={!confirming}>
       <div className="flex flex-col gap-5">
         <Card className="px-5 py-2 divide-y-2 divide-navy/10">
-          <Row icon={settings.sound ? 'soundOn' : 'soundOff'} label="Sound" id="set-sound">
-            <Switch
-              labelledBy="set-sound"
-              on={settings.sound}
-              onChange={(sound) => {
+          <div className="flex flex-col gap-3 py-3">
+            <div className="flex items-center gap-3">
+              {/* The speaker is also a mute toggle: it restores the level the player had before muting. */}
+              <IconButton
+                icon={settings.master > 0 ? 'soundOn' : 'soundOff'}
+                tone="sea"
+                diameter={48}
+                aria-label={settings.master > 0 ? 'Mute sound' : 'Unmute sound'}
+                aria-pressed={settings.master === 0}
+                onClick={() => {
+                  unlockAudio();
+                  const next = toggleMute();
+                  setSettings(next);
+                  if (next.master > 0) tapFeedback();
+                }}
+              />
+              <span id="set-sound" className="text-label font-black uppercase tracking-wide">
+                Sound
+              </span>
+            </div>
+            <Slider
+              label="Sound volume"
+              value={settings.master}
+              onChange={(master) => {
                 unlockAudio();
-                change({ sound });
-                if (sound) tapFeedback();
+                setSettings(setMaster(master));
               }}
+              // A sample tap on release, at the new master level, so it can be judged by ear.
+              onCommit={previewSfx}
             />
-          </Row>
-          <Row icon="music" label="Music" id="set-music" stack>
+          </div>
+          <Row icon="music" label="Music" id="set-music" stack muted={muted}>
             <Slider label="Music volume" value={settings.music} onChange={(music) => change({ music })} />
           </Row>
-          <Row icon="bell" label="Effects" id="set-sfx" stack>
+          <Row icon="bell" label="Effects" id="set-sfx" stack muted={muted}>
             <Slider
               label="Sound effects volume"
               value={settings.sfx}
@@ -172,7 +195,7 @@ export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack
  * @param props.onTerms - open the Terms of Use
  * @param props.onPrivacy - open the Privacy Policy
  */
-function Footer({ onHowTo, onTerms, onPrivacy }: { onHowTo: () => void; onTerms: () => void; onPrivacy: () => void }) {
+function Footer({ onHowTo, onTerms, onPrivacy }: { onHowTo: () => void; onTerms?: () => void; onPrivacy?: () => void }) {
   return (
     <footer className="mt-2 flex flex-col items-center gap-5 pb-4 text-center">
       <div className="waves w-full text-sea" aria-hidden />
@@ -180,12 +203,16 @@ function Footer({ onHowTo, onTerms, onPrivacy }: { onHowTo: () => void; onTerms:
         <Button tone="sea" icon="book" onClick={onHowTo}>
           How to play
         </Button>
-        <Button tone="navy" icon="doc" onClick={onTerms} className="ring-2 ring-stucco/30">
-          Terms
-        </Button>
-        <Button tone="navy" icon="lock" onClick={onPrivacy} className="ring-2 ring-stucco/30">
-          Privacy
-        </Button>
+        {onTerms && (
+          <Button tone="navy" icon="doc" onClick={onTerms} className="ring-2 ring-stucco/30">
+            Terms
+          </Button>
+        )}
+        {onPrivacy && (
+          <Button tone="navy" icon="lock" onClick={onPrivacy} className="ring-2 ring-stucco/30">
+            Privacy
+          </Button>
+        )}
       </div>
       <p className="m-0 text-label font-black uppercase tracking-wide">
         {GAME_NAME} <span className="tabular opacity-70">v{__APP_VERSION__}</span>

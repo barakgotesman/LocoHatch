@@ -10,17 +10,24 @@ import type { IconName } from '../../components';
  * @param props.id - id given to the label so the control can point at it
  * @param props.children - the control
  * @param props.stack - put the control under the label (for a slider or a three-way choice)
+ * @param props.muted - the row has no audible effect right now: dim it and say "Muted" with a speaker-off icon (the control stays usable)
  */
-export function Row({ icon, label, id, children, stack = false }: { icon: IconName; label: string; id: string; children: ReactNode; stack?: boolean }) {
+export function Row({ icon, label, id, children, stack = false, muted = false }: { icon: IconName; label: string; id: string; children: ReactNode; stack?: boolean; muted?: boolean }) {
   return (
     <div className={`flex gap-3 py-3 ${stack ? 'flex-col' : 'items-center justify-between'}`}>
-      <div className="flex items-center gap-3">
+      <div className={`flex items-center gap-3 ${muted ? 'opacity-60' : ''}`}>
         <Badge icon={icon} />
         <span id={id} className="text-label font-black uppercase tracking-wide">
           {label}
         </span>
+        {muted && (
+          <span className="flex items-center gap-1 text-note font-black uppercase">
+            <Icon name="soundOff" className="size-5" />
+            Muted
+          </span>
+        )}
       </div>
-      {children}
+      <div className={muted ? 'opacity-60' : ''}>{children}</div>
     </div>
   );
 }

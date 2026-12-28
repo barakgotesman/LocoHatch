@@ -1,6 +1,6 @@
 import { setQualityChoice } from '../rendering/quality';
 import type { Settings } from '../storage/settingsModel';
-import { setHapticsOn, setMusicVolume, setSfxVolume, setSoundOn } from './feedback';
+import { setHapticsOn, setMusicVolume, setSfxVolume, setMasterVolume } from './feedback';
 import { setMotionChoice } from './motionPref';
 
 /**
@@ -10,7 +10,7 @@ import { setMotionChoice } from './motionPref';
  * @param settings - the full settings block
  */
 export function applySettings(settings: Settings): void {
-  setSoundOn(settings.sound);
+  setMasterVolume(settings.master);
   setMusicVolume(settings.music);
   setSfxVolume(settings.sfx);
   setHapticsOn(settings.haptics);

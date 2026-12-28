@@ -1,4 +1,4 @@
-import { busGain } from './volume';
+import { busGain, masterGain } from './volume';
 
 /** The audio graph: master -> destination, with separate effect and music buses under it. */
 export interface AudioGraph {
@@ -74,6 +74,7 @@ export function ensureAudio(): AudioGraph | null {
       const master = ctx.createGain();
       const sfx = ctx.createGain();
       const music = ctx.createGain();
+      master.gain.value = masterGain();
       sfx.gain.value = busGain('sfx');
       music.gain.value = busGain('music');
       sfx.connect(master);

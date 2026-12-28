@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIX } from './mix';
-import { busGain, clampPercent, getBusVolume, percentToScale, setBusVolume } from './volume';
+import { busGain, clampPercent, getBusVolume, getMasterVolume, masterGain, percentToScale, setBusVolume, setMasterVolume } from './volume';
 
 describe('volume mapping', () => {
   it('clamps to whole percents and survives garbage', () => {
@@ -27,5 +27,22 @@ describe('volume mapping', () => {
     setBusVolume('sfx', 500);
     expect(getBusVolume('sfx')).toBe(100);
     setBusVolume('music', 100);
+  });
+});
+
+describe('master volume', () => {
+  it('leaves the balance untouched at 100, is silent at 0 and multiplies the bus level', () => {
+    setMasterVolume(100);
+    setBusVolume('sfx', 100);
+    expect(masterGain()).toBe(1);
+    expect(MIX.sfx * masterGain() * percentToScale(100)).toBe(busGain('sfx'));
+    setMasterVolume(0);
+    expect(masterGain()).toBe(0);
+    setMasterVolume(50);
+    setBusVolume('sfx', 50);
+    expect(MIX.sfx * masterGain() * percentToScale(getBusVolume('sfx'))).toBeCloseTo(MIX.sfx * 0.0625);
+    setMasterVolume(999);
+    expect(getMasterVolume()).toBe(100);
+    setBusVolume('sfx', 100);
   });
 });
