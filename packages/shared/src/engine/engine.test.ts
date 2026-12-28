@@ -169,7 +169,7 @@ describe('engine', () => {
     expect(r.state.phase).toBe('finished');
     expect(r.events.filter((e) => e.type === 'levelEnd')).toHaveLength(1);
     expect(starsFor(LEVEL_1, 0)).toBe(0);
-    expect(starsFor(LEVEL_1, 2000)).toBe(2);
+    expect(starsFor(LEVEL_1, LEVEL_1.starScores[1])).toBe(2);
   });
 });
 
