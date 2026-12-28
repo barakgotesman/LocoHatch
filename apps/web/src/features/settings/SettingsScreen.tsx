@@ -5,7 +5,7 @@ import { AUDIO_CREDIT, GAME_NAME, MADE_BY } from '../../content/credits';
 import { applySettings } from '../../services/applySettings';
 import { setMaster, toggleMute } from '../../services/masterVolume';
 import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
-import { loadProgress, resetProgress, resetTutorials, saveSettings } from '../../storage/progress';
+import { loadProgress, resetProgress, saveSettings } from '../../storage/progress';
 import type { MotionChoice, QualityChoice, Settings } from '../../storage/settingsModel';
 import { Row, Segmented, Switch } from './controls';
 
@@ -130,16 +130,6 @@ export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack
         </Card>
 
         <Card className="flex flex-col gap-3 px-5 py-5">
-          <Button
-            icon="help"
-            block
-            onClick={() => {
-              resetTutorials();
-              setNotice('Lessons will show again');
-            }}
-          >
-            Replay lessons
-          </Button>
           <Button icon="trash" block style={DANGER} onClick={() => setConfirming(true)}>
             Reset progress
           </Button>

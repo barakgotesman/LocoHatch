@@ -14,7 +14,7 @@ import {
   stopAllLoops,
   stopMusic,
 } from '../../services/feedback';
-import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult } from '../../storage/progress';
+import { loadLook, loadProgress, recordResult } from '../../storage/progress';
 import { IntroModal } from '../tutorial/IntroModal';
 
 /** Dev-only sample party for `?awards=preview`. */
@@ -73,10 +73,10 @@ function PlayRun({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const saved = useRef(false);
   const introCardList = useMemo(() => introCards(levelId), [levelId]);
-  // 'first': shown before the countdown, once per level. 'rewatch': opened from the pause menu.
+  // 'first': shown before the countdown on every solo attempt of a level that has lessons. 'rewatch': opened from the pause menu.
   const [intro, setIntro] = useState<'first' | 'rewatch' | null>(() =>
     // Co-op starts on the server's clock, so a local intro would only make this phone late.
-    !coopHost && introCardList.length > 0 && !hasSeenIntro(levelId) ? 'first' : null,
+    !coopHost && introCardList.length > 0 ? 'first' : null,
   );
 
   // Hold the countdown while the first intro is open. A layout effect runs before the render
@@ -86,10 +86,7 @@ function PlayRun({
   }, [host, intro]);
 
   const closeIntro = () => {
-    if (intro === 'first') {
-      markIntroSeen(levelId);
-      host.paused = false;
-    }
+    if (intro === 'first') host.paused = false;
     // A rewatch returns to the pause menu, which is still open underneath.
     setIntro(null);
   };
