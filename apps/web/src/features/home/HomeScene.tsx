@@ -97,7 +97,7 @@ const GOLD = '#F4B23E';
 /** The menu glows this much more than a day level: it is the postcard, and nothing there needs to stay readable. */
 const HOME_BLOOM_GAIN = 1.5;
 /** The dusk look of the menu: a darker, purple-tinted frame with the sun's warm light washing over it. */
-const DUSK = { darken: 0.66, vignette: 0.3, tint: '#F2DCEB', wash: 1 } as const;
+const DUSK = { darken: 0.3, vignette: 0.12, tint: '#E6CDEE', wash: 1 } as const;
 /** Width of each logo line in scene units. */
 const LOGO_WIDTH = 4.1;
 /** Logo sparkles: x and y in logo space (0..LOGO_WIDTH, 0..2.2), size, and twinkle phase. */
@@ -445,7 +445,7 @@ function Stage({ onReady, go, onArrived, look, zoomed, onChefTap }: { onReady: (
       {/* Weak phones keep the plain painting; the rest get bloom, god rays and drifting motes. */}
       {quality.bloom > 0 && <PostFx strength={quality.bloom * HOME_BLOOM_GAIN} toneMap={false} grade={{ ...DUSK, sun }} />}
       <HomeBackdrop reduced={reduced} glow={quality.lampBoost} sunOut={sun} />
-      {quality.bloom > 0 && <LampGlows boost={quality.lampBoost} />}
+      {quality.bloom > 0 && <LampGlows />}
       {!reduced && <Helicopters count={quality.ambient} boost={quality.lampBoost} />}
       {!reduced && <Gliders count={quality.ambient} />}
       {!reduced && <Motorboat />}

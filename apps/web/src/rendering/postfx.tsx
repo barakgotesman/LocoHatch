@@ -53,14 +53,20 @@ const gradeShader = {
       vec2 p = vUv - 0.5;
       p.x *= aspect;
       float fall = smoothstep(0.28, 1.0, length(p));
-      vec3 col = c.rgb * tint * (darken - vignette * fall);
-      // Sunlight: a wide warm falloff from the sun. It multiplies the scene (so lit things look lit)
-      // and adds a faint haze, so the light reaches everywhere without flattening the picture.
+      // The frame is in linear light, where halving the value only dims the picture a little, so the
+      // darkening is strong. Lights (windows, lamps, the sun glow) are brighter than white, and the
+      // protect term keeps those at full strength: the scene goes dark, the lights stand out.
+      float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      float protect = smoothstep(0.85, 1.7, lum);
+      float shade = mix(darken - vignette * fall, 1.0, protect);
+      vec3 col = c.rgb * mix(tint, vec3(1.0), protect) * shade;
+      // Sunlight: a warm falloff from the sun. It multiplies the scene (so lit things look lit) and
+      // adds a faint haze, strongest near the sun and fading toward the corners.
       vec2 d = vUv - sun;
       d.x *= aspect;
-      float w = exp(-length(d) * 1.35) * wash;
-      vec3 warm = vec3(1.0, 0.58, 0.28);
-      col = col * (1.0 + warm * w * 1.5) + warm * w * 0.06;
+      float w = exp(-length(d) * 2.1) * wash;
+      vec3 warm = vec3(1.0, 0.55, 0.25);
+      col = col * (1.0 + warm * w * 2.4) + warm * w * 0.05;
       gl_FragColor = vec4(col, c.a);
     }
   `,
@@ -82,14 +88,16 @@ export function PostFx({ strength, toneMap = true, grade }: { strength: number; 
   // The grade object is new every render; only whether there is one changes the pass chain.
   const graded = grade !== undefined;
 
-  const composer = useMemo(() => {
+  const { composer, gradePass } = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(size.width, size.height, { type: THREE.HalfFloatType, samples: MSAA_SAMPLES });
     const c = new EffectComposer(gl, target);
     c.addPass(new RenderPass(scene, camera));
     c.addPass(new UnrealBloomPass(new THREE.Vector2(size.width * BLOOM_SCALE, size.height * BLOOM_SCALE), strength, BLOOM_RADIUS, BLOOM_THRESHOLD));
-    if (graded) c.addPass(new ShaderPass(gradeShader));
+    // ShaderPass clones the shader's uniforms, so the frame loop must write to the pass's own copy.
+    const pass = graded ? new ShaderPass(gradeShader) : null;
+    if (pass) c.addPass(pass);
     c.addPass(new OutputPass());
-    return c;
+    return { composer: c, gradePass: pass };
     // Size changes are applied by the effect below; rebuilding the chain on every resize would leak buffers.
   }, [gl, scene, camera, strength, graded]);
 
@@ -110,8 +118,8 @@ export function PostFx({ strength, toneMap = true, grade }: { strength: number; 
 
   const projected = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
-    if (grade) {
-      const u = gradeShader.uniforms;
+    if (grade && gradePass) {
+      const u = gradePass.uniforms as typeof gradeShader.uniforms;
       u.darken.value = grade.darken;
       u.vignette.value = grade.vignette;
       u.tint.value.set(grade.tint);

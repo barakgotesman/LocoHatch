@@ -498,21 +498,20 @@ const LAMP_Z = -1.7;
 const BULB_SIDE = 0.45;
 const BULB_HEIGHT = 2.78;
 /** The halo round the bulb and the pool of light on the paving: size (world units), colour and opacity. */
-const POOL_SIZE = 4.2;
-const HALO_SIZE = 1.5;
+const POOL_SIZE = 3.4;
+const HALO_SIZE = 0.6;
 const LAMP_LIGHT = '#FFB45E';
-const POOL_OPACITY = 0.45;
-const HALO_OPACITY = 0.9;
+const POOL_OPACITY = 0.22;
+const HALO_OPACITY = 0.45;
 
 /**
  * The lamps are on: a soft halo round each bulb and a warm pool of light on the paving below it.
  * Four additive sprites and four flat discs; it is what makes the promenade read as evening.
  * Display only.
- * @param props.boost - brightness multiplier (above 1 makes the halos bloom)
  */
-export function LampGlows({ boost }: { boost: number }) {
+export function LampGlows() {
   const tex = useMemo(buildGlowTexture, []);
-  const halo = useMemo(() => new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(LAMP_LIGHT).multiplyScalar(boost), transparent: true, opacity: HALO_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending }), [tex, boost]);
+  const halo = useMemo(() => new THREE.SpriteMaterial({ map: tex, color: LAMP_LIGHT, transparent: true, opacity: HALO_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending }), [tex]);
   const pool = useMemo(() => new THREE.MeshBasicMaterial({ map: tex, color: LAMP_LIGHT, transparent: true, opacity: POOL_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), [tex]);
   const disc = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   useEffect(

@@ -17,7 +17,7 @@ import { buildSeaMaterial } from './seaMaterial';
 const CLOUD_SWING = 2.2;
 const CLOUD_RATE = 0.07;
 /** How much brighter than white the lit windows and lamps are drawn when bloom is on. */
-const WINDOW_BOOST = 1.7;
+const WINDOW_BOOST = 1.35;
 /** Sun glow: colour, apparent size multiple of the sun's radius, and opacity. */
 const SUN_GLOW_COLOR = '#FFB347';
 const SUN_GLOW_SCALE = 3.0;
