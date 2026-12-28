@@ -122,8 +122,12 @@ export function botCommands(s: GameState): Command[] {
     return null;
   };
 
+  // Dirty-plate levels: wash while idle, and whenever the racks are nearly empty (never needed elsewhere).
+  const sink = stations('sink')[0];
+  const washing = (): Command[] | null => (sink && !held && (s.dirty ?? 0) > 0 ? tap(sink.id) : null);
+
   const ticket = s.tickets[0];
-  if (!ticket) return held?.kind === 'ingredient' ? tap(trash.id) : [];
+  if (!ticket) return held?.kind === 'ingredient' ? tap(trash.id) : (washing() ?? []);
   const want = getRecipe(ticket.recipeId).items;
 
   if (held?.kind === 'plate') {
@@ -192,6 +196,10 @@ export function botCommands(s: GameState): Command[] {
       // A cut that was interrupted: go back and finish it.
       if (!isReady(at(board)!) && nextStep(at(board)!)?.kind === 'chop') return tap(board.id);
     }
+  }
+  if (s.plates <= 1) {
+    const wash = washing();
+    if (wash) return wash;
   }
   return tap(stations('plateRack')[0]!.id);
 }

@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import * as THREE from 'three';
-import { cookOf, getIngredient, stepsOf, MACHINES, matchesInputs, TICKS_PER_SEC } from '@loco/shared';
+import { cookOf, getIngredient, stepsOf, MACHINES, matchesInputs, SINK, TICKS_PER_SEC } from '@loco/shared';
 import type { IngredientItem, MachineStationKind, Thing } from '@loco/shared';
 import { THING } from './ids';
 import { FoodMesh, PlateMesh, foodHeight } from './models/food';
@@ -168,4 +168,12 @@ export function WorkBar({ kind, inputs, ticks }: { kind: MachineStationKind; inp
   const recipe = MACHINES[kind].recipes.find((r) => matchesInputs(ids, r));
   if (!recipe) return null;
   return <Bar frac={ticks / (recipe.workSec * TICKS_PER_SEC)} fill={BAR_COLORS.chop} ticks={[1]} />;
+}
+
+/**
+ * Wash progress above a sink while a chef stands at it: the same bar a cut uses.
+ * @param props.ticks - ticks of washing so far on the current plate
+ */
+export function WashBar({ ticks }: { ticks: number }) {
+  return <Bar frac={ticks / (SINK.washSec * TICKS_PER_SEC)} fill={BAR_COLORS.chop} ticks={[1]} />;
 }

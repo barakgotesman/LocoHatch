@@ -159,6 +159,7 @@ export function eventFeedback(event: GameEvent): void {
       sfx('took');
       return;
     case 'plateReturned':
+    case 'plateWashed':
     case 'placed':
       sfx('placed');
       return;

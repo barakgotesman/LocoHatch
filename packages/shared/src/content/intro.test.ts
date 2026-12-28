@@ -9,6 +9,7 @@ import type { StationKind } from './types.js';
 const STATION_KINDS: readonly StationKind[] = [
   'crate',
   'sauce',
+  'sink',
   'counter',
   'grill',
   'fryer',

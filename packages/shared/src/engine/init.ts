@@ -37,6 +37,8 @@ export function createGame(levelId: string, seed: number, players = 1, extraPlat
     stations,
     // Every plate starts in the racks; the chefs that actually spawn set the total.
     plates: plateTotal(level, Math.min(players, level.chefSpawns.length), extraPlates),
+    // Only dirty-plate levels carry the dirty count, so every other level's state is unchanged.
+    ...(level.dirtyPlates ? { dirty: 0 } : {}),
     tickets: [],
     nextTicketId: 1,
     nextSpawnTick: Math.round(level.firstTicketSec * TICKS_PER_SEC),

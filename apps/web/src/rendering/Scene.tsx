@@ -29,7 +29,7 @@ import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
 import { READ_SCALE } from './sizes';
 import { pickStationNearTap } from './tapPick';
-import { ChopBar, CookBar, IngredientMesh, WorkBar } from './Things';
+import { ChopBar, CookBar, IngredientMesh, WashBar, WorkBar } from './Things';
 
 const HOLD_MS = 450;
 /**
@@ -163,6 +163,7 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
           <WorkBar kind={def.kind} inputs={st.inputs} ticks={st.progressTicks} />
         </>
       )}
+      {def.kind === STATION.sink && st && st.progressTicks > 0 && <WashBar ticks={st.progressTicks} />}
       {def.kind === STATION.board && st?.thing?.kind === THING.ingredient && !st.thing.item.chopped && (
         <ChopBar itemId={st.thing.item.id} ticks={st.progressTicks} />
       )}

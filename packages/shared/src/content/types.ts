@@ -72,10 +72,10 @@ export interface RecipeDef {
   value: number;
 }
 
-export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash';
+export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
-export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck';
+export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates';
 
 export interface StationDef {
   id: string;
@@ -154,6 +154,11 @@ export interface LevelDef {
   maxOpenTickets: number;
   /** Plates in the level. Leave out for the default: `maxOpenTickets` plus one per chef. */
   plates?: PlateSupply;
+  /**
+   * Dirty plates (decision 0014-dirty-plates): a served or thrown-out plate returns dirty instead of clean and
+   * must be washed at a `sink` station. The level must have a sink. Leave out for clean-plate levels.
+   */
+  dirtyPlates?: boolean;
   /** Ticket twists. Leave out for a plain level (no twists, no extra RNG use). */
   modifiers?: ModifierConfig;
   /** Score needed for 1, 2 and 3 stars. */

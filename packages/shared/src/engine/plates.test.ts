@@ -87,9 +87,9 @@ function tapAs(state: GameState, chef: number, ids: string[]): { state: GameStat
   return { state: s, events };
 }
 
-/** Every plate in the kitchen: pool + hands + stations. */
+/** Every plate in the kitchen: clean pool + dirty at the sink + hands + stations. */
 function countPlates(s: GameState): number {
-  let n = s.plates;
+  let n = s.plates + (s.dirty ?? 0);
   for (const c of s.chefs) if (c.held?.kind === 'plate') n += 1;
   for (const st of Object.values(s.stations)) if (st.thing?.kind === 'plate') n += 1;
   return n;
@@ -114,7 +114,8 @@ describe('plateTotal', () => {
 
   it('is generous on every campaign level: open orders plus one for a solo chef', () => {
     for (const level of LEVEL_LIST) {
-      expect(plateTotal(level, 1), `level ${level.id}`).toBeGreaterThanOrEqual(level.maxOpenTickets + 1);
+      // Dirty-plate levels are tighter on purpose: plates are a resource there (decision 0014).
+      if (!level.dirtyPlates) expect(plateTotal(level, 1), `level ${level.id}`).toBeGreaterThanOrEqual(level.maxOpenTickets + 1);
       expect(plateTotal(level, 2), `level ${level.id}`).toBeGreaterThan(plateTotal(level, 1));
     }
   });
