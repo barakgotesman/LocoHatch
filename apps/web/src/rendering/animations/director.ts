@@ -79,6 +79,8 @@ export const BURSTS = {
   dust: { shape: SHAPE.bit, count: 8, colors: [0xd9d4c8, 0x8fa59a], size: 0.08, spread: 1.1, up: 1.1, gravity: 4, life: 0.45 },
   dash: { shape: SHAPE.bit, count: 1, colors: [0xffffff], size: 0.09, spread: 0.3, up: 0.5, gravity: 0, life: 0.35 },
   coins: { shape: SHAPE.coin, count: 8, colors: GOLD, size: 0.15, spread: 1.2, up: 4, gravity: 9, life: 0.85 },
+  /** The pop when food is pulled inside its golden window: a few stars, then the item carries its own star. */
+  perfect: { shape: SHAPE.star, count: 5, colors: [0xffffff, 0xffd23f], size: 0.11, spread: 0.9, up: 2.2, gravity: 4, life: 0.6 },
   stars: { shape: SHAPE.star, count: 8, colors: [0xffffff, 0xffd23f], size: 0.16, spread: 2, up: 2.8, gravity: 4, life: 0.8 },
   sweat: { shape: SHAPE.bit, count: 3, colors: [0x7fd4ff, 0xffffff], size: 0.07, spread: 0.35, up: 1.3, gravity: 5, life: 0.55 },
   angry: { shape: SHAPE.bit, count: 8, colors: [0xe8432e, 0x6b6470], size: 0.1, spread: 0.7, up: 1.6, gravity: 2, life: 0.7 },
@@ -305,6 +307,11 @@ export class Director {
     // Handing a dish over the hatch makes the server cheer.
     if (cue.kind === 'serve') fx.cheerAt = now;
     this.face(fx, cue.chef, cue.station, now + MS.face);
+    // A perfect pull from a heat station: a short star pop where it came off (the item then carries
+    // its own star, so the cue is never colour alone).
+    if (cue.kind === 'take' && isHeatStation(cue.station.kind) && (cue.item.kind === 'plate' ? cue.item.items : [cue.item.item]).some((i) => i.perfect)) {
+      this.burstAt(BURSTS.perfect, cue.station, 0.3);
+    }
     // Whatever was still landing at either end is no longer what is there.
     this.arrivals.delete(`c:${cue.chef}`);
     this.arrivals.delete(`s:${cue.station.id}`);

@@ -211,8 +211,9 @@ export const FOOD = {
   plate: '#FFFFFF',
   plateRim: '#E3E9F0',
   unknown: '#B8A6E8',
-  /** Emissive glow on food pulled inside its golden window. */
-  perfectGlow: '#FFC857',
+  /** The star floating above food pulled inside its golden window (a shape cue, never a recolour). */
+  perfectStar: '#FFD23F',
+  perfectStarEdge: '#E39A12',
 } as const;
 
 /** Per-kind accent colors not covered by a theme role (bins, knobs, heat). */
