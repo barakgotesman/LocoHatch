@@ -4,7 +4,7 @@ Follow this every time a new level is asked for. Background and the engine model
 
 ## 1. Measure where we are
 1. Run `npm run difficulty`. It prints, per level, the difficulty score, its factors (steps, variety, travel, timers, demand, patience, crowding, twists) and the bot's share of the three-star score. The hardest level so far is marked `<-- HARDEST`.
-2. Current table (levels 1-6):
+2. Current table (placeholder: levels 1-6 as measured; the agent that adds a level replaces it with a fresh `npm run difficulty` printout covering every built level, and checks the result against the targets in `docs/decisions/0014-twenty-level-campaign.md`):
 
 ```
 lvl  total  steps  variety travel timers demand patience crowding twists bot%
@@ -15,7 +15,7 @@ lvl  total  steps  variety travel timers demand patience crowding twists bot%
 5    72.8   21.0   15.6    6.1    5.5    18.9   4.4      1.2      0.0    106
 6    86.5   20.3   19.2    4.9    15.7   20.7   4.6      1.1      0.0    104   <-- HARDEST
 ```
-3. Note the stop theme the new level lands in (Office Park 1-4, Beach 5-7, Night Market 8-10, Festival 11-12) and whether it opens a new stop.
+3. Note the district the new level lands in (Office Park 1-4, Gordon Beach 5-8, White City 9-12, Carmel Market 13-16, Jaffa Port 17-20; data in `content/districts.ts`) and whether it opens a new district (an arrival level, easier than the previous gate).
 
 ## 2. Decide ONE new element
 Pick exactly one of: a station, a food, a twist system, a customer behaviour, or a pressure change. Everything else in the level is reuse. Teach it with one tutorial card; if you cannot explain it in four steps it is two elements.
@@ -47,23 +47,8 @@ Pick exactly one of: a station, a food, a twist system, a customer behaviour, or
 - Screenshots on a mobile viewport: the intro cards, the kitchen in play (`?unlock=all&level=N`), and one mid-game frame.
 - Read the intro cards on a phone: no text, each card four steps or fewer.
 
-## 6. Backlog: the next ideas, each with one new element
-Difficulty targets are against the table above; weights will be retuned as twists land.
-
-| # | Level idea | One new element | Target |
-|---|---|---|---|
-| 7 | Dish Pit | **Sink**: used plates return dirty and must be washed (`dirtyPlates` flag; attended wash machine) | about 95 (+10 %) |
-| 8 | Power Cut | **Generator and fuse box**: power draw per station, a meter, a brown-out (`power` twist) | about 105 |
-| 9 | Taco Tuesday | **Tortilla press** machine and **ordered** assembly (recipe flag) | about 115 |
-| 10 | Combo Night | **Multi-dish tickets** (burger, fries and a shake on one ticket) plus the first VIP/regular (`regulars` twist) | about 125 |
-| 11 | Hot Streak | **Fire and extinguisher** (`fire` twist) | about 137 |
-| 12 | On The Move | **The truck drives** (`movingTruck` twist): unsecured items slide on turns | about 150 |
-| 13 | Rush Hour waves | **Spawn waves**: a calm gap, then a burst (`waves` on the level; touches `updateTickets`) | about 160 |
-| 14 | Pit Stop Oven | **Oven**: a long unattended machine (slow cook, 12-20 s) that ties a station up while you juggle everything else | about 170 |
-| 15 | Hand-Off | **Prep fridge**: a shared counter where one chef's prepped item is taken by another (co-op focus; needs a co-op rule and tests) | about 178 |
-| 16 | Special Orders | **Order modifiers** ("no onion", "extra sauce") from the modifiers branch (`modifiers` twist) | about 188 |
-
-Rules of thumb for the backlog: never two engine systems in one level; alternate "teach" levels (new element, lower pressure) with "test" levels (same elements, more pressure); a breather every four levels.
+## 6. What to build next
+The plan for levels 7-20 (one new element, cost, menu, difficulty target, co-op hook and release for each level; moving-obstacle rules; the content bank and replay modes) is `docs/decisions/0014-twenty-level-campaign.md`. It replaces the old backlog here. Rules of thumb that still hold: never two engine systems in one level; alternate "teach" levels (new element, lower pressure) with "test" levels (same elements, more pressure); an arrival level opens each district and is easier than the previous gate.
 
 ## 7. Proposed one-line addition for CLAUDE.md
 Under "Key game rules" or "Code rules": `New levels follow docs/level-design-playbook.md: run `npm run difficulty`, add ONE new element, aim +8-12 % over the hardest level, keep draw calls under 100.`
