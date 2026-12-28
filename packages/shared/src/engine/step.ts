@@ -17,6 +17,7 @@ import { comboFinishBonus } from '../content/combos.js';
 import { canAddLayer } from './layers.js';
 import { comboPartIndex, isWellDone, rollCombo, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
+import { updateTruck } from './truck.js';
 import { interactFuse, isPowerCut, updatePower } from './power.js';
 import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
 import type {
@@ -59,6 +60,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   updatePower(s, level, events);
   updateHeat(s, level, events);
   updateFire(s, level, events);
+  updateTruck(s, level, events);
   updateMachines(s, level, events);
   updateTickets(s, level, events);
   tally(s, events);

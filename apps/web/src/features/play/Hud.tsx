@@ -188,6 +188,29 @@ function WaveCue() {
   );
 }
 
+/** Rotation that turns the right-pointing chevron towards each turn direction. */
+const LEAN_ROTATION = { right: 0, down: 90, left: 180, up: 270 } as const;
+
+/**
+ * Cue for a coming truck turn: a truck with a chevron pointing the way things will slide. The
+ * shape and direction carry the meaning (not colour); the truck rocks while it shows, and under
+ * reduced motion the global rule freezes the rock but the icon still shows.
+ */
+function TruckCue() {
+  const dir = useHud((s) => s.truckLean);
+  if (!dir) return null;
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-full flex justify-center" role="status" aria-label={`The truck is turning ${dir}`}>
+      <div className="flex h-11 items-center gap-1 rounded-full bg-navy px-3 text-stucco">
+        <Icon name="truck" className="truck-rock size-7" />
+        <span className="inline-flex text-gold" style={{ transform: `rotate(${LEAN_ROTATION[dir]}deg)` }}>
+          <Icon name="chevron" className="size-6" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The order rail. Orders that leave the game stay mounted just long enough to animate out; under
  * reduced motion (or before GSAP has loaded) they are removed at once.
@@ -213,6 +236,7 @@ function TicketRail() {
         ))}
       </ul>
       <WaveCue />
+      <TruckCue />
     </div>
   );
 }

@@ -190,6 +190,33 @@ export interface PowerConfig {
   warnAt: number;
 }
 
+/** Which way a moving truck turns; things that slide go this way. */
+export type TruckDir = 'left' | 'right' | 'up' | 'down';
+
+/** One scheduled turn of a moving truck. Fixed data: no randomness. */
+export interface TruckTurn {
+  /** Second of the level at which the truck turns. */
+  atSec: number;
+  dir: TruckDir;
+  /** Tiles an unsecured item slides (it stops at the last free counter). Defaults to 1. */
+  strength?: number;
+}
+
+/**
+ * The moving truck of a level (switched on by this block being present, never by a level number).
+ * At each scheduled turn, loose things lying on plain counters slide towards the turn, one tile
+ * per strength step, onto the next counter if it is free (otherwise they stay). Nothing is ever
+ * lost or burnt. Things in hands, on heat or machine stations, boards and racks are secure.
+ */
+export interface TruckConfig {
+  /** The turns, in any order. */
+  turns: TruckTurn[];
+  /** Seconds of telegraph (sway, tone) before each turn. */
+  warnSec: number;
+  /** An upgrade hook (data only for now): when true plates on counters are secure and never slide. */
+  plateClips?: boolean;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -238,6 +265,8 @@ export interface LevelDef {
   twists?: TwistId[];
   /** Fire and the extinguisher. Absent on every level without fire (burnt food then only burns, never ignites). */
   fire?: FireConfig;
+  /** The moving truck: scheduled turns that slide loose things on counters. Absent on every level without it. */
+  truck?: TruckConfig;
   /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */
   breather?: boolean;
 }
