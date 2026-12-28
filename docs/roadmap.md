@@ -20,6 +20,15 @@
 3. **Visual fixes already known:** calmer kitchen floor and rug pattern; combo flame icon reads as a droplet; empty map star slots look dark purple; tickets vanish without an exit animation; food needs a rim light or outline; customers and plated dishes still unchecked on screen.
 4. **Flaky browser test:** the intro "rewatch" spec fails now and then when the machine is busy.
 
+## Task: documentation cleanup (owner request, 2026-12-28)
+Why: there are 27 markdown files (about 1,800 lines), and CLAUDE.md has grown a long status paragraph that belongs here, not there. Rule going forward: **CLAUDE.md is the architect's view** (what the system is, the invariants, the layout, the commands, the code rules). **docs/spec.md is the only place that explains the gameplay.** Progress and plans live here in the roadmap. Decisions are history.
+1. CLAUDE.md: cut the Status section to three lines (milestone, deploy state, a pointer to this roadmap); move the M5 level list and the known-gaps list into this file; keep Stack, Commands, Layout, Engine invariants, Mobile realities, Code rules, Git and Deployment; shrink "Key game rules" to the few rules an engineer must never break and point to the spec for the rest.
+2. docs/spec.md: bring section 4 (campaign) and the dish, station and twist tables in line with ADR 0014 and ADR 0009 so the spec alone explains the gameplay; drop duplicated rules from the ADRs.
+3. docs/decisions: add a one-line-per-ADR index (`docs/decisions/README.md`); mark superseded parts (the level table in 0009 and the backlog in the playbook are superseded by 0014); fold the tiny ADRs (0002 into 0009, 0013 and 0015 are short enough to stay) only if nothing links to them.
+4. docs/level-design-playbook.md: refresh the current difficulty table and delete the stale backlog; docs/art/level-design-proposals.md (199 lines, written before the levels existed): archive or delete after checking what still applies; check that design-refs/ stays git-ignored and out of the repo docs.
+5. Check every link between the files after the move (a search for each moved filename), then run the lint and tests once.
+Done when: CLAUDE.md fits on one screen of rules, the spec explains all 20 levels, and every ADR is listed in the index.
+
 ## Then: finish co-op (M3)
 Done: chef colours, skins and hats in `game:start`; the party flow (Together holds the party, the host picks the level on the map, everyone starts together, the room returns to the party after a level and can play again); host promotion, close party, floating party bubble, "rejoining" state, share link.
 - Still to do: quick emotes UI, QR code, server hardening review (rate limits, room cleanup) before it is public.
