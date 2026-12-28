@@ -36,6 +36,12 @@ export interface StationState {
    * done. Absent on every other station, so old states are unchanged.
    */
   inputs?: IngredientItem[];
+  /**
+   * Heat stations on a level with fire: ticks this station has been burning. Absent when it is
+   * not on fire. While present the station cannot be used and its cooking is frozen.
+   * On an extinguisher station `progressTicks` is the cooldown still left.
+   */
+  fire?: number;
 }
 
 export type Action = { kind: 'station'; stationId: string } | { kind: 'move'; to: Vec; dash?: boolean };
@@ -145,7 +151,7 @@ export type Command =
   | { type: 'dash'; chef: number; to: Vec };
 
 /** `noPlates`: the rack is empty. `plateUsed`: a plate with food on it cannot go back to the rack. */
-export type BlockReason = 'handsFull' | 'handsEmpty' | 'unreachable' | 'queueFull' | 'invalid' | 'cantPlate' | 'noPlates' | 'plateUsed';
+export type BlockReason = 'handsFull' | 'handsEmpty' | 'unreachable' | 'queueFull' | 'invalid' | 'cantPlate' | 'noPlates' | 'plateUsed' | 'onFire' | 'recharging';
 
 /** Facts about what just happened, for sound, haptics and effects. They never change the rules. */
 export type GameEvent =
@@ -173,6 +179,11 @@ export type GameEvent =
   | { type: 'cookStarted'; stationId: string }
   | { type: 'cooked'; stationId: string }
   | { type: 'burnt'; stationId: string }
+  // Fire (only emitted on levels with a `fire` block). `smoking` is the telegraph before ignition.
+  | { type: 'smoking'; stationId: string }
+  /** `from` is the burning neighbour when the fire spread; absent when burnt food ignited by itself. */
+  | { type: 'ignited'; stationId: string; from?: string }
+  | { type: 'extinguished'; chef: number; stationId: string; extinguisherId: string }
   | { type: 'chopStarted'; chef: number; stationId: string }
   | { type: 'chopped'; stationId: string }
   | { type: 'workStarted'; stationId: string }
