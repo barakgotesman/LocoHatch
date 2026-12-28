@@ -52,8 +52,7 @@ describe('progress migration', () => {
   const V5_SETTINGS = { master: 100, music: 40, sfx: 0, haptics: false, reduceMotion: 'on', quality: 'low' };
 
   it('migrates a version 4 save with sound off to master 0 and keeps every other setting', () => {
-    const { sound: _sound, ...rest } = v4(false).settings;
-    expect(migrateProgress(v4(false))).toEqual({ ...v4(false), version: 5, settings: { ...rest, master: 0 } });
+    expect(migrateProgress(v4(false))).toEqual({ ...v4(false), version: 5, settings: { ...V5_SETTINGS, master: 0 } });
   });
 
   it('migrates a version 4 save with sound on to master 100', () => {
