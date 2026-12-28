@@ -72,6 +72,31 @@ Haptics use the Vibration API, which iOS Safari does not support. On iOS, motion
 - Faster service means a bigger tip.
 - Each level introduces its new element with an animated ghost hand, without text.
 
+### Dishes and stations
+| Family | Dishes | Made with |
+|---|---|---|
+| Burgers | burger, lettuce / tomato / onion / cheese variants, deluxe, special, steak burger | crates, grill, board, toaster (steak burger bun), sauce |
+| Sides | fries, falafel | fryer |
+| Drinks | lemonade, strawberry and chocolate shakes | tap (attended), blender (unattended) |
+| Pita | hummus pita, falafel pita, sabich (layers in order) | toaster, hummus and tahini dispensers, fryer, grill |
+| Pizza | margherita, pepperoni, veggie, hawaiian, and the same cut into slices | pizza table, oven (slow, unattended), board |
+| Fish | fish and chips, fish pita | fryer |
+| Salad | salad | board only |
+Stations: crate, sauce dispenser, plate rack, counter, board, grill, fryer, toaster, oven, tap, blender, pizza table, sink, generator, fuse box, extinguisher, rail cart, trash, hatch. Levels, recipes and stations are data (`packages/shared/src/content/`).
+
+### Systems a level can switch on
+Each is a flag in the level's data, never a check on the level number, and each is introduced by one level (decision 0014).
+- **Waves** (L8): customers arrive in bursts with a calm gap; a rising tone and chevrons warn 3 s ahead.
+- **Dirty plates and the sink** (L7): used plates return dirty and are washed at the sink.
+- **Regulars and VIPs** (L10): returning customers who tip for their favourite dish, and a rare impatient VIP.
+- **Ordered assembly** (L11): a dish whose layers must go on in the order the ticket stacks them.
+- **Combo tickets** (L12): one ticket asking for 2-3 dishes, served plate by plate, one shared timer, a bonus for finishing all.
+- **Order modifiers** (L14): "extra", "hold the topping", "well done" and "special" on a ticket.
+- **Power** (L15): see below.
+- **Fire** (L16): see Rules.
+- **Moving obstacles** (L17, L19): a rail cart that carries a station between two halves of the kitchen, and a wandering cat that blocks tiles. Their positions are a pure function of the tick, so they are identical on every phone; a cart is only usable while it waits at a stop, and nothing may cut a station off for long.
+- **The moving truck** (L20): at scheduled turns, loose items on counters slide one tile; nothing is lost or burnt, and items in hands, on stations and in racks are safe.
+
 ### Signature mechanic: the generator (level 15+)
 The truck has limited power. Each appliance draws a number of power units. Switch on too much and the **fuse blows**: everything stops until someone runs to the fuse box. It turns cooking into a planning puzzle and gives co-op a natural "power manager" role.
 
@@ -299,7 +324,7 @@ packages/
     content/        recipes, stations, levels, upgrades (data, not code)
     protocol/       message schemas and types
 tests/              E2E and integration
-docs/               spec.md, architecture.md, protocol.md, decisions/
+docs/               spec.md, roadmap.md, protocol.md, level-design-playbook.md, decisions/
 ```
 
 Levels and recipes are **data**. Adding a level should not require changing the engine. Features that arrive mid-campaign (power, fire, dirty plates, the moving truck) are switched on by level data.

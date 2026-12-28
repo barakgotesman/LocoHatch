@@ -4,16 +4,11 @@ Follow this every time a new level is asked for. Background and the engine model
 
 ## 1. Measure where we are
 1. Run `npm run difficulty`. It prints, per level, the difficulty score, its factors (steps, variety, travel, timers, demand, patience, crowding, twists) and the bot's share of the three-star score. The hardest level so far is marked `<-- HARDEST`.
-2. Current table (placeholder: levels 1-6 as measured; the agent that adds a level replaces it with a fresh `npm run difficulty` printout covering every built level, and checks the result against the targets in `docs/decisions/0014-twenty-level-campaign.md`):
+2. Totals when this was last written (2026-12-28; rerun the command for the real, current numbers). Levels 9-20 sit below their targets in `docs/decisions/0014-twenty-level-campaign.md` because they were paced for the one-dish test bot:
 
 ```
-lvl  total  steps  variety travel timers demand patience crowding twists bot%
-1    49.6   15.0   8.4     3.0    5.5    12.3   4.0      1.4      0.0    106
-2    59.1   19.0   10.8    5.7    5.5    12.3   4.4      1.4      0.0    104
-3    59.2   19.5   10.8    3.9    5.5    13.1   4.3      2.1      0.0    109
-4    59.1   15.0   10.8    2.7    11.3   13.3   4.7      1.4      0.0    109
-5    72.8   21.0   15.6    6.1    5.5    18.9   4.4      1.2      0.0    106
-6    86.5   20.3   19.2    4.9    15.7   20.7   4.6      1.1      0.0    104   <-- HARDEST
+lvl  1    2    3    4    5    6    7     8      9    10   11   12   13   14   15    16   17   18   19   20
+diff 49.5 58.4 59.2 59.2 71.9 86.5 94.7  103.4  74.9 96.1 94.4 86.2 77.9 89.2 99.8  98.2 81.1 74.5 88.5 116.6
 ```
 3. Note the district the new level lands in (Office Park 1-4, Gordon Beach 5-8, White City 9-12, Carmel Market 13-16, Jaffa Port 17-20; data in `content/districts.ts`) and whether it opens a new district (an arrival level, easier than the previous gate).
 
@@ -31,9 +26,9 @@ Pick exactly one of: a station, a food, a twist system, a customer behaviour, or
 - Dish ceiling: **8 handled steps** (`dishSteps`) except one deliberate showpiece; the chef queue holds 3 taps and chopping or machine work holds the head of it.
 
 ## 4. Build it (files to touch)
-1. `packages/shared/src/content/levels.ts`: layout (`stations`, `chefSpawns`, recipes, timings), appended to `LEVEL_LIST`. Keep a walkable ring around islands; every station needs a free neighbour tile.
+1. A new file `packages/shared/src/content/campaign/levelNN.ts`: layout (`stations`, `chefSpawns`, recipes, timings), registered with one import and one entry in `LEVEL_LIST` (`content/levels.ts`). Levels 1-6 still live in `levels.ts` (roadmap housekeeping). Keep a walkable ring around islands; every station needs a free neighbour tile.
 2. Content it needs: `ingredients.ts`, `recipes.ts`, `machines.ts` (and the `StationKind` union in `types.ts` for a new kind).
-3. `content/intros.ts`: a lesson for every new station and ingredient. `missingIntros` fails the tests if one is missing; "what's new" is derived from level data.
+3. `content/intros.ts`: a lesson for every new station and ingredient, and for a mechanic with neither (waves, combos, ordered dishes and the truck are `twist` elements derived in `content/intro.ts`). `missingIntros` fails the tests if one is missing; "what's new" is derived from level data.
 4. `content/envs.ts`: the level's environment (time of day, scenery, weather). Unknown ids fall back to level 1, which is not acceptable for a shipped level.
 5. Rendering: a model per new food (`rendering/models/food.tsx`, colours in `theme.ts`, ids in `ids.ts`), per new station kind (`rendering/models/stations.tsx`), an SVG ticket icon (`components/IngredientIcon.tsx`).
 6. Star thresholds: run the bot (`npm run difficulty` shows its share), set the 3-star score just under the bot's worst seed, 2 stars at about 50 %, 1 star at about 12-15 %. Tune after real playtests.
@@ -49,6 +44,3 @@ Pick exactly one of: a station, a food, a twist system, a customer behaviour, or
 
 ## 6. What to build next
 The plan for levels 7-20 (one new element, cost, menu, difficulty target, co-op hook and release for each level; moving-obstacle rules; the content bank and replay modes) is `docs/decisions/0014-twenty-level-campaign.md`. It replaces the old backlog here. Rules of thumb that still hold: never two engine systems in one level; alternate "teach" levels (new element, lower pressure) with "test" levels (same elements, more pressure); an arrival level opens each district and is easier than the previous gate.
-
-## 7. Proposed one-line addition for CLAUDE.md
-Under "Key game rules" or "Code rules": `New levels follow docs/level-design-playbook.md: run `npm run difficulty`, add ONE new element, aim +8-12 % over the hardest level, keep draw calls under 100.`
