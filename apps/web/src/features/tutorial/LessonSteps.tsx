@@ -108,7 +108,7 @@ function Stage({ frame, picture, done }: { frame: Frame; picture: Picture; done:
   );
 
   return (
-    <div ref={root} className="relative mx-auto aspect-square w-full max-w-[min(270px,34dvh)]">
+    <div ref={root} className="relative mx-auto aspect-square w-full max-w-[min(270px,30dvh)]">
       <div data-station className="absolute inset-0">
         {/* The plain station sits underneath, so it never blinks while the loaded one fades in. */}
         <Shot src={picture({ kind: 'station', station: frame.station, on: null })} className="absolute inset-0 size-full" />
@@ -158,7 +158,7 @@ function Stage({ frame, picture, done }: { frame: Frame; picture: Picture; done:
  */
 function Stills({ frames, picture }: { frames: Frame[]; picture: Picture }) {
   return (
-    <ol className="m-0 grid w-full list-none grid-cols-2 gap-2 p-0">
+    <ol className="m-0 grid w-full list-none grid-cols-2 [@media(max-height:720px)]:grid-cols-4 gap-2 p-0">
       {frames.map((f, i) => (
         <li key={i} className="relative rounded-2xl bg-sea">
           <Shot
@@ -203,8 +203,8 @@ export function LessonSteps({ frames, picture, reduced }: { frames: Frame[]; pic
   if (!frame) return null;
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
-      <div className="w-full rounded-b-2xl rounded-t-[999px] bg-sea px-3 pb-4 pt-5">
+    <div className="flex w-full flex-col items-center gap-6 [@media(max-height:720px)]:gap-2">
+      <div className="w-full rounded-b-2xl rounded-t-[999px] bg-sea px-3 pb-4 pt-5 [@media(max-height:720px)]:pb-2 [@media(max-height:720px)]:pt-3">
         <Stage key={turn} frame={frame} picture={picture} done={done} />
       </div>
       <div className="flex justify-center gap-2">
@@ -218,7 +218,7 @@ export function LessonSteps({ frames, picture, reduced }: { frames: Frame[]; pic
               aria-label={`Step ${i + 1}`}
               aria-current={current ? 'step' : undefined}
               onClick={() => setState((s) => ({ step: i, done: false, turn: s.turn + 1 }))}
-              className={`relative size-16 rounded-xl border-b-[6px] p-0.5 ${current ? 'border-coral bg-stucco-shade' : 'border-transparent opacity-60'}`}
+              className={`relative size-16 [@media(max-height:720px)]:size-11 rounded-xl border-b-[6px] p-0.5 ${current ? 'border-coral bg-stucco-shade' : 'border-transparent opacity-60'}`}
             >
               <Shot src={picture(spec)} className="size-full" />
               <span className="absolute -left-1 -top-2 text-note font-black text-navy">{i + 1}</span>

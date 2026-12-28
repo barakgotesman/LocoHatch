@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getRecipe } from '@loco/shared';
 import type { IntroCard, IntroElement, StationKind } from '@loco/shared';
-import { Button, Icon, IconButton, IngredientIcon, useMotion } from '../../components';
+import { Button, Icon, IngredientIcon, useMotion } from '../../components';
 import type { IconName } from '../../components';
 import { food, frameFor, plated } from './frames';
 import type { PictureSpec } from './frames';
@@ -54,10 +54,10 @@ function MenuCard({ recipes, picture }: { recipes: string[]; picture: Picture })
       {recipes.map((id) => {
         const recipe = getRecipe(id);
         return (
-          <div key={id} data-slip className={`flex flex-col items-center overflow-hidden rounded-2xl bg-white shadow-[0_12px_20px_-12px_rgb(17_26_51/0.7)] ${one ? 'mx-auto w-4/5' : ''}`}>
+          <div key={id} data-slip className={`flex flex-col items-center overflow-hidden rounded-2xl bg-white shadow-[0_12px_20px_-12px_rgb(17_26_51/0.7)] ${one ? 'mx-auto w-4/5 max-w-[40dvh]' : ''}`}>
             <span className="h-3 w-full bg-coral" aria-hidden />
             <div role="img" aria-label={recipe.name} className="flex w-full flex-col items-center">
-              <Shot src={picture({ kind: 'load', load: plated(recipe.items) })} className={`aspect-square w-full ${one ? '' : 'max-h-36'}`} />
+              <Shot src={picture({ kind: 'load', load: plated(recipe.items) })} className={`aspect-square w-full ${one ? '' : 'max-h-[18dvh]'}`} />
               <div className="flex w-full justify-center gap-1 border-t-2 border-dashed border-stucco-shade py-2" aria-hidden>
                 {recipe.items.map((ingredient, j) => (
                   <IngredientIcon key={j} id={ingredient} className={recipe.items.length > 3 ? 'size-7' : 'size-9'} />
@@ -85,11 +85,11 @@ function CardHeader({ card, picture }: { card: IntroCard; picture: Picture }) {
       </span>
       {card.type === 'menu' ? (
         <>
-          <Icon name="receipt" className="size-11 text-navy" />
-          <Icon name="bell" className="size-11 text-sea" />
+          <Icon name="receipt" className="size-11 [@media(max-height:720px)]:size-8 text-navy" />
+          <Icon name="bell" className="size-11 [@media(max-height:720px)]:size-8 text-sea" />
         </>
       ) : (
-        card.elements.map((e) => <Shot key={`${e.kind}-${e.id}`} src={picture(elementSpec(e))} className="size-14 shrink" />)
+        card.elements.map((e) => <Shot key={`${e.kind}-${e.id}`} src={picture(elementSpec(e))} className="size-14 [@media(max-height:720px)]:size-10 shrink" />)
       )}
     </div>
   );
@@ -121,6 +121,8 @@ export function IntroModal({ cards, onClose, closeLabel, closeIcon }: IntroModal
   const body = useRef<HTMLDivElement>(null);
   const card = cards[index];
   const last = index >= cards.length - 1;
+  // The big button's word follows its job: start the level, or close a rewatch.
+  const closeWord = closeIcon === 'play' ? 'Start' : 'Done';
   const frames = useMemo(() => (card?.type === 'lesson' ? card.steps.map(frameFor) : []), [card]);
 
   // Keep keyboard and screen-reader focus on the main action as cards change.
@@ -155,8 +157,8 @@ export function IntroModal({ cards, onClose, closeLabel, closeIcon }: IntroModal
       {/* The card never grows taller than the window: the lesson scrolls inside it and the buttons stay in view. */}
       <div className="flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-[14px] rounded-tr-[64px] bg-stucco text-navy">
         <div className="awning shrink-0" aria-hidden />
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-3 px-4 pb-4 pt-3">
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-3 px-4 pb-4 pt-3 [@media(max-height:720px)]:gap-2 [@media(max-height:720px)]:pb-3 [@media(max-height:720px)]:pt-2">
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 overflow-y-auto overflow-x-hidden">
           <div key={index} ref={body} className="flex w-full flex-col items-center gap-3">
             <CardHeader card={card} picture={picture} />
             {card.type === 'menu' ? (
@@ -179,11 +181,18 @@ export function IntroModal({ cards, onClose, closeLabel, closeIcon }: IntroModal
 
           <div ref={actions} className="flex w-full shrink-0 items-center justify-center gap-3">
             {last ? (
-              <Button data-primary tone="primary" size="lg" icon={closeIcon} aria-label={closeLabel} onClick={onClose} block className="max-w-[15rem]" />
+              <Button data-primary tone="primary" size="lg" icon={closeIcon} aria-label={closeLabel} onClick={onClose} block className="max-w-[15rem]">
+                {closeWord}
+              </Button>
             ) : (
               <>
-                <IconButton icon={closeIcon} tone="navy" diameter={56} aria-label={closeLabel} onClick={onClose} />
-                <Button data-primary tone="primary" size="lg" icon="next" aria-label="Next" onClick={() => setIndex(index + 1)} block className="max-w-[13rem]" />
+                {/* Words, not two look-alike arrows: Skip jumps straight to the game, Next shows the next card. */}
+                <Button tone="navy" aria-label={closeLabel} onClick={onClose}>
+                  Skip
+                </Button>
+                <Button data-primary tone="primary" size="lg" icon="next" aria-label="Next" onClick={() => setIndex(index + 1)} block className="max-w-[13rem]">
+                  Next
+                </Button>
               </>
             )}
           </div>
