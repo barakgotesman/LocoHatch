@@ -38,6 +38,7 @@ export const DIFFICULTY = {
     power: 5,
     fire: 5,
     movingTruck: 6,
+    combos: 5,
   } satisfies Record<TwistId, number>,
 } as const;
 

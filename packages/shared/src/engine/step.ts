@@ -10,7 +10,8 @@ import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { completeStep, isReady, nextStep } from './prep.js';
 import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
-import { isWellDone, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
+import { comboFinishBonus } from '../content/combos.js';
+import { comboPartIndex, isWellDone, rollCombo, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
 import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
 import type {
@@ -756,6 +757,11 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   const perfect = plate.items.filter((i) => i.perfect).length;
   // Regulars and VIPs: extra tip from content tunables; 0 (and no state touched) for everyone else.
   const bonusTip = customerBonusTip(s, ticket, tip);
+  // Combo ticket: each part is served on its own; the ticket closes with the last one.
+  if (ticket.combo) {
+    serveComboPart(s, chef, plate.items, ticket, { inOrder, multiplier, tip, perfect }, events);
+    return;
+  }
   const points = (ticketValue(ticket) + tip + bonusTip + perfect * SCORING.perfectBonus) * multiplier;
 
   s.score += points;
@@ -777,6 +783,59 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
     ...(ticket.modifier ? { modifier: ticket.modifier } : {}),
   });
   recordCustomerServed(s, ticket, bonusTip, events);
+}
+
+/**
+ * Serve one plate against a combo ticket. Every part pays its own recipe value and perfect bonus
+ * at the current streak multiplier; the tip and the finish bonus are paid with the LAST part.
+ * Streak: an out-of-order serve (any part) resets it, as for any ticket; it only grows when the
+ * combo is finished in order. If the customer walks out half way, points already paid stay, the
+ * ticket counts as one expired customer and the streak resets (the usual walk-out rule).
+ * @param s - working copy of the state
+ * @param chef - the serving chef, holding the plate
+ * @param items - what is on the plate
+ * @param ticket - the combo ticket (an element of `s.tickets`)
+ * @param ctx - values already worked out by `serve`
+ * @param events - event sink
+ */
+function serveComboPart(
+  s: GameState,
+  chef: ChefState,
+  items: readonly IngredientItem[],
+  ticket: Ticket,
+  ctx: { inOrder: boolean; multiplier: number; tip: number; perfect: number },
+  events: GameEvent[],
+): void {
+  const combo = ticket.combo!;
+  const part = comboPartIndex(ticket, items);
+  combo.done[part] = true;
+  const remaining = combo.done.filter((d) => !d).length;
+  const finished = remaining === 0;
+  const own = getRecipe(combo.recipes[part]!).value + ctx.perfect * SCORING.perfectBonus;
+  const points = (finished ? own + ctx.tip + comboFinishBonus(combo.recipes.length) : own) * ctx.multiplier;
+  s.score += points;
+  if (!ctx.inOrder) s.streak = 0;
+  else if (finished) s.streak += 1;
+  s.stats.bestStreak = Math.max(s.stats.bestStreak, s.streak);
+  chef.held = null;
+  recyclePlate(s);
+  if (!finished) {
+    events.push({ type: 'comboPart', chef: chef.id, ticketId: ticket.id, part, recipeId: combo.recipes[part]!, points, remaining });
+    return;
+  }
+  s.stats.served += 1;
+  s.tickets.splice(s.tickets.indexOf(ticket), 1);
+  events.push({
+    type: 'served',
+    chef: chef.id,
+    ticketId: ticket.id,
+    points,
+    tip: ctx.tip,
+    perfect: ctx.perfect,
+    multiplier: ctx.multiplier,
+    inOrder: ctx.inOrder,
+    parts: combo.recipes.length,
+  });
 }
 
 /**
@@ -814,19 +873,22 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
   const recipeId = pick?.recipeId ?? randomRecipeId;
   // Only levels with a modifier config draw extra random numbers; plain levels keep their stream.
   // A regular's or VIP's ticket is never twisted: a regular's favourite stays their exact order.
-  const modifier = !pick && level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
-  const patienceTicks = Math.round(ticketPatienceTicks(level, modifier) * (pick?.patienceMult ?? 1));
+  // Combos (levels with a `combos` block only) roll first; a combo ticket is never twisted.
+  const comboRecipes = !pick && level.combos ? rollCombo(s, level, s.tickets) : undefined;
+  const modifier = !pick && !comboRecipes && level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
+  const patienceTicks = Math.round(ticketPatienceTicks(level, modifier, comboRecipes?.length) * (pick?.patienceMult ?? 1));
   const ticket: Ticket = {
     id: s.nextTicketId,
-    recipeId,
+    recipeId: comboRecipes?.[0] ?? recipeId,
     patienceTicks,
     remainingTicks: patienceTicks,
     ...(pick ? { customer: pick.customer } : {}),
   };
   if (modifier) ticket.modifier = modifier;
+  if (comboRecipes) ticket.combo = { recipes: comboRecipes, done: comboRecipes.map(() => false) };
   s.nextTicketId += 1;
   s.tickets.push(ticket);
-  events.push({ type: 'ticketNew', ticketId: ticket.id, ...(modifier ? { modifier } : {}) });
+  events.push({ type: 'ticketNew', ticketId: ticket.id, ...(modifier ? { modifier } : {}), ...(comboRecipes ? { combo: comboRecipes } : {}) });
   if (pick) {
     events.push({ type: 'customerArrived', ticketId: ticket.id, personaId: pick.customer.personaId, kind: pick.customer.kind });
   }

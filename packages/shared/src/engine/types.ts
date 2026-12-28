@@ -60,6 +60,15 @@ export interface CustomerRef {
   kind: 'regular' | 'vip';
 }
 
+/**
+ * The parts of a combo ticket. `recipes` and `done` are parallel; a part is ticked off when a plate
+ * for it is served. Present only on tickets of levels with `combos`.
+ */
+export interface ComboState {
+  recipes: string[];
+  done: boolean[];
+}
+
 export interface Ticket {
   id: number;
   recipeId: string;
@@ -67,6 +76,11 @@ export interface Ticket {
   remainingTicks: number;
   /** Ticket twist, present only on levels that enable modifiers. */
   modifier?: TicketModifier;
+  /**
+   * Combo ticket parts. When present, `recipeId` is the first part (for readers that only know
+   * single dishes) and the ticket is never twisted and never belongs to a regular or VIP.
+   */
+  combo?: ComboState;
   /** Regulars and VIPs only (levels with a `regulars` block). */
   customer?: CustomerRef;
 }
@@ -166,7 +180,14 @@ export type GameEvent =
       inOrder: boolean;
       /** Present only when the served ticket had a twist. */
       modifier?: TicketModifier;
+      /** Present only when a combo ticket was finished: how many parts it had. */
+      parts?: number;
     }
+  /**
+   * One part of a combo ticket was served and the ticket stays open. The last part emits `served`
+   * (with `parts`) instead. `points` covers this part's own value and perfect bonus only.
+   */
+  | { type: 'comboPart'; chef: number; ticketId: number; part: number; recipeId: string; points: number; remaining: number }
   | { type: 'rejected'; chef: number }
   | { type: 'dashed'; chef: number }
   | { type: 'blocked'; chef: number; reason: BlockReason }
@@ -178,7 +199,7 @@ export type GameEvent =
   | { type: 'workStarted'; stationId: string }
   | { type: 'workDone'; stationId: string }
   /** `modifier` is present only when the new ticket has a twist. */
-  | { type: 'ticketNew'; ticketId: number; modifier?: TicketModifier }
+  | { type: 'ticketNew'; ticketId: number; modifier?: TicketModifier; combo?: string[] }
   | { type: 'ticketExpired'; ticketId: number }
   // Regulars and VIPs (only emitted on levels that enable them).
   | { type: 'customerArrived'; ticketId: number; personaId: string; kind: 'regular' | 'vip' }

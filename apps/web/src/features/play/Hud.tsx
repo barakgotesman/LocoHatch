@@ -35,6 +35,9 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
   const low = frac < 0.5;
   const iconSize = recipe.items.length > 3 ? 'size-6' : recipe.items.length > 2 ? 'size-7' : 'size-8';
   const fill = low ? 'var(--color-gold)' : 'var(--color-palm)';
+  const name = ticket.combo
+    ? `Combo: ${ticket.combo.recipes.map((id, i) => `${getRecipe(id).name}${ticket.combo!.done[i] ? ' served' : ''}`).join(', ')}`
+    : recipe.name;
   const outer = useRef<HTMLLIElement>(null);
   const slip = useRef<HTMLDivElement>(null);
 
@@ -78,7 +81,7 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
     <li
       ref={outer}
       aria-hidden={leaving || undefined}
-      aria-label={leaving ? undefined : `${recipe.name}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
+      aria-label={leaving ? undefined : `${name}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
     >
       <div ref={slip} className={`relative origin-top ${oldest ? 'scale-[1.08]' : ''}`}>
         <div className="overflow-hidden rounded-[6px] rounded-br-[22px] bg-stucco text-navy shadow-[0_10px_16px_-8px_rgb(17_26_51/0.75)]">
@@ -87,11 +90,38 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
             {oldest ? <Icon name="crown" className="size-4" /> : <span className="size-1.5 rounded-full bg-stucco" />}
           </div>
           <div className="px-1.5 pb-2 pt-1">
-            <div className="flex min-w-[68px] items-center justify-center gap-0.5">
-              {recipe.items.map((id, i) => (
-                <IngredientIcon key={i} id={id} className={iconSize} />
-              ))}
-            </div>
+            {ticket.combo ? (
+              // Combo: one pill per dish. A served part is dimmed, struck through and ticked, so it
+              // reads without colour.
+              <div className="flex min-w-[68px] flex-col items-stretch gap-0.5">
+                {ticket.combo.recipes.map((id, i) => {
+                  const done = ticket.combo!.done[i] === true;
+                  return (
+                    <div
+                      key={i}
+                      data-combo-part={done ? 'done' : 'open'}
+                      className={`relative flex items-center justify-center gap-px rounded-[4px] border border-navy/30 px-0.5 py-px ${done ? 'bg-stucco-shade opacity-50' : 'bg-white/60'}`}
+                    >
+                      {getRecipe(id).items.map((item, j) => (
+                        <IngredientIcon key={j} id={item} className="size-4" />
+                      ))}
+                      {done && (
+                        <>
+                          <span className="absolute inset-x-0.5 top-1/2 h-0.5 bg-navy" aria-hidden />
+                          <Icon name="check" className="absolute -right-0.5 -top-1 size-3.5 rounded-full bg-palm text-stucco" />
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="flex min-w-[68px] items-center justify-center gap-0.5">
+                {recipe.items.map((id, i) => (
+                  <IngredientIcon key={i} id={id} className={iconSize} />
+                ))}
+              </div>
+            )}
             <div className="mt-1.5 flex items-center gap-1">
               <div className="relative h-2.5 flex-1 overflow-hidden bg-stucco-shade">
                 <div

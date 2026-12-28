@@ -50,6 +50,13 @@ export const TicketViewSchema = z.object({
   patienceTicks: z.number().int(),
   remainingTicks: z.number().int(),
   customer: CustomerRefSchema.optional(),
+  /** Combo tickets only: the parts and which are served. Optional so older tickets still validate. */
+  combo: z
+    .object({
+      recipes: z.array(z.string().min(1).max(40)).min(2).max(3),
+      done: z.array(z.boolean()).min(2).max(3),
+    })
+    .optional(),
 });
 
 /** Opaque id the client keeps to reclaim its seat after a dropped connection. */

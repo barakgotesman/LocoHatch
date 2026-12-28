@@ -6,6 +6,7 @@ export * from './envs.js';
 export * from './scoring.js';
 export * from './modifiers.js';
 export * from './regulars.js';
+export * from './combos.js';
 export * from './intro.js';
 export * from './skins.js';
 export * from './postcard.js';
