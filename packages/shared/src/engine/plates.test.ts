@@ -288,7 +288,7 @@ describe('conservation and replay', () => {
         }
       }
     }
-  });
+  }, 30_000); // replays every campaign level at 1, 2 and 4 chefs, so it grows with LEVEL_LIST
 
   it('conserves plates through serves and trash too (scripted loop on the test kitchen)', () => {
     let s = fresh(2);
