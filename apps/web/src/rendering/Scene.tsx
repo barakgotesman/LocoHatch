@@ -12,6 +12,7 @@ import { SEAT_JACKET } from './jackets';
 import { ACTIVE_THEME as THEME } from './theme';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
 import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
+import { CAMERA_FIT, fitCamera } from './cameraFit';
 import { DevHooks } from './DevHooks';
 import { LevelEnvironment } from './env/LevelEnvironment';
 import { levelTheme } from './env/levelTheme';
@@ -45,24 +46,15 @@ const DOUBLE_TAP_MS = 320;
 
 /**
  * Fit the whole truck on any portrait or landscape screen, looking down at a diorama angle.
+ * The numbers live in `cameraFit.ts` (CAMERA_FIT).
  * @param props.level - level whose grid must fit
  */
 function CameraRig({ level }: { level: LevelDef }) {
   const { camera, size } = useThree();
   useEffect(() => {
-    const aspect = size.width / size.height;
-    const vfov = (35 * Math.PI) / 180;
-    const elevation = (66 * Math.PI) / 180;
-    const cx = (level.cols - 1) / 2;
-    // Look slightly toward the hatch so the customer queue above the truck stays in frame.
-    const cz = (level.rows - 1) / 2 - 0.6;
-    const halfW = level.cols / 2 + 1.1;
-    const halfD = level.rows / 2 + 1.9;
-    const distW = halfW / (Math.tan(vfov / 2) * aspect);
-    const distH = (halfD * Math.sin(elevation) + 0.9) / Math.tan(vfov / 2);
-    const dist = Math.max(distW, distH);
-    camera.position.set(cx, Math.sin(elevation) * dist, cz + Math.cos(elevation) * dist);
-    camera.lookAt(cx, 0, cz);
+    const pose = fitCamera(level.cols, level.rows, size.width / size.height);
+    camera.position.set(...pose.position);
+    camera.lookAt(...pose.target);
     camera.updateProjectionMatrix();
   }, [camera, size, level]);
   return null;
@@ -369,7 +361,7 @@ export function GameScene({ host }: { host: GameHost }) {
   );
 
   return (
-    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: CAMERA_FIT.vfovDeg, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[theme.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[theme.sky, env.fogNear, env.fogFar]} />
