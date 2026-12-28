@@ -133,6 +133,20 @@ diffuseColor.rgb *= 1.0 - 0.18 * foodSpeck;`,
   vec3 grad = sign(det) * (dFdx(foodH) * r1 + dFdy(foodH) * r2);
   normal = normalize(abs(det) * normal - 0.02 * grad);
 }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+  // Outline and rim from the view angle: silhouettes darken to a warm brown line so food separates
+  // from pale counters and floor, and a faint warm rim lifts the lit edge. Shader only, so food
+  // stays one draw call per item.
+  float edge = 1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+  float outline = smoothstep(0.5, 0.85, edge);
+  float rim = smoothstep(0.2, 0.5, edge) * (1.0 - outline);
+  outgoingLight += rim * vec3(0.16, 0.11, 0.05);
+  outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.38, 0.28, 0.22), outline * 0.85);
+}
+#include <opaque_fragment>`,
       );
   };
 }

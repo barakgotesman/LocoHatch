@@ -54,10 +54,10 @@ function fingerprint(levelId: string, seed: number): { hash: number; score: numb
 }
 
 const GOLDEN: Record<string, Record<number, { hash: number; score: number }>> = {
-  '1': { 1: { hash: 4043620517, score: 4656 }, 7: { hash: 21474921, score: 4660 } },
-  '2': { 1: { hash: 174273040, score: 5374 }, 7: { hash: 2439569782, score: 5225 } },
+  '1': { 1: { hash: 777782114, score: 6274 }, 7: { hash: 1391920702, score: 6278 } },
+  '2': { 1: { hash: 3949647337, score: 6386 }, 7: { hash: 2723760062, score: 6293 } },
   '3': { 1: { hash: 2453565307, score: 8270 }, 7: { hash: 2023395489, score: 8319 } },
-  '4': { 1: { hash: 1341917339, score: 8677 }, 7: { hash: 3161611865, score: 8214 } },
+  '4': { 1: { hash: 533837343, score: 8693 }, 7: { hash: 1910625574, score: 8226 } },
 };
 
 describe('golden runs of levels 1-4', () => {

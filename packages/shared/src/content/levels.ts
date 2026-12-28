@@ -6,34 +6,34 @@ function hatches(xs: number[]): StationDef[] {
 }
 
 /**
- * Level 1, Office Park lunch: the classic burger.
- * The whole loop sits in the top half: crates and plates top-left, grills top-right, and the
- * plating island one step below the hatch, so the first level feels snappy (~11 tiles a dish).
- * Layout from docs/art/level-design-proposals.md.
+ * Level 1, Office Park lunch: the classic burger, on a tall 6 x 10 truck (portrait-first: the
+ * whole loop reads big on a phone). The loop sits in the top half: crates and plates down the left
+ * wall, grills down the right, and a two-tile plating island one step below the hatch, so the first
+ * level stays snappy (~11 tiles a dish). Reshaped in docs/decisions/0010-kitchen-readability.md.
  */
 export const LEVEL_1: LevelDef = {
   id: '1',
   name: 'Office Park: Lunch',
-  cols: 7,
-  rows: 9,
+  cols: 6,
+  rows: 10,
   stations: [
-    ...hatches([2, 3, 4]),
+    ...hatches([1, 2, 3, 4]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 4 } },
     { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 2 } },
     { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 2 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 4, y: 2 } },
-    { id: 'grill-0', kind: 'grill', pos: { x: 6, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 6, y: 3 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 6, y: 5 } },
-    { id: 'trash', kind: 'trash', pos: { x: 6, y: 6 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 0, y: 5 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 5, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 5, y: 3 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 5, y: 4 } },
+    { id: 'trash', kind: 'trash', pos: { x: 5, y: 6 } },
   ],
   chefSpawns: [
-    { x: 3, y: 7 },
-    { x: 2, y: 7 },
-    { x: 4, y: 7 },
-    { x: 1, y: 7 },
+    { x: 3, y: 8 },
+    { x: 2, y: 8 },
+    { x: 4, y: 8 },
+    { x: 1, y: 8 },
   ],
   durationSec: 120,
   recipes: ['burger'],
@@ -44,44 +44,44 @@ export const LEVEL_1: LevelDef = {
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 3,
   // Streak multiplier dominates: ~3 in-order serves is 1 star, a near-flawless run is 3.
-  starScores: [500, 2000, 4400],
+  starScores: [700, 2700, 6000],
 };
 
 /**
- * Level 2, Office Park: the cutting board, on a wide galley (9 x 8). Two serving ends (hatches
- * at x = 1-2 and 6-7) mean orders pull the chef in both directions; the crates stand on the left
- * wall while the grills and the two boards stand by the right wall, so every lettuce burger is a
- * real cross-truck trip and chopping pins the chef far from the grill. A small island in the
- * middle splits the walkway into two lanes, and the trash sits in the far bottom-left corner.
+ * Level 2, Office Park: the cutting board, on a tall 6 x 10 galley. Two serving ends (hatches at
+ * x = 0-1 and 4-5) mean orders pull the chef to both sides; the crates stand on the left wall
+ * while the grills and the two boards stand by the right wall, so every lettuce burger is a real
+ * cross-truck trip and chopping pins the chef far from the grill. A small island in the middle
+ * splits the walkway into two lanes, and the trash sits in the far bottom-left corner.
  */
 export const LEVEL_2: LevelDef = {
   id: '2',
   name: 'Office Park: Salad Days',
-  cols: 9,
-  rows: 8,
+  cols: 6,
+  rows: 10,
   stations: [
-    ...hatches([1, 2, 6, 7]),
+    ...hatches([0, 1, 4, 5]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 4 } },
     { id: 'crate-lettuce', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'lettuce' },
     { id: 'crate-tomato', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'tomato' },
-    { id: 'counter-0', kind: 'counter', pos: { x: 3, y: 3 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 3 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 5, y: 3 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 5 } },
-    { id: 'grill-0', kind: 'grill', pos: { x: 8, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 8, y: 3 } },
-    { id: 'counter-4', kind: 'counter', pos: { x: 8, y: 4 } },
-    { id: 'board-0', kind: 'board', pos: { x: 7, y: 5 } },
-    { id: 'board-1', kind: 'board', pos: { x: 7, y: 6 } },
-    { id: 'trash', kind: 'trash', pos: { x: 0, y: 7 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 3 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 3 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 2, y: 5 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 3, y: 5 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 5, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 5, y: 3 } },
+    { id: 'counter-4', kind: 'counter', pos: { x: 5, y: 4 } },
+    { id: 'board-0', kind: 'board', pos: { x: 5, y: 6 } },
+    { id: 'board-1', kind: 'board', pos: { x: 5, y: 7 } },
+    { id: 'trash', kind: 'trash', pos: { x: 0, y: 9 } },
   ],
   chefSpawns: [
-    { x: 4, y: 6 },
-    { x: 3, y: 6 },
-    { x: 5, y: 6 },
-    { x: 2, y: 6 },
+    { x: 3, y: 8 },
+    { x: 2, y: 8 },
+    { x: 4, y: 8 },
+    { x: 1, y: 8 },
   ],
   durationSec: 150,
   recipes: ['burger', 'lettuceBurger', 'tomatoBurger'],
@@ -91,7 +91,7 @@ export const LEVEL_2: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 10,
   maxOpenTickets: 3,
-  starScores: [550, 2200, 4300],
+  starScores: [800, 3000, 6000],
 };
 
 /**
@@ -140,8 +140,8 @@ export const LEVEL_3: LevelDef = {
 };
 
 /**
- * Level 4, Office Park: the fryer, on a wide night-market truck (8 x 9). Grills sit on the left
- * wall and fryers on the right, so two clocks tick at opposite ends and a chef cannot watch both
+ * Level 4, Office Park: the fryer, on a tall 6 x 10 night-market truck. Grills sit down the left
+ * wall and fryers down the right, so two clocks tick at opposite ends and a chef cannot watch both
  * at once. Burger parts (patty, bun, cheese, plates) line the left wall and the fries crate with
  * its own plate rack lines the right, two islands in the middle block straight diagonals, and the
  * trash is in the far bottom-right corner, so a burnt item costs a real trip.
@@ -149,33 +149,33 @@ export const LEVEL_3: LevelDef = {
 export const LEVEL_4: LevelDef = {
   id: '4',
   name: 'Office Park: Fry Day',
-  cols: 8,
-  rows: 9,
+  cols: 6,
+  rows: 10,
   stations: [
-    ...hatches([2, 3, 4, 5]),
+    ...hatches([1, 2, 3, 4]),
     { id: 'grill-0', kind: 'grill', pos: { x: 0, y: 2 } },
     { id: 'grill-1', kind: 'grill', pos: { x: 0, y: 3 } },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 4 }, ingredient: 'patty' },
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'bun' },
     { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'cheese' },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 7 } },
-    { id: 'fryer-0', kind: 'fryer', pos: { x: 7, y: 2 } },
-    { id: 'fryer-1', kind: 'fryer', pos: { x: 7, y: 3 } },
-    { id: 'crate-fries', kind: 'crate', pos: { x: 7, y: 4 }, ingredient: 'fries' },
-    // Fries are plated like every dish, so the right wall gets a rack of its own. (7, 5) is left
+    { id: 'fryer-0', kind: 'fryer', pos: { x: 5, y: 2 } },
+    { id: 'fryer-1', kind: 'fryer', pos: { x: 5, y: 3 } },
+    { id: 'crate-fries', kind: 'crate', pos: { x: 5, y: 4 }, ingredient: 'fries' },
+    // Fries are plated like every dish, so the right wall gets a rack of its own. (5, 5) is left
     // free so the fries crate can be reached from below as well.
-    { id: 'plates-fries', kind: 'plateRack', pos: { x: 7, y: 6 } },
-    { id: 'counter-0', kind: 'counter', pos: { x: 3, y: 3 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 3 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 3, y: 6 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 6 } },
-    { id: 'trash', kind: 'trash', pos: { x: 7, y: 8 } },
+    { id: 'plates-fries', kind: 'plateRack', pos: { x: 5, y: 6 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 3 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 3 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 2, y: 6 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 3, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 5, y: 9 } },
   ],
   chefSpawns: [
     { x: 3, y: 8 },
-    { x: 4, y: 8 },
     { x: 2, y: 8 },
-    { x: 5, y: 8 },
+    { x: 4, y: 8 },
+    { x: 1, y: 8 },
   ],
   durationSec: 150,
   recipes: ['burger', 'cheeseburger', 'fries'],
@@ -190,43 +190,43 @@ export const LEVEL_4: LevelDef = {
 
 
 /**
- * Level 5, Beach: the drink tap, on a wide 9 x 9 truck. Burger parts and the sauce line the left
+ * Level 5, Beach: the drink tap, on a tall 6 x 11 truck. Burger parts and the sauce line the left
  * wall, the grills and two boards the right, and the drinks corner (cups, lemons, the tap) sits
  * along the bottom, so a burger-and-lemonade plate is a loop around three walls. The lemon board
- * is the far right one on purpose: a lemon is a cross-truck carry to the tap.
+ * is on the right wall on purpose: a lemon is a long carry down the truck to the tap.
  */
 export const LEVEL_5: LevelDef = {
   id: '5',
   name: 'Beach: Lemonade Stand',
-  cols: 9,
-  rows: 9,
+  cols: 6,
+  rows: 11,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...hatches([1, 2, 3, 4]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'patty' },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 4 } },
     { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 5 }, ingredient: 'cheese' },
     { id: 'crate-onion', kind: 'crate', pos: { x: 0, y: 6 }, ingredient: 'onion' },
     { id: 'sauce', kind: 'sauce', pos: { x: 0, y: 7 }, ingredient: 'sauce' },
-    { id: 'grill-0', kind: 'grill', pos: { x: 8, y: 2 } },
-    { id: 'grill-1', kind: 'grill', pos: { x: 8, y: 3 } },
-    { id: 'counter-4', kind: 'counter', pos: { x: 8, y: 4 } },
-    { id: 'board-0', kind: 'board', pos: { x: 8, y: 5 } },
-    { id: 'board-1', kind: 'board', pos: { x: 8, y: 6 } },
-    { id: 'trash', kind: 'trash', pos: { x: 8, y: 8 } },
-    { id: 'crate-cup', kind: 'crate', pos: { x: 2, y: 8 }, ingredient: 'cup' },
-    { id: 'crate-lemon', kind: 'crate', pos: { x: 3, y: 8 }, ingredient: 'lemon' },
-    { id: 'tap-0', kind: 'tap', pos: { x: 5, y: 8 } },
-    { id: 'counter-0', kind: 'counter', pos: { x: 3, y: 4 } },
-    { id: 'counter-1', kind: 'counter', pos: { x: 4, y: 4 } },
-    { id: 'counter-2', kind: 'counter', pos: { x: 5, y: 4 } },
-    { id: 'counter-3', kind: 'counter', pos: { x: 4, y: 6 } },
+    { id: 'grill-0', kind: 'grill', pos: { x: 5, y: 2 } },
+    { id: 'grill-1', kind: 'grill', pos: { x: 5, y: 3 } },
+    { id: 'counter-4', kind: 'counter', pos: { x: 5, y: 4 } },
+    { id: 'board-0', kind: 'board', pos: { x: 5, y: 5 } },
+    { id: 'board-1', kind: 'board', pos: { x: 5, y: 6 } },
+    { id: 'trash', kind: 'trash', pos: { x: 5, y: 8 } },
+    { id: 'crate-cup', kind: 'crate', pos: { x: 1, y: 10 }, ingredient: 'cup' },
+    { id: 'crate-lemon', kind: 'crate', pos: { x: 2, y: 10 }, ingredient: 'lemon' },
+    { id: 'tap-0', kind: 'tap', pos: { x: 4, y: 10 } },
+    { id: 'counter-0', kind: 'counter', pos: { x: 2, y: 4 } },
+    { id: 'counter-1', kind: 'counter', pos: { x: 3, y: 4 } },
+    { id: 'counter-2', kind: 'counter', pos: { x: 2, y: 7 } },
+    { id: 'counter-3', kind: 'counter', pos: { x: 3, y: 7 } },
   ],
   chefSpawns: [
-    { x: 4, y: 5 },
     { x: 3, y: 5 },
-    { x: 5, y: 5 },
     { x: 2, y: 5 },
+    { x: 4, y: 5 },
+    { x: 1, y: 5 },
   ],
   durationSec: 150,
   recipes: ['cheeseburger', 'onionBurger', 'specialBurger', 'lemonade', 'burgerAndLemonade'],
@@ -236,8 +236,8 @@ export const LEVEL_5: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 4,
-  // Set from the bot's worst seed (about 3900): 3 stars is just under it, like levels 1-4.
-  starScores: [700, 1900, 3700],
+  // Set from the bot's worst seed (about 4400): 3 stars is just under it, like levels 1-4.
+  starScores: [750, 2100, 4100],
 };
 
 /**

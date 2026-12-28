@@ -12,6 +12,7 @@ import { SEAT_JACKET } from './jackets';
 import { ACTIVE_THEME as THEME } from './theme';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
 import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
+import { CAMERA_FIT, fitCamera } from './cameraFit';
 import { DevHooks } from './DevHooks';
 import { LevelEnvironment } from './env/LevelEnvironment';
 import { levelTheme } from './env/levelTheme';
@@ -26,6 +27,8 @@ import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
+import { READ_SCALE } from './sizes';
+import { pickStationNearTap } from './tapPick';
 import { ChopBar, CookBar, IngredientMesh, WorkBar } from './Things';
 
 const HOLD_MS = 450;
@@ -45,24 +48,15 @@ const DOUBLE_TAP_MS = 320;
 
 /**
  * Fit the whole truck on any portrait or landscape screen, looking down at a diorama angle.
+ * The numbers live in `cameraFit.ts` (CAMERA_FIT).
  * @param props.level - level whose grid must fit
  */
 function CameraRig({ level }: { level: LevelDef }) {
   const { camera, size } = useThree();
   useEffect(() => {
-    const aspect = size.width / size.height;
-    const vfov = (35 * Math.PI) / 180;
-    const elevation = (66 * Math.PI) / 180;
-    const cx = (level.cols - 1) / 2;
-    // Look slightly toward the hatch so the customer queue above the truck stays in frame.
-    const cz = (level.rows - 1) / 2 - 0.6;
-    const halfW = level.cols / 2 + 1.1;
-    const halfD = level.rows / 2 + 1.9;
-    const distW = halfW / (Math.tan(vfov / 2) * aspect);
-    const distH = (halfD * Math.sin(elevation) + 0.9) / Math.tan(vfov / 2);
-    const dist = Math.max(distW, distH);
-    camera.position.set(cx, Math.sin(elevation) * dist, cz + Math.cos(elevation) * dist);
-    camera.lookAt(cx, 0, cz);
+    const pose = fitCamera(level.cols, level.rows, size.width / size.height);
+    camera.position.set(...pose.position);
+    camera.lookAt(...pose.target);
     camera.updateProjectionMatrix();
   }, [camera, size, level]);
   return null;
@@ -150,7 +144,7 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
           onTap(def);
         }}
       />
-      <group position={[0, height + 0.03, 0]} raycast={() => null}>
+      <group position={[0, height + 0.03, 0]} scale={READ_SCALE.stationItem} raycast={() => null}>
         {st?.thing && <StationItem host={host} def={def} thing={st.thing} />}
       </group>
       {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
@@ -215,15 +209,18 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
   if (!chef) return null;
   return (
     <group ref={group}>
-      {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
-      <group ref={body} raycast={() => null}>
-        <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
-      </group>
-      {chef.held && (
-        <group ref={carry} position={[0, 1.6, 0]} raycast={() => null}>
-          <HeldItem host={host} chefId={id} thing={chef.held} />
+      {/* Slightly oversized so the chef reads on a phone (READ_SCALE). */}
+      <group scale={READ_SCALE.chef}>
+        {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
+        <group ref={body} raycast={() => null}>
+          <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
         </group>
-      )}
+        {chef.held && (
+          <group ref={carry} position={[0, 1.6, 0]} scale={READ_SCALE.held} raycast={() => null}>
+            <HeldItem host={host} chefId={id} thing={chef.held} />
+          </group>
+        )}
+      </group>
       {/* In co-op, a ring under your own chef (a shape cue, not only colour) shows which one you drive. */}
       {id === host.seat && host.state.chefs.length > 1 && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
@@ -317,6 +314,43 @@ function Marker({ x, z, onDone }: { x: number; z: number; onDone: () => void }) 
 }
 
 /**
+ * Project every station's box to the screen and ask the picking rule whether a floor tap was
+ * really meant for one of them.
+ * @param level - level layout
+ * @param e - the floor pointer event (carries the camera and the native pixel position)
+ * @returns the station to treat as tapped, or null for a plain walk
+ */
+function stationNearTap(level: LevelDef, e: ThreeEvent<PointerEvent>): StationDef | null {
+  const canvas = e.nativeEvent.target as HTMLElement | null;
+  if (!canvas?.getBoundingClientRect) return null;
+  const rect = canvas.getBoundingClientRect();
+  const v = new THREE.Vector3();
+  const targets = level.stations.map((def) => {
+    const height = stationTop(def.kind);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const dx of [-0.47, 0.47]) {
+      for (const dy of [0, height]) {
+        for (const dz of [-0.47, 0.47]) {
+          v.set(def.pos.x + dx, dy, def.pos.y + dz).project(e.camera);
+          const sx = rect.left + ((v.x + 1) / 2) * rect.width;
+          const sy = rect.top + ((1 - v.y) / 2) * rect.height;
+          minX = Math.min(minX, sx);
+          maxX = Math.max(maxX, sx);
+          minY = Math.min(minY, sy);
+          maxY = Math.max(maxY, sy);
+        }
+      }
+    }
+    return { id: def.id, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+  });
+  const id = pickStationNearTap({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, targets);
+  return id ? (level.stations.find((d) => d.id === id) ?? null) : null;
+}
+
+/**
  * The 3D game view. Renders engine state and turns pointer taps into intents; holds no rules.
  * @param props.host - the running game
  */
@@ -349,6 +383,9 @@ export function GameScene({ host }: { host: GameHost }) {
   const onFloor = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       if (!host.running) return;
+      // A tap on bare floor right beside a station counts as a tap on that station (tapPick.ts).
+      const near = stationNearTap(level, e);
+      if (near) return onStation(near);
       const to = { x: Math.round(e.point.x), y: Math.round(e.point.z) };
       if (!isWalkable(level, to)) return;
       tapFeedback();
@@ -365,11 +402,11 @@ export function GameScene({ host }: { host: GameHost }) {
       lastFloorTap.current = { x: to.x, y: to.y, at: now };
       host.send({ type: 'tapFloor', chef: host.seat, to });
     },
-    [host, level, addMarker],
+    [host, level, addMarker, onStation],
   );
 
   return (
-    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: 35, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
+    <Canvas flat shadows="percentage" dpr={MAX_DPR} camera={{ fov: CAMERA_FIT.vfovDeg, near: 0.1, far: 120 }} style={{ touchAction: 'none' }}>
       <color attach="background" args={[theme.sky]} />
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[theme.sky, env.fogNear, env.fogFar]} />
