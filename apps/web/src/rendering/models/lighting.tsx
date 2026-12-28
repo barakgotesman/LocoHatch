@@ -81,12 +81,13 @@ export function Lighting({ theme, center, halfSize, sunOffset = [-4.5, 9, 3.5] }
   }, [gl, l.envIntensity]);
 
   const reduced = usePrefersReducedMotion();
+  const lampBoost = QUALITY[deviceQuality()].lampBoost;
   // Warm bulbs breathe a little (a slow double sine, never a hard blink). Held still when the
   // player prefers reduced motion.
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const k = reduced ? 1 : 0.94 + 0.06 * Math.sin(t * 2.3) * Math.sin(t * 0.7 + 1);
-    lampMat.color.setScalar(k);
+    lampMat.color.setScalar(k * lampBoost);
   });
   const [cx, cy, cz] = center;
   const [hx, hz] = halfSize;

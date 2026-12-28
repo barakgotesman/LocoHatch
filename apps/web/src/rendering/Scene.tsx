@@ -23,11 +23,12 @@ import { ChefRig } from './ChefRig';
 import { customerGeometry } from './models/characters';
 import { AllCrateContents } from './models/food';
 import { Lighting } from './models/lighting';
+import { PostFx } from './postfx';
 import { StationModels, stationTop } from './models/stations';
 import { MoversLayer, moverRenderPos } from './models/movers';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
-import { QUALITY, deviceQuality } from './quality';
+import { BLOOM_NIGHT_GAIN, QUALITY, deviceQuality } from './quality';
 import { READ_SCALE } from './sizes';
 import { pickStationNearTap } from './tapPick';
 import { ChopBar, CookBar, IngredientMesh, WashBar, WorkBar } from './Things';
@@ -435,6 +436,7 @@ export function GameScene({ host }: { host: GameHost }) {
       {/* The portrait camera sits ~25 units away; fog starts past the truck so only the far street fades. */}
       <fog attach="fog" args={[theme.sky, env.fogNear, env.fogFar]} />
       <Lighting theme={theme} sunOffset={env.light.sunOffset} center={[(level.cols - 1) / 2, 0, (level.rows - 1) / 2 - 1]} halfSize={[level.cols / 2 + 2.5, level.rows / 2 + 3]} />
+      {quality.bloom > 0 && <PostFx strength={quality.bloom * (theme.light.bulbIntensity > 0 ? BLOOM_NIGHT_GAIN : 1)} />}
       <CameraRig level={level} />
       <Clock host={host} />
       {import.meta.env.DEV && <DevHooks host={host} />}
