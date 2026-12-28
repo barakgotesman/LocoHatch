@@ -301,6 +301,18 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
     ],
   },
   {
+    // A rail cart carries things between the two halves of the kitchen. It can only be used while it
+    // stands at a stop; leave a plate on it, it rides across, a teammate (or you) takes it off.
+    id: 'cart',
+    teaches: [{ kind: 'station', id: 'cart' }],
+    steps: [
+      { station: 'cart', holding: 'plate', action: 'tap' },
+      { station: 'cart', item: 'plate', action: 'wait' },
+      { station: 'cart', item: 'plate', action: 'tap' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
     // Burnt food left alone ignites; the extinguisher puts one fire out, then the burnt food is binned.
     id: 'extinguisher',
     teaches: [{ kind: 'station', id: 'extinguisher' }],

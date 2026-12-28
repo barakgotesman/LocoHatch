@@ -245,6 +245,13 @@ export type GameEvent =
   // Power (only emitted on levels with a generator).
   | { type: 'powerBlown'; load: number; capacity: number }
   | { type: 'powerReset'; chef: number }
+  // Moving obstacles (only emitted on levels with `movers`). Cues only: positions come from the tick.
+  /** A rail cart is about to leave: play the tick and show the ghost of where it is going. */
+  | { type: 'moverWarn'; moverId: string; to: Vec }
+  /** A rail cart just stopped and can be used. */
+  | { type: 'moverArrived'; moverId: string }
+  /** A chef was standing where a mover arrived and was moved to the nearest free tile (no penalty). */
+  | { type: 'nudged'; chef: number }
   | { type: 'levelEnd'; score: number; stars: number; awards?: AwardResult[] };
 
 export interface StepResult {

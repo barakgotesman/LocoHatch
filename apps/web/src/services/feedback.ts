@@ -321,5 +321,24 @@ export function eventFeedback(event: GameEvent): void {
     case 'powerReset':
       powerFeedback('reset');
       return;
+    case 'moverWarn': {
+      // Two short ticks half a second before a rail cart leaves; the ghost cart is the visual twin.
+      const g = getGraph();
+      if (g && soundOn) {
+        playNotes(
+          [
+            [880, 0.05, 'square', 0.05],
+            [880, 0.05, 'square', 0.05, undefined, 0.12],
+          ],
+          g.sfx,
+        );
+      }
+      haptic(10);
+      return;
+    }
+    case 'moverArrived':
+    case 'nudged':
+      // Silent on purpose: the cart's motion and the chef's hop are the feedback.
+      return;
   }
 }

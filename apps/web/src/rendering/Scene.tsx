@@ -3,7 +3,7 @@ import './threeConsole';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { getLevelEnv, isMachineKind, isWalkable } from '@loco/shared';
+import { getLevelEnv, isMachineKind, isWalkable, riderMover } from '@loco/shared';
 import type { LevelDef, StationDef } from '@loco/shared';
 import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
@@ -24,6 +24,7 @@ import { customerGeometry } from './models/characters';
 import { AllCrateContents } from './models/food';
 import { Lighting } from './models/lighting';
 import { StationModels, stationTop } from './models/stations';
+import { MoversLayer, moverRenderPos } from './models/movers';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
@@ -145,8 +146,16 @@ const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap: (def: StationDef) => void }) {
   const st = host.state.stations[def.id];
   const height = stationTop(def.kind);
+  // A station on a rail follows its cart (position from the tick, never stored); others stay put.
+  const mover = riderMover(host.level, def.id);
+  const reduced = usePrefersReducedMotion();
+  const group = useRef<THREE.Group>(null);
+  const tmp = useMemo(() => ({ x: def.pos.x, z: def.pos.y }), [def]);
+  useFrame(() => {
+    if (mover && group.current) group.current.position.set(moverRenderPos(host, mover, !reduced, tmp).x, 0, tmp.z);
+  });
   return (
-    <group position={[def.pos.x, 0, def.pos.y]}>
+    <group ref={group} position={[def.pos.x, 0, def.pos.y]}>
       <mesh
         geometry={hitGeometry}
         material={hitMaterial}
@@ -339,7 +348,8 @@ function stationNearTap(level: LevelDef, e: ThreeEvent<PointerEvent>): StationDe
   if (!canvas?.getBoundingClientRect) return null;
   const rect = canvas.getBoundingClientRect();
   const v = new THREE.Vector3();
-  const targets = level.stations.map((def) => {
+  // A cart on rails moves, so its fixed home tile would be a false target; its own hit box catches taps.
+  const targets = level.stations.filter((def) => !riderMover(level, def.id)).map((def) => {
     const height = stationTop(def.kind);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -433,6 +443,7 @@ export function GameScene({ host }: { host: GameHost }) {
       <StationModels level={level} host={host} theme={theme} />
       {/* No floating badges: each station is recognisable from its own model. */}
       <Stations host={host} onTap={onStation} />
+      {host.level.movers && <MoversLayer host={host} />}
       {/* Every chef is drawn; in co-op the others are teammates. Long-press clears only your own queue. */}
       {host.state.chefs.map((c) => (
         <Chef key={c.id} host={host} id={c.id} />

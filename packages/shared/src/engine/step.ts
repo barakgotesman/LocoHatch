@@ -5,9 +5,10 @@ import { SCORING } from '../content/scoring.js';
 import { SINK } from '../content/sink.js';
 import { MACHINES, isMachineKind, isSubMultiset, matchesInputs } from '../content/machines.js';
 import type { MachineRecipe } from '../content/machines.js';
-import type { LevelDef, MachineStationKind, SliceDef, StationDef } from '../content/types.js';
+import type { LevelDef, MachineStationKind, SliceDef, StationDef, Vec } from '../content/types.js';
 import { CHEF_SPEED, DASH_COOLDOWN_SEC, DASH_SPEED_MULT, MAX_PLATE_ITEMS, MAX_QUEUE, TICKS_PER_SEC } from './constants.js';
 import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
+import { isMoverTile, moverEvents, stationPos, stationUsable } from './movers.js';
 import { isHeatKind, updateFire, useExtinguisher } from './fire.js';
 import { completeStep, isReady, nextStep } from './prep.js';
 import { nextFloat, nextInt } from './rng.js';
@@ -63,6 +64,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   updateTruck(s, level, events);
   updateMachines(s, level, events);
   updateTickets(s, level, events);
+  updateMovers(s, level, events);
   tally(s, events);
 
   s.tick += 1;
@@ -71,6 +73,62 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
     events.push({ type: 'levelEnd', score: s.score, stars: starsFor(level, s.score), awards: computeAwards(s.chefStats, AWARDS) });
   }
   return { state: s, events };
+}
+
+/**
+ * Moving obstacles, after everything else moved. Emits the cart cues for the tick the state is
+ * about to reach, and moves any chef a mover has just arrived on to the nearest free tile, with
+ * no penalty (the walk resumes on the next tick). Positions come from the tick alone.
+ * @param s - working copy of the state (its tick is not yet incremented)
+ * @param level - level definition
+ * @param events - event sink
+ */
+function updateMovers(s: GameState, level: LevelDef, events: GameEvent[]): void {
+  if (!level.movers) return;
+  const tick = s.tick + 1;
+  events.push(...moverEvents(level, tick));
+  for (const chef of s.chefs) {
+    const here = { x: Math.round(chef.pos.x), y: Math.round(chef.pos.y) };
+    if (!isMoverTile(level, here, tick)) continue;
+    const to = nearestFreeTile(level, here, tick);
+    if (!to) continue;
+    chef.pos = to;
+    chef.path = [];
+    chef.dashing = false;
+    events.push({ type: 'nudged', chef: chef.id });
+  }
+}
+
+/**
+ * Nearest tile (fixed neighbour order, so ties always resolve the same way) a chef can stand on
+ * at a tick: inside the truck, not a station, not under a mover.
+ * @param level - level definition
+ * @param from - the tile the chef is on
+ * @param tick - game tick
+ * @returns the tile, or null if the whole truck is blocked
+ */
+function nearestFreeTile(level: LevelDef, from: Vec, tick: number): Vec | null {
+  const seen = new Set<string>([`${from.x},${from.y}`]);
+  const queue: Vec[] = [from];
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head]!;
+    for (const d of [
+      { x: 0, y: -1 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: -1, y: 0 },
+    ]) {
+      const next = { x: cur.x + d.x, y: cur.y + d.y };
+      const k = `${next.x},${next.y}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      // Walk through anything floor-like; only stations and the walls stop the search.
+      if (!isWalkable(level, next)) continue;
+      if (!isMoverTile(level, next, tick)) return next;
+      queue.push(next);
+    }
+  }
+  return null;
 }
 
 /**
@@ -146,14 +204,14 @@ function applyCommand(s: GameState, level: LevelDef, command: Command, events: G
       return;
     case 'tapFloor': {
       const to = { x: Math.round(command.to.x), y: Math.round(command.to.y) };
-      if (!isWalkable(level, to)) return block('invalid');
+      if (!isWalkable(level, to, s.tick)) return block('invalid');
       if (chef.queue.length >= MAX_QUEUE) return block('queueFull');
       chef.queue.push({ kind: 'move', to });
       return;
     }
     case 'dash': {
       const to = { x: Math.round(command.to.x), y: Math.round(command.to.y) };
-      if (!isWalkable(level, to)) return block('invalid');
+      if (!isWalkable(level, to, s.tick)) return block('invalid');
       // A double-tap arrives as a walk (first tap) then a dash (second tap) to the same tile:
       // upgrade that walk instead of queueing a second trip.
       const last = chef.queue.at(-1);
@@ -192,6 +250,12 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
     let budget = (CHEF_SPEED * (chef.dashing ? DASH_SPEED_MULT : 1)) / TICKS_PER_SEC;
     while (budget > 0 && chef.path.length > 0) {
       const next = chef.path[0]!;
+      // About to leave a tile centre for a tile a mover will be on: stop and replan next tick
+      // (the planner then routes around it, or the chef waits for it to pass).
+      if (level.movers && Number.isInteger(chef.pos.x) && Number.isInteger(chef.pos.y) && isMoverTile(level, next, s.tick + 1)) {
+        chef.path = [];
+        break;
+      }
       const dx = next.x - chef.pos.x;
       const dy = next.y - chef.pos.y;
       const dist = Math.hypot(dx, dy);
@@ -213,7 +277,11 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
   const here = { x: Math.round(chef.pos.x), y: Math.round(chef.pos.y) };
 
   if (action.kind === 'move') {
-    const path = findPath(level, here, [action.to]);
+    const path = findPath(level, here, [action.to], level.movers ? s.tick : undefined);
+    if (!path && level.movers && findPath(level, here, [action.to])) {
+      // Only a mover is in the way, and it moves on: wait a moment instead of dropping the tap.
+      return;
+    }
     if (!path) {
       events.push({ type: 'blocked', chef: chef.id, reason: 'unreachable' });
       chef.queue.shift();
@@ -231,12 +299,18 @@ function updateChef(s: GameState, level: LevelDef, chef: ChefState, events: Game
     chef.queue.shift();
     return;
   }
-  if (isAdjacent(here, def)) {
+  // A rail cart is only usable while it stands at a stop. The tap stays queued and waits, so a
+  // cart never slides out from under a tap (decision 0014).
+  if (!stationUsable(level, def, s.tick)) return;
+  const where = level.movers ? stationPos(level, def, s.tick) : def.pos;
+  if (isAdjacent(here, def, where)) {
     // Most actions finish at once; chopping keeps the chef at the board until the cut is done.
     if (interact(s, chef, def, events)) chef.queue.shift();
     return;
   }
-  const path = findPath(level, here, approachTiles(level, def));
+  const tickArg = level.movers ? s.tick : undefined;
+  const path = findPath(level, here, approachTiles(level, def, tickArg), tickArg);
+  if (!path && level.movers && findPath(level, here, approachTiles(level, def))) return;
   if (!path) {
     events.push({ type: 'blocked', chef: chef.id, reason: 'unreachable' });
     chef.queue.shift();
@@ -374,6 +448,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       return;
     }
     case 'counter':
+    case 'cart':
       return interactCounter(s, chef, def, st, events, block);
     case 'grill':
     case 'fryer':

@@ -11,6 +11,8 @@ import { LEVEL_7 } from './campaign/level07.js';
 import { LEVEL_8 } from './campaign/level08.js';
 import { LEVEL_15 } from './campaign/level15.js';
 import { LEVEL_18 } from './campaign/level18.js';
+import { LEVEL_17 } from './campaign/level17.js';
+import { LEVEL_19 } from './campaign/level19.js';
 
 /** Build a run of hatch tiles; a wide hatch is easier to tap on a phone. */
 function hatches(xs: number[]): StationDef[] {
@@ -338,7 +340,9 @@ export const LEVEL_LIST: readonly LevelDef[] = [
   LEVEL_14,
   LEVEL_15,
   LEVEL_16,
+  LEVEL_17,
   LEVEL_18,
+  LEVEL_19,
   LEVEL_20,
 ];
 
