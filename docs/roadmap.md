@@ -15,7 +15,7 @@
 | 6 | Polish, onboarding, 3-4 player playtest | Not started. |
 
 ## Next session: start here (handoff, 2026-12-28)
-State: all 20 levels are merged on `main`; typecheck, lint, 541 tests and build pass. **22 commits are not pushed** (push only when the owner says so; `origin/main` is at the earlier merge). Nothing is deployed.
+State: all 20 levels are merged on `main`; typecheck, lint, 541 tests and build pass. **23 commits are not pushed** (push only when the owner says so; `origin/main` is at the earlier merge). Nothing is deployed.
 
 To do, in this order:
 1. **Ask the owner about pushing `main`** (the new README is the public landing page).
