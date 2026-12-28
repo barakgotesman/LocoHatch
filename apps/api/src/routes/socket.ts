@@ -1,5 +1,5 @@
 import type { Server, Socket } from 'socket.io';
-import { ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
+import { CONTENT_VERSION, ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
 import type { ClientEvent, ClientPayload, ErrorCode, RoomClosedReason, ServerMessages } from '@loco/shared';
 import { COUNTDOWN_MS, GameSession } from '../services/gameSession.js';
 import { AddressGuard, clientAddress } from '../services/addressGuard.js';
@@ -183,9 +183,12 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
      * code never cuts a phone off from the room it is in.
      * @param attempt - the room service call
      */
-    const enter = (attempt: () => ReturnType<RoomService['join']>): void => {
+    const enter = (attempt: () => ReturnType<RoomService['join']>, contentVersion?: number): void => {
       // Per address, so reconnecting does not buy more room-code guesses.
       if (!guard.allowEntry(address)) return fail('rateLimited');
+      // A phone built from different content would disagree about the levels. Older clients send
+      // no version and are let in, so this never locks out a build that predates the check.
+      if (contentVersion !== undefined && contentVersion !== CONTENT_VERSION) return fail('contentMismatch');
       const old = rooms.find(socket.id)?.room;
       const r = attempt();
       if (!r.ok) return fail(r.code);
@@ -196,9 +199,9 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       seated(r.room, r.seat);
     };
 
-    on('room:create', ({ color, token, skin, hat }) => enter(() => rooms.create(socket.id, token, color, { skin, hat })));
+    on('room:create', ({ color, token, skin, hat, contentVersion }) => enter(() => rooms.create(socket.id, token, color, { skin, hat }), contentVersion));
 
-    on('room:join', ({ code, color, token, skin, hat }) => enter(() => rooms.join(code, socket.id, token, color, { skin, hat })));
+    on('room:join', ({ code, color, token, skin, hat, contentVersion }) => enter(() => rooms.join(code, socket.id, token, color, { skin, hat }), contentVersion));
 
     on('room:ready', ({ ready }) => {
       const r = rooms.setReady(socket.id, ready);

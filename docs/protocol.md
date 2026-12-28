@@ -24,6 +24,10 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 `skin` is one of `CHEF_SKIN_IDS` and `hat` one of `HAT_COLOR_IDS` (`packages/shared/src/content/skins.ts`). Both are optional on `room:create` / `room:join` so older clients keep working; the server stores `classic` with the skin's default hat. Unknown ids fail validation (`invalid`). Skins are cosmetic: the engine never reads them.
 
+### Content version
+
+`contentVersion` is the `CONTENT_VERSION` number (`packages/shared/src/content/version.ts`) the phone was built with. It is optional on `room:create` / `room:join`, so builds that predate it keep working. If it is present and differs from the server's, the server answers `error { code: 'contentMismatch' }` and does not seat the phone; the app shows a short "Update needed" notice. Bump the constant whenever level, recipe or machine data changes in a way the two sides would disagree on. Open item: the server does not yet tell the phone its own version, so a phone cannot warn before the first create/join (a `hello` event or a field on `room:joined` would do it).
+
 ## Server to client
 
 | Event | Payload | Notes |

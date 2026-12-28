@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
+import { CONTENT_VERSION } from '@loco/shared';
 import type { ChefColor, ChefLook, ClientEvent, ClientPayload, Emote, Intent, ServerMessages } from '@loco/shared';
 import { playerToken } from '../storage/playerToken';
 
@@ -84,7 +85,7 @@ export class CoopClient {
    * @param look - skin and hat colour to wear
    */
   create(color: ChefColor, look: ChefLook): void {
-    this.send('room:create', { color, token: playerToken(), skin: look.skin, hat: look.hat });
+    this.send('room:create', { color, token: playerToken(), skin: look.skin, hat: look.hat, contentVersion: CONTENT_VERSION });
   }
 
   /**
@@ -93,7 +94,7 @@ export class CoopClient {
    * @param look - skin and hat colour to wear
    */
   join(code: string, color: ChefColor, look: ChefLook): void {
-    this.send('room:join', { code, color, token: playerToken(), skin: look.skin, hat: look.hat });
+    this.send('room:join', { code, color, token: playerToken(), skin: look.skin, hat: look.hat, contentVersion: CONTENT_VERSION });
   }
 
   /** @param ready - ready flag */

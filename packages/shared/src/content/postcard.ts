@@ -7,6 +7,7 @@
  */
 import { getLevel } from './levels.js';
 import { getLevelEnv } from './envs.js';
+import { districtOfLevel } from './districts.js';
 import type { SceneryKind } from './envs.js';
 import type { ChefSkinId, HatColorId } from './skins.js';
 
@@ -51,6 +52,12 @@ export const FRAME_BY_SCENERY: Record<SceneryKind, PostcardFrameId> = {
 /** Emblem inside the stamp badge, by stop scenery. Drawn as simple shapes, no words. */
 export type StampEmblem = 'sun' | 'wave' | 'tower' | 'moon';
 export const EMBLEM_BY_SCENERY: Record<SceneryKind, StampEmblem> = { officePark: 'sun', boulevard: 'wave', cityStreet: 'tower', nightMarket: 'moon' };
+
+/**
+ * Emblem by district region, so a whole district shares one badge. Regions not listed fall back
+ * to the level's scenery emblem above (a new district needs no entry to work).
+ */
+export const EMBLEM_BY_REGION: Readonly<Record<string, StampEmblem>> = { office: 'sun', beach: 'wave', whiteCity: 'tower', market: 'moon', festival: 'sun' };
 
 /** Badge outline by stars earned: more stars, more points on the edge. */
 export type StampShape = 'plain' | 'round' | 'scallop' | 'burst';
@@ -191,11 +198,15 @@ export function choosePoses(seed: number, retake: number, count: number): ChefPo
 }
 
 /**
- * The stop's display name: the part of the level name before the colon ("Office Park").
+ * The stop's display name: its district's name ("Office Park"), so every level of a district
+ * shares one name. A level no district lists falls back to the part of its own name before the
+ * colon.
  * @param levelId - the stop
  * @returns the name printed on the card
  */
 export function stopName(levelId: string): string {
+  const district = districtOfLevel(levelId);
+  if (district) return district.name;
   const full = getLevel(levelId).name;
   return full.split(':')[0]!.trim();
 }
@@ -208,7 +219,9 @@ export function stopName(levelId: string): string {
  */
 export function stampFor(levelId: string, stars: number): StampData {
   const s = Math.max(0, Math.min(3, Math.floor(stars)));
-  return { shape: STAMP_SHAPE_BY_STARS[s]!, emblem: EMBLEM_BY_SCENERY[getLevelEnv(levelId).scenery] };
+  const region = districtOfLevel(levelId)?.region;
+  const emblem = (region !== undefined ? EMBLEM_BY_REGION[region] : undefined) ?? EMBLEM_BY_SCENERY[getLevelEnv(levelId).scenery];
+  return { shape: STAMP_SHAPE_BY_STARS[s]!, emblem };
 }
 
 /**

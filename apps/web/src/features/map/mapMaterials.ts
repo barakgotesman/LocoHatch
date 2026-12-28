@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { decoRandom } from '../../rendering/models/build';
+import { CAMPAIGN_SLOT_COUNT } from '@loco/shared';
 
 /**
  * Materials of the road-trip map. Few on purpose: every prop on the map shares one material, so
@@ -214,16 +215,16 @@ export const cloudMat = new THREE.ShaderMaterial({
     }`,
 });
 
-/** Atlas cells: 0-11 are the numbers 1-12, LOCK_CELL is a padlock. */
-export const ATLAS_COLS = 4;
-export const LOCK_CELL = 12;
+/** Atlas cells: 0-19 are the numbers 1-20 (one per campaign slot), LOCK_CELL is a padlock. */
+export const ATLAS_COLS = 5;
+export const LOCK_CELL = CAMPAIGN_SLOT_COUNT;
 
 /**
- * Token faces: cream disc, chunky outlined number (or a padlock), drawn once into a 4x4 atlas.
+ * Token faces: cream disc, chunky outlined number (or a padlock), drawn once into a 5x5 atlas.
  * @returns texture
  */
 function tokenAtlas(): THREE.CanvasTexture {
-  const size = 512;
+  const size = 640;
   const cell = size / ATLAS_COLS;
   const t = canvasTex(size, (ctx) => {
     for (let i = 0; i < ATLAS_COLS * ATLAS_COLS; i++) {

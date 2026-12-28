@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Server } from 'socket.io';
 import { io as connect } from 'socket.io-client';
 import type { Socket as ClientSocket } from 'socket.io-client';
+import { CONTENT_VERSION } from '@loco/shared';
 import type { GameState, ServerMessages } from '@loco/shared';
 import { RoomService } from '../services/rooms.js';
 import { registerSocketHandlers } from './socket.js';
@@ -126,6 +127,23 @@ describe('co-op over real sockets', () => {
     const state = snap.state as GameState;
     expect(state.chefs[1]!.held).toMatchObject({ kind: 'ingredient', item: { id: 'bun' } });
     expect(state.chefs[0]!.held).toBeNull();
+  });
+
+  it('refuses a phone built from other content, and lets older phones (no version) in', async () => {
+    const stale = await phone();
+    const staleError = next(stale, 'error');
+    stale.emit('room:create', { color: 'red', token: 'token-stale', contentVersion: CONTENT_VERSION + 1 });
+    expect((await staleError).code).toBe('contentMismatch');
+
+    const old = await phone();
+    const oldJoined = next(old, 'room:joined');
+    old.emit('room:create', { color: 'red', token: 'token-old1' });
+    expect((await oldJoined).seat).toBe(0);
+
+    const current = await phone();
+    const joined = next(current, 'room:joined');
+    current.emit('room:create', { color: 'blue', token: 'token-curr', contentVersion: CONTENT_VERSION });
+    expect((await joined).seat).toBe(0);
   });
 
   it('answers garbage with an error instead of crashing', async () => {

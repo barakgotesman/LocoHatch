@@ -1,15 +1,20 @@
 import * as THREE from 'three';
-import { LEVEL_ORDER } from '@loco/shared';
+import { DISTRICTS, LEVELS } from '@loco/shared';
 
-/** Region identities; each one has its own props in props.ts. */
-export const REGION = { office: 'office', beach: 'beach', market: 'market', festival: 'festival' } as const;
-export type RegionKind = (typeof REGION)[keyof typeof REGION];
+/**
+ * Region ids the map ships a look and a dresser for. The list is open-ended: a district in
+ * `content/districts.ts` may name any region id; one without a look here draws with the fallback
+ * look and no props (see FALLBACK_LOOK, and DRESSERS in props.ts).
+ */
+export const REGION = { office: 'office', beach: 'beach', whiteCity: 'whiteCity', market: 'market', festival: 'festival' } as const;
+/** A region id (open-ended, so adding a district needs no enum edit). */
+export type RegionKind = string;
 
-/** One stop of the road trip (spec section 4). Presentation only: rules never read this. */
-export interface MapStop {
-  region: RegionKind;
-  /** Number of level slots in this stop. */
-  levels: number;
+/** How a token's number face is drawn: a coin, or a Tel Aviv street-sign plate. */
+export type PadStyle = 'coin' | 'sign';
+
+/** Ground, token and trim look of a region. Presentation only: rules never read this. */
+export interface RegionLook {
   /** Inland ground color. */
   top: string;
   /** Width of the sand strip between the water and the promenade; 0 gives a stone quay. */
@@ -20,19 +25,42 @@ export interface MapStop {
   pad: string;
   /** Accent for gates and trims. */
   accent: string;
+  /** Token face style. */
+  padStyle: PadStyle;
+}
+
+/** Looks of the shipped regions, by region id. */
+export const REGION_LOOKS: Readonly<Record<string, RegionLook>> = {
+  [REGION.office]: { top: '#D9CFBA', sand: 0.95, height: 0, pad: '#F26B3A', accent: '#1D2B4F', padStyle: 'coin' },
+  [REGION.beach]: { top: '#EBD3A0', sand: 2.3, height: -0.05, pad: '#2BB7C4', accent: '#D8392F', padStyle: 'coin' },
+  [REGION.whiteCity]: { top: '#ECE7DC', sand: 0.7, height: 0.02, pad: '#2F63A8', accent: '#F2B93B', padStyle: 'sign' },
+  [REGION.market]: { top: '#C9B295', sand: 0.5, height: 0.06, pad: '#D8392F', accent: '#2C6FB7', padStyle: 'coin' },
+  [REGION.festival]: { top: '#D9B177', sand: 0, height: 0.42, pad: '#FF8A65', accent: '#1D2B4F', padStyle: 'coin' },
+};
+
+/** Look of a region id nobody has dressed yet: plain paving, a neutral token. */
+export const FALLBACK_LOOK: RegionLook = { top: '#D9CFBA', sand: 0.7, height: 0, pad: '#8A93B8', accent: '#1D2B4F', padStyle: 'coin' };
+
+/** One stop of the road trip (spec section 4), built from a district. Presentation only. */
+export interface MapStop extends RegionLook {
+  region: RegionKind;
+  /** Number of level slots in this stop. */
+  levels: number;
+  /** Id of the district it shows. */
+  district: string;
 }
 
 /**
- * The four stops, one stretch of the Tel Aviv coast each: the White City, the city beach, the
- * open-air market and the old port town. Slot counts follow the spec's campaign table; slots
- * beyond LEVEL_ORDER are "coming soon" and always stay under clouds.
+ * The stops, one per district of content/districts.ts, in road order: the office park, the city
+ * beach, the White City, the open-air market and the old port town. Slots whose level does not
+ * exist yet are "coming soon" and always stay under clouds.
  */
-export const STOPS: readonly MapStop[] = [
-  { region: REGION.office, levels: 4, top: '#D9CFBA', sand: 0.95, height: 0, pad: '#F26B3A', accent: '#1D2B4F' },
-  { region: REGION.beach, levels: 4, top: '#EBD3A0', sand: 2.3, height: -0.05, pad: '#2BB7C4', accent: '#D8392F' },
-  { region: REGION.market, levels: 3, top: '#C9B295', sand: 0.5, height: 0.06, pad: '#D8392F', accent: '#2C6FB7' },
-  { region: REGION.festival, levels: 1, top: '#D9B177', sand: 0, height: 0.42, pad: '#FF8A65', accent: '#1D2B4F' },
-];
+export const STOPS: readonly MapStop[] = DISTRICTS.map((d) => ({
+  region: d.region,
+  levels: d.levelIds.length,
+  district: d.id,
+  ...(REGION_LOOKS[d.region] ?? FALLBACK_LOOK),
+}));
 
 /** Total pads on the map. */
 export const SLOT_COUNT = STOPS.reduce((n, s) => n + s.levels, 0);
@@ -107,6 +135,17 @@ export interface MapSlot {
 }
 
 /**
+ * The level of a district slot, or null while that level is not built yet.
+ * @param stop - index into STOPS
+ * @param i - slot within the district
+ * @returns level id or null
+ */
+function districtLevelId(stop: number, i: number): string | null {
+  const id = DISTRICTS[stop]?.levelIds[i];
+  return id !== undefined && Object.hasOwn(LEVELS, id) ? id : null;
+}
+
+/**
  * Lay out every slot on a winding road climbing toward -z (up the screen). Deterministic, so
  * the map looks the same on every visit.
  * @returns one slot per pad, in campaign order
@@ -117,7 +156,7 @@ export function buildSlots(): MapSlot[] {
   STOPS.forEach((stop, stopIndex) => {
     for (let i = 0; i < stop.levels; i++, index++) {
       const x = ROAD_CENTRE_X + Math.sin(index * 0.95 + 0.3) * ROAD_SWING;
-      slots.push({ index, levelId: LEVEL_ORDER[index] ?? null, stop: stopIndex, pos: new THREE.Vector3(x, stop.height, -index * PAD_SPACING) });
+      slots.push({ index, levelId: districtLevelId(stopIndex, i), stop: stopIndex, pos: new THREE.Vector3(x, stop.height, -index * PAD_SPACING) });
     }
   });
   return slots;

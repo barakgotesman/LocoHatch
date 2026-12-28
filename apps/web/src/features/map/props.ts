@@ -443,10 +443,10 @@ function sandClusters(rg: Region, rows: number): void {
 }
 
 /**
- * The White City: rounded Bauhaus blocks along the boulevard with glass towers behind.
+ * The office park and its boulevard: rounded Bauhaus blocks along the road with glass towers behind.
  * @param rg - region
  */
-function whiteCity(rg: Region): void {
+function officePark(rg: Region): void {
   const [near, far] = rg.bounds;
   // The one-off landmarks claim their spots first; ordinary blocks fill in around them.
   rg.landmark(CITY.towerRound(), { x: 2.9, z: -6.2, scale: 0.7 });
@@ -601,12 +601,33 @@ function oldPort(rg: Region): void {
 }
 
 /**
+ * How each region is dressed, by region id. Open-ended: a new district adds its dresser here (or
+ * none, and its stretch stays bare ground).
+ */
+const DRESSERS: Readonly<Record<string, (rg: Region) => void>> = {
+  [REGION.office]: officePark,
+  [REGION.beach]: beach,
+  [REGION.whiteCity]: officePark,
+  [REGION.market]: market,
+  [REGION.festival]: oldPort,
+};
+
+/** The gate emblem a region's entrance carries; regions not listed get no gate. */
+const GATES: Readonly<Record<string, 'beach' | 'market' | 'port'>> = {
+  [REGION.beach]: 'beach',
+  [REGION.market]: 'market',
+  [REGION.festival]: 'port',
+};
+
+/**
  * The gate at a stretch's near edge, turned across the road.
  * @param rg - region
  * @param curve - road
  */
 function entrance(rg: Region, curve: THREE.CatmullRomCurve3): void {
   if (rg.stop.region === REGION.office) return; // The road starts here; there is nothing to span.
+  const kind = GATES[rg.stop.region];
+  if (!kind) return;
   const z = rg.bounds[0] + 0.3;
   const len = curve.getLength();
   const p = new THREE.Vector3();
@@ -621,7 +642,6 @@ function entrance(rg: Region, curve: THREE.CatmullRomCurve3): void {
   }
   curve.getPointAt(best, p);
   const t = curve.getTangentAt(best);
-  const kind = rg.stop.region === REGION.beach ? 'beach' : rg.stop.region === REGION.market ? 'market' : 'port';
   // Turned only part of the way with the road, so the emblem keeps facing the player.
   rg.put(kind === 'market' ? CITY.marketEntrance() : gate(kind, ROAD_WIDTH / 2 + 0.3, rg.stop.accent), p.x, heightAt(rg.slots, p.z), p.z, Math.atan2(-t.x, -t.z) * 0.6);
   rg.take(p.x, p.z, 0.9);
@@ -652,11 +672,11 @@ export function buildProps(slots: readonly MapSlot[], curve: THREE.CatmullRomCur
     const p = curve.getPointAt(d / len);
     roadPts.push(new THREE.Vector2(p.x, p.z));
   }
-  const dressers = { office: whiteCity, beach, market, festival: oldPort };
   return regionSpans(slots).map((bounds, i) => {
     const rg = new Region(slots, roadPts, bounds, STOPS[i]!, 500 + i * 77);
     entrance(rg, curve);
-    dressers[STOPS[i]!.region](rg);
+    // A region nobody has dressed yet stays bare ground rather than failing.
+    DRESSERS[STOPS[i]!.region]?.(rg);
     return rg.build();
   });
 }
