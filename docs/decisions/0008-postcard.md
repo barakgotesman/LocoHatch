@@ -42,3 +42,15 @@ The WebGL canvas uses `preserveDrawingBuffer` and is copied straight into a 2D c
 - Festival and Beach stops do not exist as environments yet; they get a frame by their scenery when added (extend `FRAME_BY_SCENERY` and `EMBLEM_BY_SCENERY`).
 - Should party nicknames ever appear (off by default, behind a setting)? Not built.
 - Chefs are static poses; arm poses (wave, cheer) would need the chef rig in the scene.
+
+## Fix 2026-12-28: chefs cut off, too small, or hidden behind the truck
+
+Player feedback: the shared postcard did not show the player's chef, and not every chef in a party.
+
+**Verified cause.** The data path was fine: solo passes `host.looks` (one red seat with the saved skin and hat), a party passes the `game:start` looks of every seat (host and guest alike), the map passes the party's looks, and `chefsFromLooks` keeps one chef per seat up to four. The shared PNG is the same canvas as the preview. The defect was in the picture: chef positions came from fixed world offsets (`CHEF.spread` of 1.7 units times the pose slot, one scale of 1.0 for everyone). Screenshots at 390 x 844 (`design-refs/before/`) showed (1) with two to four chefs the outermost chef stood past the safe edge and was cut by the frame border (a viking at the left edge with four chefs; the left chef half out of frame with two chefs on the stop 3 street), (2) every chef about a third of the truck's height, so a lone chef read as a speck beside the truck, and (3) chefs overlapping the truck and each other with no rule. Which pose set a run got depended on the score seed, so some runs looked fine and others lost a chef, which matches "sometimes the player is missing".
+
+**Fix.** New pure module `apps/web/src/features/postcard/postcardFraming.ts` holds the camera and truck constants and `placeChefs`. Chefs are placed in screen space: each chef's real size comes from its own geometry bounding box (hats, horns, sombreros), centres run evenly between the safe edges pulled in by that chef's own width (re-measured after perspective), and the shared scale starts large for small parties (1.7 for one chef down to 1.1 for four) and shrinks until every head clears the title block. A lone chef stands left of centre so the truck and its hatch stay readable. The pose logic (`choosePoses`) is unchanged and still gives each retake a different order, row, yaw, lean and hop. `postcardScene.ts` now only builds meshes and calls the helper. Tests (`postcardFraming.test.ts`) check, for 1 to 4 chefs, every skin, many seeds and retakes, that each chef's whole screen box stays inside the safe box; `postcardChefs.test.ts` gained look-count cases.
+
+**Draw calls.** Unchanged: the same meshes (truck 4, scenery 2, two ground planes, one chef and one shadow per seat), about 20 to 25 for the postcard pass, well under 100.
+
+**Not covered.** Real-phone check of the shared image, and a live co-op room (only the code path and a simulated-looks dev preview were exercised).

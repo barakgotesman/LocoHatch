@@ -24,4 +24,13 @@ describe('chefsFromLooks', () => {
     expect(chefsFromLooks(undefined, 0)).toHaveLength(1);
     expect(chefsFromLooks(undefined, 9)).toHaveLength(4);
   });
+  it('keeps one chef per reported look, up to four, and the look wins over the count', () => {
+    const look = (color: 'red' | 'blue' | 'green' | 'yellow') => ({ color, skin: 'viking' as const, hat: 'blue' as const });
+    expect(chefsFromLooks([look('red')], 4)).toHaveLength(1);
+    expect(chefsFromLooks([look('red'), look('blue'), look('green'), look('yellow')], 1)).toHaveLength(4);
+  });
+  it('fills a short look list from the seat colours without repeating a jacket', () => {
+    const chefs = chefsFromLooks(undefined, 4);
+    expect(new Set(chefs.map((c) => c.jacket)).size).toBe(4);
+  });
 });
