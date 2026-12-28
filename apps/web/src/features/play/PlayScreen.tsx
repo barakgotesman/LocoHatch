@@ -10,11 +10,11 @@ import {
   playMusic,
   setLoopsMuted,
   setMusicRush,
-  setSoundOn,
+  setMasterVolume,
   stopAllLoops,
   stopMusic,
 } from '../../services/feedback';
-import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult, saveSoundSetting } from '../../storage/progress';
+import { hasSeenIntro, loadLook, loadProgress, markIntroSeen, recordResult } from '../../storage/progress';
 import { IntroModal } from '../tutorial/IntroModal';
 
 /** Dev-only sample party for `?awards=preview`. */
@@ -26,6 +26,7 @@ const PREVIEW_LOOKS: SeatLook[] = [
 ];
 
 // Opened rarely, from the pause menu, so it is its own chunk.
+const SettingsScreen = lazy(async () => ({ default: (await import('../settings/SettingsScreen')).SettingsScreen }));
 const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/HowToPlayScreen')).HowToPlayScreen }));
 
 import { Hud } from './Hud';
@@ -63,12 +64,13 @@ function PlayRun({
   const host = useMemo<GameHost>(() => coopHost ?? new LocalHost(levelId, Math.floor(Math.random() * 2 ** 31), loadLook()), [levelId, coopHost]);
   const paused = useHud((s) => s.paused);
   const finished = useHud((s) => s.finished);
-  const [sound, setSound] = useState(() => loadProgress().settings.sound);
   const [result, setResult] = useState<ResultData | null>(null);
   // Dev preview only (see the effect below): four different chefs for the sample awards.
   const [previewLooks, setPreviewLooks] = useState<SeatLook[] | null>(null);
   // The full guide, opened over the pause menu. The run stays paused underneath.
   const [guide, setGuide] = useState(false);
+  // Settings, opened over the pause menu the same way. Only this phone's screen is covered: in co-op the shared game is not paused or left.
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const saved = useRef(false);
   const introCardList = useMemo(() => introCards(levelId), [levelId]);
   // 'first': shown before the countdown, once per level. 'rewatch': opened from the pause menu.
@@ -95,7 +97,7 @@ function PlayRun({
   useEffect(() => {
     const hud = useHud.getState();
     hud.reset();
-    setSoundOn(sound);
+    setMasterVolume(loadProgress().settings.master);
     playMusic('play');
     host.onTick = (state: GameState, events: GameEvent[]) => {
       hud.sync(state, host.level, host.countdownMs);
@@ -125,7 +127,7 @@ function PlayRun({
     return () => {
       host.onTick = () => {};
     };
-  }, [host, levelId, sound]);
+  }, [host, levelId]);
 
   // Dev only: `?awards=preview` opens the results with sample awards, so the strip can be checked
   // without playing a co-op round. `import.meta.env.DEV` is false in production builds, so this is
@@ -159,26 +161,29 @@ function PlayRun({
       <GameScene host={host} />
       <Hud onPause={() => setPaused(true)} />
 
-      {paused && !finished && !intro && !guide && (
+      {paused && !finished && !intro && !guide && !settingsOpen && (
         <PauseMenu
-          sound={sound}
           hasHowTo={!coopHost && introCardList.length > 0}
           onResume={() => setPaused(false)}
           onRestart={onRetry}
           onHowTo={() => setIntro('rewatch')}
           onGuide={() => setGuide(true)}
-          onToggleSound={() => {
-            const next = !sound;
-            setSound(next);
-            setSoundOn(next);
-            saveSoundSetting(next);
-          }}
+          onSettings={() => setSettingsOpen(true)}
           onHome={onLeave ?? onExit}
         />
       )}
 
-      {guide && (
+      {settingsOpen && (
         <div className="absolute inset-0 z-40">
+          <Suspense fallback={null}>
+            {/* Terms and Privacy are separate app screens, not reachable mid-game, so their links are left out. */}
+            <SettingsScreen onBack={() => setSettingsOpen(false)} onHowTo={() => setGuide(true)} />
+          </Suspense>
+        </div>
+      )}
+
+      {guide && (
+        <div className="absolute inset-0 z-50">
           <Suspense fallback={null}>
             <HowToPlayScreen onBack={() => setGuide(false)} />
           </Suspense>

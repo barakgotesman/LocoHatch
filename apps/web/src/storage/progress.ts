@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CHEF_SKIN_IDS, DEFAULT_LOOK, HAT_COLOR_IDS } from '@loco/shared';
 import type { ChefLook } from '@loco/shared';
-import { DEFAULT_SETTINGS, SettingsV4Schema, upgradeSettings } from './settingsModel';
+import { DEFAULT_SETTINGS, SettingsV4Schema, SettingsV5Schema, upgradeSettings, upgradeSettingsV4 } from './settingsModel';
 import type { Settings } from './settingsModel';
 
 const STORAGE_KEY = 'lochatch.progress';
@@ -35,8 +35,8 @@ const ProgressV3Schema = z.object({
   look: LookSchema,
 });
 
-/** Version 4: settings grow volumes, haptics, reduced motion and graphics quality (see settingsModel.ts). */
-const ProgressSchema = z.object({
+/** Version 4: settings grow volumes, haptics, reduced motion and graphics quality (see settingsModel.ts). Kept only to migrate from. */
+const ProgressV4Schema = z.object({
   version: z.literal(4),
   levels: LevelsSchema,
   settings: SettingsV4Schema,
@@ -44,9 +44,18 @@ const ProgressSchema = z.object({
   look: LookSchema,
 });
 
+/** Version 5: the `sound` switch becomes a `master` volume percent. */
+const ProgressSchema = z.object({
+  version: z.literal(5),
+  levels: LevelsSchema,
+  settings: SettingsV5Schema,
+  seenIntros: z.array(z.string()),
+  look: LookSchema,
+});
+
 export type Progress = z.infer<typeof ProgressSchema>;
 
-const DEFAULT_PROGRESS: Progress = { version: 4, levels: {}, settings: { ...DEFAULT_SETTINGS }, seenIntros: [], look: { ...DEFAULT_LOOK } };
+const DEFAULT_PROGRESS: Progress = { version: 5, levels: {}, settings: { ...DEFAULT_SETTINGS }, seenIntros: [], look: { ...DEFAULT_LOOK } };
 
 /**
  * Turn any saved blob into current-version progress, migrating older versions step by step.
@@ -57,15 +66,17 @@ const DEFAULT_PROGRESS: Progress = { version: 4, levels: {}, settings: { ...DEFA
 export function migrateProgress(raw: unknown): Progress | null {
   const current = ProgressSchema.safeParse(raw);
   if (current.success) return current.data;
+  const v4 = ProgressV4Schema.safeParse(raw);
+  if (v4.success) return { ...v4.data, version: 5, settings: upgradeSettingsV4(v4.data.settings) };
   const v3 = ProgressV3Schema.safeParse(raw);
-  if (v3.success) return { ...v3.data, version: 4, settings: upgradeSettings(v3.data.settings) };
+  if (v3.success) return { ...v3.data, version: 5, settings: upgradeSettings(v3.data.settings) };
   const v2 = ProgressV2Schema.safeParse(raw);
-  if (v2.success) return { ...v2.data, version: 4, settings: upgradeSettings(v2.data.settings), look: { ...DEFAULT_LOOK } };
+  if (v2.success) return { ...v2.data, version: 5, settings: upgradeSettings(v2.data.settings), look: { ...DEFAULT_LOOK } };
   const v1 = ProgressV1Schema.safeParse(raw);
   if (v1.success) {
     // A level already played was learned without a tutorial, so its intro counts as seen and
     // returning players are not interrupted. They can still rewatch it from the pause menu.
-    return { ...v1.data, version: 4, settings: upgradeSettings(v1.data.settings), seenIntros: Object.keys(v1.data.levels), look: { ...DEFAULT_LOOK } };
+    return { ...v1.data, version: 5, settings: upgradeSettings(v1.data.settings), seenIntros: Object.keys(v1.data.levels), look: { ...DEFAULT_LOOK } };
   }
   return null;
 }
@@ -116,16 +127,6 @@ export function recordResult(levelId: string, score: number, stars: number): Pro
   progress.levels[levelId] = { stars: Math.max(old?.stars ?? 0, stars), best: Math.max(old?.best ?? 0, score) };
   saveProgress(progress);
   return progress;
-}
-
-/**
- * Save the sound toggle.
- * @param sound - whether sound is on
- */
-export function saveSoundSetting(sound: boolean): void {
-  const progress = loadProgress();
-  progress.settings.sound = sound;
-  saveProgress(progress);
 }
 
 /**

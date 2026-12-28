@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
 import type { ChefLook } from '@loco/shared';
-import { loadProgress, saveLook, saveSoundSetting } from '../../storage/progress';
-import { playMusic, setSoundOn, tapFeedback, truckArrivalFeedback, unlockAudio } from '../../services/feedback';
+import { loadProgress, saveLook } from '../../storage/progress';
+import { toggleMute } from '../../services/masterVolume';
+import { playMusic, tapFeedback, truckArrivalFeedback, unlockAudio } from '../../services/feedback';
 import { prefersReducedMotion } from '../../services/motionPref';
 import { ARRIVAL_DELAY, ARRIVAL_SEC } from './arrival';
 import { ChefPicker } from './ChefPicker';
@@ -85,7 +86,7 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
     playMusic('menu');
   }, []);
   const [progress] = useState(loadProgress);
-  const [sound, setSound] = useState(progress.settings.sound);
+  const [sound, setSound] = useState(progress.settings.master > 0);
   // True once the 3D scene is drawing; until then the loading screen covers the menu.
   const [sceneReady, setSceneReady] = useState(false);
   // True when the scene cannot start (no WebGL): the loading screen would wait forever, so it is dropped.
@@ -125,11 +126,10 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   };
 
   const toggleSound = (): void => {
-    const next = !sound;
     unlockAudio();
+    // The button is a mute toggle over the master volume: off is master 0, on restores the last level.
+    const next = toggleMute().master > 0;
     setSound(next);
-    setSoundOn(next);
-    saveSoundSetting(next);
     if (next) tapFeedback();
   };
 
