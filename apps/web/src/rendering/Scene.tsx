@@ -28,6 +28,7 @@ import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
 import { READ_SCALE } from './sizes';
+import { pickStationNearTap } from './tapPick';
 import { ChopBar, CookBar, IngredientMesh, WorkBar } from './Things';
 
 const HOLD_MS = 450;
@@ -313,6 +314,43 @@ function Marker({ x, z, onDone }: { x: number; z: number; onDone: () => void }) 
 }
 
 /**
+ * Project every station's box to the screen and ask the picking rule whether a floor tap was
+ * really meant for one of them.
+ * @param level - level layout
+ * @param e - the floor pointer event (carries the camera and the native pixel position)
+ * @returns the station to treat as tapped, or null for a plain walk
+ */
+function stationNearTap(level: LevelDef, e: ThreeEvent<PointerEvent>): StationDef | null {
+  const canvas = e.nativeEvent.target as HTMLElement | null;
+  if (!canvas?.getBoundingClientRect) return null;
+  const rect = canvas.getBoundingClientRect();
+  const v = new THREE.Vector3();
+  const targets = level.stations.map((def) => {
+    const height = stationTop(def.kind);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const dx of [-0.47, 0.47]) {
+      for (const dy of [0, height]) {
+        for (const dz of [-0.47, 0.47]) {
+          v.set(def.pos.x + dx, dy, def.pos.y + dz).project(e.camera);
+          const sx = rect.left + ((v.x + 1) / 2) * rect.width;
+          const sy = rect.top + ((1 - v.y) / 2) * rect.height;
+          minX = Math.min(minX, sx);
+          maxX = Math.max(maxX, sx);
+          minY = Math.min(minY, sy);
+          maxY = Math.max(maxY, sy);
+        }
+      }
+    }
+    return { id: def.id, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+  });
+  const id = pickStationNearTap({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, targets);
+  return id ? (level.stations.find((d) => d.id === id) ?? null) : null;
+}
+
+/**
  * The 3D game view. Renders engine state and turns pointer taps into intents; holds no rules.
  * @param props.host - the running game
  */
@@ -345,6 +383,9 @@ export function GameScene({ host }: { host: GameHost }) {
   const onFloor = useCallback(
     (e: ThreeEvent<PointerEvent>) => {
       if (!host.running) return;
+      // A tap on bare floor right beside a station counts as a tap on that station (tapPick.ts).
+      const near = stationNearTap(level, e);
+      if (near) return onStation(near);
       const to = { x: Math.round(e.point.x), y: Math.round(e.point.z) };
       if (!isWalkable(level, to)) return;
       tapFeedback();
@@ -361,7 +402,7 @@ export function GameScene({ host }: { host: GameHost }) {
       lastFloorTap.current = { x: to.x, y: to.y, at: now };
       host.send({ type: 'tapFloor', chef: host.seat, to });
     },
-    [host, level, addMarker],
+    [host, level, addMarker, onStation],
   );
 
   return (
