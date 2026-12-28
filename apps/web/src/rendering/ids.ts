@@ -20,6 +20,8 @@ export const STATION = {
   tap: 'tap',
   blender: 'blender',
   pizzaTable: 'pizzaTable',
+  generator: 'generator',
+  fuseBox: 'fuseBox',
   plateRack: 'plateRack',
   hatch: 'hatch',
   trash: 'trash',

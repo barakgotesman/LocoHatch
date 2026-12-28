@@ -111,6 +111,14 @@ export interface ChefStats {
   fires?: number;
 }
 
+/** Fuse state. Present only on levels with a generator, so every other level's state is unchanged. */
+export interface PowerState {
+  /** True while the fuse is blown: stations that draw power are paused. */
+  blown: boolean;
+  /** Ticks of reset work done at the fuse box so far (attended, like chopping). */
+  resetTicks: number;
+}
+
 export interface GameState {
   levelId: string;
   tick: number;
@@ -134,6 +142,8 @@ export interface GameState {
   placedBy: Record<string, number>;
   /** Regulars and VIPs bookkeeping. Present only on levels that enable regulars. */
   customers?: CustomerState;
+  /** Fuse state. Present only on levels that have a generator. */
+  power?: PowerState;
 }
 
 /** What a player asks for. Intents only: never positions or scores. */
@@ -185,6 +195,9 @@ export type GameEvent =
   | { type: 'regularServed'; ticketId: number; personaId: string; bonusTip: number; loyaltyTier: number; timesServed: number }
   | { type: 'vipServed'; ticketId: number; personaId: string; bonusTip: number }
   | { type: 'vipLeft'; ticketId: number; personaId: string }
+  // Power (only emitted on levels with a generator).
+  | { type: 'powerBlown'; load: number; capacity: number }
+  | { type: 'powerReset'; chef: number }
   | { type: 'levelEnd'; score: number; stars: number; awards?: AwardResult[] };
 
 export interface StepResult {

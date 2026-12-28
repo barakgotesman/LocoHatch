@@ -47,5 +47,7 @@ export function createGame(levelId: string, seed: number, players = 1, extraPlat
     placedBy: {},
     // Only levels with a regulars block carry the extra state, so every other level is unchanged.
     ...(level.regulars ? { customers: { loyalty: {}, vipsArrived: 0 } } : {}),
+    // Only levels with a generator carry fuse state, so every other level is unchanged.
+    ...(level.power ? { power: { blown: false, resetTicks: 0 } } : {}),
   };
 }

@@ -5,5 +5,7 @@ export { step } from './step.js';
 export { plateTotal, defaultPlateSupply } from './plates.js';
 export { starsFor, gapToNextStar, computeAwards } from './results.js';
 export { findPath, isWalkable } from './grid.js';
+export { powerLoad, powerMeter } from './power.js';
+export type { PowerMeter } from './power.js';
 export { levelDifficulty, itemSteps, dishSteps, DIFFICULTY_FACTORS } from './difficulty.js';
 export type { DifficultyReport, DifficultyFactor } from './difficulty.js';

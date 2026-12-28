@@ -37,6 +37,8 @@ const TOPS: Record<StationKind, number> = {
   [STATION.tap]: 0.55,
   [STATION.blender]: 0.55,
   [STATION.pizzaTable]: 0.58,
+  [STATION.generator]: 0.62,
+  [STATION.fuseBox]: 0.62,
 };
 
 /**
@@ -292,6 +294,38 @@ const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat
       b.matte.add(cyl(0.11, 0.08, 0.09, 10), '#FFFFFF', { pos: [x, 0.66, -0.33] });
       b.matte.add(sphere(0.085, 8, 5), color, { pos: [x, 0.7, -0.33], scale: [1, 0.55, 1] });
     }
+  },
+
+  [STATION.generator]: (b, t) => {
+    // A chunky yellow generator on a steel frame: a hooded body, a vented grille, an exhaust stack
+    // and a pull-cord. Scenery only (not tappable), so it reads as "the machine that makes power".
+    b.steel.add(rbox(0.96, 0.08, 0.96, 0.02), t.steelDark, { pos: [0, 0.06, 0] });
+    b.matte.add(rbox(0.88, 0.5, 0.84, 0.06), '#F2B92E', { pos: [0, 0.35, 0] });
+    b.matte.add(rbox(0.9, 0.06, 0.86, 0.03), '#C98A12', { pos: [0, 0.62, 0] });
+    for (const y of [0.22, 0.3, 0.38, 0.46]) b.matte.add(rbox(0.56, 0.03, 0.03, 0.01), '#2B2F38', { pos: [-0.08, y, 0.43] });
+    b.steel.add(cyl(0.07, 0.08, 0.5, 10), t.steel, { pos: [0.3, 0.95, -0.25] });
+    b.matte.add(cyl(0.085, 0.085, 0.04, 10), t.steelDark, { pos: [0.3, 1.21, -0.25] });
+    b.matte.add(cyl(0.07, 0.07, 0.03, 10), '#D8341C', { pos: [0.32, 0.5, 0.43], rot: [Math.PI / 2, 0, 0] });
+    b.lamp.add(sphere(0.03, 8, 6), '#7CFF8A', { pos: [0.32, 0.3, 0.435] });
+    rivets(b.steel, 0.58, 0.44, [-0.38, 0.38]);
+  },
+
+  [STATION.fuseBox]: (b, t) => {
+    // A cabinet carrying a grey breaker panel: a big red lever and a row of switches, so it is a
+    // clear target at the far end of the truck. The lever and the shape of the panel carry the
+    // meaning, not colour.
+    cabinet(b, t, TOPS[STATION.fuseBox]);
+    b.steel.add(rbox(0.7, 0.62, 0.12, 0.03), '#C9CFDA', { pos: [0, 1.0, -0.36] });
+    b.matte.add(rbox(0.6, 0.52, 0.04, 0.02), '#4A5163', { pos: [0, 1.0, -0.29] });
+    for (const x of [-0.2, -0.07, 0.06]) {
+      b.steel.add(rbox(0.07, 0.18, 0.04, 0.01), '#EEF1F6', { pos: [x, 1.12, -0.26] });
+    }
+    b.matte.add(rbox(0.1, 0.34, 0.06, 0.02), '#D8341C', { pos: [0.2, 0.98, -0.25], rot: [0.35, 0, 0] });
+    b.matte.add(cyl(0.07, 0.07, 0.05, 10), '#2B2F38', { pos: [0.2, 0.84, -0.26], rot: [Math.PI / 2, 0, 0] });
+    b.lamp.add(sphere(0.035, 8, 6), '#FF5A3C', { pos: [-0.2, 0.86, -0.25] });
+    b.lamp.add(sphere(0.035, 8, 6), '#FFB02E', { pos: [-0.08, 0.86, -0.25] });
+    // A zig-zag bolt plate on the front of the cabinet.
+    b.matte.add(rbox(0.1, 0.22, 0.02, 0.008), '#FFD23F', { pos: [0, 0.3, 0.46], rot: [0, 0, 0.35] });
   },
 
   [STATION.sauce]: (b, t) => {
