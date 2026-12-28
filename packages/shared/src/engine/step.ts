@@ -14,6 +14,7 @@ import { AWARDS } from '../content/awards.js';
 import { WAVE_WARNING_SEC, nextWaveArrival, waveWarningAt } from '../content/waves.js';
 import { isWellDone, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
+import { interactFuse, isPowerCut, updatePower } from './power.js';
 import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
 import type {
   Action,
@@ -52,6 +53,7 @@ export function step(state: GameState, commands: readonly Command[]): StepResult
   const level = getLevel(s.levelId);
   for (const command of commands) applyCommand(s, level, command, events);
   for (const chef of s.chefs) updateChef(s, level, chef, events);
+  updatePower(s, level, events);
   updateHeat(s, level, events);
   updateMachines(s, level, events);
   updateTickets(s, level, events);
@@ -291,6 +293,8 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
   if (def.kind === 'board') return interactBoard(s, chef, def, st, events);
   // The sink keeps the chef at work too: washing only advances while they stand there.
   if (def.kind === 'sink') return interactSink(s, chef, def, st, events);
+  // The fuse box keeps the chef at it until the reset is done.
+  if (def.kind === 'fuseBox') return interactFuse(s, getLevel(s.levelId), chef, events);
   // Machines can keep the chef at work too (attended ones).
   if (isMachineKind(def.kind)) return interactMachine(chef, def, st, events);
   interactOnce(s, chef, def, st, events);
@@ -353,6 +357,10 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       events.push({ type: 'trashed', chef: chef.id, burnt });
       return;
     }
+    case 'generator':
+    case 'fuseBox':
+      // The generator is scenery; the fuse box is handled by interactFuse. Listed so the switch stays exhaustive.
+      return;
     case 'board':
     case 'sink':
     case 'tap':
@@ -659,6 +667,8 @@ function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): voi
     const machine = MACHINES[def.kind];
     const st = s.stations[def.id];
     if (machine.attended || !st || st.thing || !st.inputs) continue;
+    // A brown-out stops the machine where it is; its progress is kept.
+    if (isPowerCut(s, level, def.kind)) continue;
     const ids = st.inputs.map((i) => i.id);
     const running = machine.recipes.find((r) => matchesInputs(ids, r));
     if (!running) continue;
@@ -753,6 +763,8 @@ function isPerfect(item: IngredientItem, cookTicks: number): boolean {
 function updateHeat(s: GameState, level: LevelDef, events: GameEvent[]): void {
   for (const def of level.stations) {
     if (!isHeat(def.kind)) continue;
+    // A brown-out pauses the clock: nothing cooks further, nothing burns, nothing is lost.
+    if (isPowerCut(s, level, def.kind)) continue;
     const st = s.stations[def.id];
     if (!st || !st.thing || st.thing.kind !== 'ingredient') continue;
     const cook = cookOf(getIngredient(st.thing.item.id));

@@ -72,7 +72,10 @@ export interface RecipeDef {
   value: number;
 }
 
-export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
+/** Power stations: the generator is the scenery that supplies power, the fuse box is where a blown fuse is reset. */
+export type PowerStationKind = 'generator' | 'fuseBox';
+
+export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
 export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves';
@@ -147,6 +150,22 @@ export interface WaveDef {
   count: number;
 }
 
+/**
+ * The generator of a level (switched on by this block being present, never by a level number).
+ * Heavy stations draw power while active; over `capacity` the fuse blows and every station that
+ * has a draw pauses (food is never lost or burnt) until a chef resets the fuse box.
+ */
+export interface PowerConfig {
+  /** Power units the generator supplies. `Infinity` means the fuse can never blow (a future Chill mode). */
+  capacity: number;
+  /** Units each station kind draws while it is active (cooking or working). Kinds not listed draw nothing. */
+  draws: Partial<Record<StationKind, number>>;
+  /** Seconds a chef must stay at the fuse box to reset it. */
+  resetSec: number;
+  /** The HUD meter warns when the load reaches this fraction of the capacity (presentation only). */
+  warnAt: number;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -184,6 +203,8 @@ export interface LevelDef {
    * Absent on every other level, which then draws exactly the random numbers it always did.
    */
   waves?: WaveDef[];
+  /** The generator and fuse. Absent on every level without power (the engine then does nothing extra). */
+  power?: PowerConfig;
   /** Systems that make this level harder than its layout alone (see TwistId). Data only. */
   twists?: TwistId[];
   /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */

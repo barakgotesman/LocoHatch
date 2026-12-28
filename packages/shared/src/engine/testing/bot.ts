@@ -80,6 +80,12 @@ export function botCommands(s: GameState): Command[] {
   const trash = stations('trash')[0]!;
   const held = chef.held;
 
+  // A blown fuse stops the machines: go and reset it before anything else.
+  if (s.power?.blown) {
+    const fuse = stations('fuseBox')[0];
+    if (fuse) return tap(fuse.id);
+  }
+
   // Clear burnt food off the heat first: it is useless and blocks the station.
   for (const def of HEAT_KINDS.flatMap((k) => stations(k))) {
     if (at(def)?.cook === 'burnt') return held ? tap(trash.id) : tap(def.id);
@@ -95,7 +101,12 @@ export function botCommands(s: GameState): Command[] {
     const prod = producerOf(id);
     if (!prod) return null;
     const machines = stations(prod.machine.kind);
-    if (machines.some((d) => at(d)?.id === id)) return null;
+    // A machine-made food that also needs heat (a pizza) is waiting on the machine to be moved to the
+    // oven, or is already baking: either way another one must not be started.
+    const raws = machines.find((d) => at(d)?.id === id);
+    if (raws) return heatKind(id) ? tap(raws.id) : null;
+    const hk = heatKind(id);
+    if (hk && stations(hk).some((d) => at(d)?.id === id)) return null;
     const mach =
       machines.find((d) => !s.stations[d.id]?.thing && inputsOf(d).length > 0 && isSubMultiset(inputsOf(d), prod.recipe.inputs)) ??
       machines.find((d) => !s.stations[d.id]?.thing && inputsOf(d).length === 0);
@@ -138,6 +149,13 @@ export function botCommands(s: GameState): Command[] {
     for (const id of missing) {
       const prod = producerOf(id);
       if (prod) {
+        // A pizza is plated from the oven once baked; other machine foods straight from the machine.
+        const hk = heatKind(id);
+        if (hk) {
+          const baked = stations(hk).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked');
+          if (baked) return tap(baked.id);
+          continue;
+        }
         const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id);
         if (ready) return tap(ready.id);
         continue;

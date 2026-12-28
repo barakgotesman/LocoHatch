@@ -18,6 +18,8 @@ const STATION_KINDS: readonly StationKind[] = [
   'tap',
   'blender',
   'pizzaTable',
+  'generator',
+  'fuseBox',
   'board',
   'plateRack',
   'hatch',

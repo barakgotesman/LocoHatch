@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { TICKS_PER_SEC } from '@loco/shared';
-import type { GameState, LevelDef, Ticket } from '@loco/shared';
+import { TICKS_PER_SEC, powerMeter } from '@loco/shared';
+import type { GameState, LevelDef, PowerMeter, Ticket } from '@loco/shared';
 
 /** A short-lived note over the kitchen: an order served, or a customer who gave up. */
 export type PopEvent =
@@ -20,6 +20,8 @@ export interface HudState {
   /** Whole seconds of countdown left, 0 when playing. */
   countdown: number;
   finished: boolean;
+  /** Power meter; null on levels without a generator. */
+  power: PowerMeter | null;
   paused: boolean;
   /** Short-lived served/lost pop-ups. */
   pops: Pop[];
@@ -43,6 +45,7 @@ const INITIAL = {
   rush: false,
   countdown: 0,
   finished: false,
+  power: null as PowerMeter | null,
   paused: false,
   pops: [] as Pop[],
   wavePulse: 0,
@@ -62,6 +65,7 @@ export const useHud = create<HudState>((set) => ({
       rush: remainingSec <= level.rushSec,
       countdown: Math.ceil(countdownMs / 1000),
       finished: state.phase === 'finished',
+      power: powerMeter(state, level),
     });
   },
   setPaused: (paused) => set({ paused }),
