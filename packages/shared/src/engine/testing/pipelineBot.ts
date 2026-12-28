@@ -30,9 +30,11 @@ export const PIPELINE = {
   /** How many open tickets (oldest first) the bot prepares food for at once. */
   lookahead: 3,
   /** How many open tickets (oldest first) it may START heat items for ahead of time. */
-  heatAhead: 1,
+  heatAhead: 3,
+  /** How many open tickets (oldest first) it may start machine chains (pizza, shakes, lemonade) for ahead of time. */
+  chainAhead: 1,
   /** A plate is fetched when every missing item will be ready within this many seconds. */
-  assembleWithinSec: 3.5,
+  assembleWithinSec: 5,
   /** Rough chef time (ticks) of one hop: walk to a station and tap it. Used only to judge burn risk. */
   hopTicks: 30,
   /** A heat item is only started when the chef should be back to pull it this many ticks before it burns. */
@@ -494,6 +496,17 @@ function cookTicks(id: string): number {
 }
 
 /**
+ * Chef time of just the next tap on a chef-work item (a chop, one machine load, the attended work),
+ * which is what an action commits the chef to before the next decision.
+ * @param loc - a `chef` status
+ * @returns ticks
+ */
+function stepCost(loc: Extract<Loc, { kind: 'chef' }>): number {
+  const hop = hopNow;
+  return Math.min(loc.cost ?? 2 * hop, 2 * hop + 50);
+}
+
+/**
  * Ticks until a wanted heat item is done: its remaining cook time when it is on the heat, its
  * whole cook time when it has not been started, 0 for everything else.
  * @param need - a wanted item
@@ -809,7 +822,7 @@ export function pipelinedCommands(s: GameState): Command[] {
     const out: Array<{ plan: TicketPlan; cmd: Command[]; cost: number }> = [];
     let backlog = 0;
     for (const p of plans) {
-      if (p.index < PIPELINE.heatAhead && (!force || p.index === 0)) {
+      if (p.index < Math.max(PIPELINE.heatAhead, PIPELINE.chainAhead) && (!force || p.index === 0)) {
         const own = PIPELINE.backlogFactor * backlog + ticksToFirstPull(c, p);
         // The slowest food starts first, so the dish's heat items come off together.
         const starts = p.needs
@@ -819,6 +832,8 @@ export function pipelinedCommands(s: GameState): Command[] {
           if (n.loc.kind !== 'none' || !n.loc.start) continue;
           // Machine chains (pizza, shakes) are no burn risk at the start; plain heat items are.
           const cook = producerOf(n.id) ? undefined : cookOf(getIngredient(n.id));
+          // Plain heat items and machine chains are limited to the first few tickets, each by its own count.
+          if (p.index >= (cook ? PIPELINE.heatAhead : PIPELINE.chainAhead)) continue;
           if (cook) {
             // A quick item waits until the slowest other heat item of the dish is close to done, so it
             // does not sit burning while the chef is busy elsewhere.
@@ -834,10 +849,11 @@ export function pipelinedCommands(s: GameState): Command[] {
             // And not while other food of this dish is already close to burning.
             if (!force && (slackOf.get(p) ?? Infinity) < 2 * hopNow + PIPELINE.burnMarginTicks) continue;
           }
-          out.push({ plan: p, cmd: n.loc.start, cost: cook ? 2 * hopNow : startCost(n.id, true) });
+          out.push({ plan: p, cmd: n.loc.start, cost: 2 * hopNow + chopTicks(n.id) + (cook ? 0 : 50) });
         }
       }
-      backlog += ticketCost(p, true);
+      // A ticket is not out of the way until its food is done as well as the chef work, so the wait counts too.
+      backlog += Math.max(ticketCost(p, true), Math.max(0, ...p.needs.map(heatEtaOf)) + 2 * hopNow);
     }
     return out;
   };
@@ -848,10 +864,10 @@ export function pipelinedCommands(s: GameState): Command[] {
   for (const b of buildables.filter((p) => p.index === 0)) cands.push({ plan: b, cmd: assembleCmd(b), cost: assembleTicks(c, b) });
   for (const p of plans.slice(0, PIPELINE.lookahead)) {
     for (const n of p.needs) {
-      if (n.loc.kind === 'chef' && n.loc.tap) cands.push({ plan: p, cmd: n.loc.tap, cost: n.loc.cost ?? 2 * hopNow });
+      if (n.loc.kind === 'chef' && n.loc.tap) cands.push({ plan: p, cmd: n.loc.tap, cost: stepCost(n.loc) });
     }
     for (const n of p.needs) {
-      if (n.loc.kind === 'none' && !n.loc.longTimer && n.loc.start) cands.push({ plan: p, cmd: n.loc.start, cost: startCost(n.id, false) + hopNow });
+      if (n.loc.kind === 'none' && !n.loc.longTimer && n.loc.start) cands.push({ plan: p, cmd: n.loc.start, cost: 2 * hopNow + chopTicks(n.id) });
     }
   }
   const pick = cands.find((cand) => cand.cmd.length > 0 && affordable(cand.plan, cand.cost));
