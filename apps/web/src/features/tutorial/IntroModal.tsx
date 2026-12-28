@@ -16,6 +16,8 @@ import { useReducedMotion } from './useReducedMotion';
  * @returns what to render
  */
 function elementSpec(e: IntroElement): PictureSpec {
+  // A twist without a station of its own (the moving truck) is shown by the counters it slides along.
+  if (e.kind === 'twist') return { kind: 'station', station: 'counter', on: null };
   if (e.kind === 'station') return { kind: 'station', station: e.id as StationKind, on: null };
   if (e.kind === 'recipe') return { kind: 'load', load: plated(getRecipe(e.id).items) };
   return { kind: 'load', load: food(e.id) };

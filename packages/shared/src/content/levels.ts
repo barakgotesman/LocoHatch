@@ -1,4 +1,5 @@
 import { LEVEL_16 } from './campaign/level16.js';
+import { LEVEL_20 } from './campaign/level20.js';
 import { LEVEL_9 } from './campaign/level09.js';
 import { LEVEL_10 } from './campaign/level10.js';
 import { LEVEL_11 } from './campaign/level11.js';
@@ -334,6 +335,7 @@ export const LEVEL_LIST: readonly LevelDef[] = [
   LEVEL_14,
   LEVEL_15,
   LEVEL_16,
+  LEVEL_20,
 ];
 
 export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));
