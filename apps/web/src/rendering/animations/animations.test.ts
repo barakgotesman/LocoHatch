@@ -155,7 +155,9 @@ describe('cues from state changes', () => {
     const base = createGame('1', 1);
     const plate: Thing = { kind: 'plate', items: [{ id: 'bun', cook: 'raw', perfect: false, chopped: false }] };
     const ticket = { id: 1, recipeId: 'burger', patienceTicks: 100, remainingTicks: 50 };
-    const chef = { ...base.chefs[0]!, pos: { x: 3, y: 1 }, held: plate };
+    // Stand under the second hatch tile, wherever the level's width puts it (the layout is data).
+    const hatch1 = level.stations.find((s) => s.id === 'hatch-1')!;
+    const chef = { ...base.chefs[0]!, pos: { x: hatch1.pos.x, y: 1 }, held: plate };
     const prev: GameState = { ...base, chefs: [chef], tickets: [ticket] };
     const served: GameState = {
       ...prev,
