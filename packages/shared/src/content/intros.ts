@@ -273,4 +273,35 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'board', item: 'pepperoniSlices', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // A pita warms on the toaster like a toasted bun: do not leave it, it burns soon after.
+    id: 'pita',
+    teaches: [{ kind: 'ingredient', id: 'pita' }],
+    steps: [
+      { station: 'crate', item: 'pita', action: 'tap' },
+      { station: 'toaster', holding: 'pita', action: 'tap' },
+      { station: 'toaster', item: 'pita', action: 'wait' },
+      { station: 'toaster', item: 'pita', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Hummus is a dispenser like sauce: tap it with a plate in hand and it lands on the plate.
+    id: 'hummus',
+    teaches: [{ kind: 'ingredient', id: 'hummus' }],
+    steps: [
+      { station: 'sauce', item: 'hummus', action: 'tap' },
+      { station: 'counter', item: 'plate', holding: 'hummus', action: 'tap' },
+    ],
+  },
+  {
+    // Falafel fry in the fryer, like fries, and plate straight from it.
+    id: 'falafel',
+    teaches: [{ kind: 'ingredient', id: 'falafel' }],
+    steps: [
+      { station: 'crate', item: 'falafel', action: 'tap' },
+      { station: 'fryer', holding: 'falafel', action: 'tap' },
+      { station: 'fryer', item: 'falafel', action: 'wait' },
+      { station: 'fryer', item: 'falafel', holding: 'plate', action: 'tap' },
+    ],
+  },
 ];

@@ -222,6 +222,34 @@ const MORE_ART: Record<string, ReactNode> = {
       <path d="M7 7.5h3" stroke="#b0805a" strokeWidth="1.6" />
     </g>
   ),
+  // The pita family: a half-moon pocket, a bowl with a swirl, a cluster of balls.
+  pita: (
+    <g {...S}>
+      <path d="M3.5 22c0-9 5.5-15 12.5-15s12.5 6 12.5 15Z" fill="#e9c98a" />
+      <path d="M8 21c.5-5 3.5-9 8-9s7.5 4 8 9" fill="#f7e6bd" stroke="#b98a3e" strokeWidth="1.5" />
+      <path d="M3.5 22h25" stroke={INK} />
+    </g>
+  ),
+  hummus: (
+    <g {...S}>
+      <path d="M4 15h24c0 7-5 12-12 12S4 22 4 15Z" fill="#fff8ea" />
+      <ellipse cx="16" cy="15" rx="12" ry="4" fill="#ebd3a0" />
+      <ellipse cx="16" cy="15" rx="6" ry="1.8" fill="#d2b070" stroke="none" />
+      <path d="M8.5 14.5c3 1.6 12 1.6 15 0" fill="none" stroke="#c8441e" strokeWidth="1.8" />
+    </g>
+  ),
+  falafel: (
+    <g {...S}>
+      <circle cx="10.5" cy="19" r="6.2" fill="#8a5a2a" />
+      <circle cx="22" cy="19.5" r="6.2" fill="#8a5a2a" />
+      <circle cx="16" cy="11.5" r="6.2" fill="#8a5a2a" />
+      <g fill="#5e9e34" stroke="none">
+        <circle cx="14" cy="9.8" r="1.1" />
+        <circle cx="8.5" cy="17.5" r="1.1" />
+        <circle cx="24" cy="18" r="1.1" />
+      </g>
+    </g>
+  ),
   strawberryShake: shake('#ff8aa3'),
   chocolateShake: shake('#8b5a3b'),
   dough: (

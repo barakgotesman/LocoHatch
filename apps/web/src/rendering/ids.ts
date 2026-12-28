@@ -77,6 +77,9 @@ export const INGREDIENT = {
   pepperoniSlices: 'pepperoniSlices',
   veggieSlices: 'veggieSlices',
   hawaiianSlices: 'hawaiianSlices',
+  pita: 'pita',
+  hummus: 'hummus',
+  falafel: 'falafel',
 } as const;
 
 export type IngredientId = (typeof INGREDIENT)[keyof typeof INGREDIENT];
