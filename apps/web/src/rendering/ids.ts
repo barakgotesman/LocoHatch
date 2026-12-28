@@ -87,6 +87,7 @@ export const INGREDIENT = {
   eggplant: 'eggplant',
   egg: 'egg',
   tahini: 'tahini',
+  fish: 'fish',
 } as const;
 
 export type IngredientId = (typeof INGREDIENT)[keyof typeof INGREDIENT];

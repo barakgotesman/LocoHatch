@@ -1,4 +1,5 @@
 import { PITA_INGREDIENTS } from './campaign/pitaFamily.js';
+import { FISH_INGREDIENTS } from './campaign/fish.js';
 import { SABICH_INGREDIENTS } from './campaign/sabich.js';
 import type { CookDef, IngredientDef, ProcessStep } from './types.js';
 
@@ -75,6 +76,7 @@ export const INGREDIENTS: Record<string, IngredientDef> = {
   // White City: the pita family (content/campaign/pitaFamily.ts).
   ...PITA_INGREDIENTS,
   ...SABICH_INGREDIENTS,
+  ...FISH_INGREDIENTS,
 };
 
 /**

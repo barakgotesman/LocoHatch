@@ -1,4 +1,5 @@
 import { PITA_RECIPES } from './campaign/pitaFamily.js';
+import { FISH_RECIPES } from './campaign/fish.js';
 import { SABICH_RECIPES } from './campaign/sabich.js';
 import type { RecipeDef } from './types.js';
 
@@ -38,6 +39,7 @@ export const RECIPES: Record<string, RecipeDef> = {
   // White City: pita dishes (content/campaign/pitaFamily.ts).
   ...PITA_RECIPES,
   ...SABICH_RECIPES,
+  ...FISH_RECIPES,
 };
 
 /**

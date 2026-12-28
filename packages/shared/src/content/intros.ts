@@ -370,4 +370,15 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'counter', item: 'plate', holding: 'tahini', action: 'tap' },
     ],
   },
+  {
+    // Fish fry in the fryer like fries but burn sooner: with two fryers going, watch both clocks.
+    id: 'fish',
+    teaches: [{ kind: 'ingredient', id: 'fish' }],
+    steps: [
+      { station: 'crate', item: 'fish', action: 'tap' },
+      { station: 'fryer', holding: 'fish', action: 'tap' },
+      { station: 'fryer', item: 'fish', action: 'wait' },
+      { station: 'fryer', item: 'fish', holding: 'plate', action: 'tap' },
+    ],
+  },
 ];
