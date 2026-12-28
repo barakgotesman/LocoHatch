@@ -156,18 +156,6 @@ export const foodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roug
 addFoodSurface(foodMat);
 
 /**
- * Food pulled inside its golden window glows gold. A second material (instead of per-item
- * uniforms) keeps every food item to exactly one draw call.
- */
-export const foodPerfectMat = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.9,
-  emissive: new THREE.Color('#FFC857'),
-  emissiveIntensity: 0.35,
-});
-addFoodSurface(foodPerfectMat);
-
-/**
  * Lights and glowing surfaces (grill heat, fryer oil). Basic material so it reads as a light
  * source under any lighting; instance colors tint it per station.
  */
