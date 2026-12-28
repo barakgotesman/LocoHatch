@@ -273,4 +273,18 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'board', item: 'pepperoniSlices', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // Power: too many hot machines at once blow the fuse and everything stops; the fuse box resets it.
+    id: 'power',
+    teaches: [
+      { kind: 'station', id: 'generator' },
+      { kind: 'station', id: 'fuseBox' },
+    ],
+    steps: [
+      { station: 'oven', holding: 'pepperoniPizza', action: 'tap' },
+      { station: 'fryer', holding: 'fries', action: 'tap' },
+      { station: 'fuseBox', action: 'tap' },
+      { station: 'oven', item: 'pepperoniPizza', action: 'wait' },
+    ],
+  },
 ];

@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRecipe } from '@loco/shared';
 import type { Ticket } from '@loco/shared';
 import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
 import { useHud } from './hudStore';
 import type { Pop } from './hudStore';
+import { powerFeedback } from '../../services/feedback';
 
 /** Fraction of patience left under which a ticket counts as urgent. Presentation threshold only. */
 const URGENT_FRAC = 0.25;
@@ -202,6 +203,56 @@ function Countdown({ value }: { value: number }) {
 }
 
 /**
+ * The power meter, only on levels with a generator: a bolt and one cell per power unit. Status is
+ * never colour alone: the load is the NUMBER of filled cells, a warning adds a pulsing alert mark
+ * and a rising tone, and a blown fuse swaps the bolt for a crossed-out one with hazard stripes.
+ */
+function PowerMeterBar() {
+  const power = useHud((s) => s.power);
+  const ref = useRef<HTMLDivElement>(null);
+  const warning = Boolean(power?.warning);
+  const blown = Boolean(power?.blown);
+
+  useEffect(() => {
+    if (warning) powerFeedback('warn');
+  }, [warning]);
+
+  useMotion(
+    ref,
+    (gsap) => {
+      if (warning || blown) gsap.to(ref.current, { scale: 1.08, duration: 0.3, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    },
+    [warning, blown],
+    { late: true },
+  );
+
+  if (!power || !Number.isFinite(power.capacity)) return null;
+  const cells = Array.from({ length: power.capacity }, (_, i) => i);
+  const label = blown ? 'Power out, reset the fuse box' : warning ? 'Power nearly full' : `Power ${power.load} of ${power.capacity}`;
+  return (
+    <div ref={ref} role="status" aria-label={label} className="flex h-11 items-center gap-1.5 rounded-full bg-navy px-3 text-stucco">
+      <Icon name={blown ? 'lost' : 'bolt'} className="size-6 shrink-0" />
+      <div className="flex gap-1">
+        {cells.map((i) => (
+          <span
+            key={i}
+            className="h-4 w-2.5 rounded-[2px] border-2 border-stucco"
+            style={{
+              background: blown
+                ? 'repeating-linear-gradient(135deg, var(--color-red) 0 3px, var(--color-navy) 3px 6px)'
+                : i < power.load
+                  ? 'var(--color-stucco)'
+                  : 'transparent',
+            }}
+          />
+        ))}
+      </div>
+      {(warning || blown) && <Icon name="alert" className="size-5 shrink-0 text-gold" />}
+    </div>
+  );
+}
+
+/**
  * Combo, score and clock. Each re-animates when its value changes.
  * @param props.onPause - opens the pause menu
  */
@@ -248,6 +299,7 @@ function Corners({ onPause }: { onPause: () => void }) {
             x{multiplier}
           </span>
         </Pill>
+        <PowerMeterBar />
         {/* A plain number: stars are shown only on the results screen. */}
         <Pill label={`Score ${score}`} className="!h-14 !text-[2.25rem]">
           <span ref={scoreRef} className="inline-block min-w-[2ch] text-center">

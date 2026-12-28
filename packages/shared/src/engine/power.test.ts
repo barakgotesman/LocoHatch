@@ -51,7 +51,7 @@ const POWER_LEVEL: LevelDef = registerTestLevel({
   id: 'test-power',
   power: { capacity: 4, draws: { fryer: 2, oven: 3, blender: 2 }, resetSec: 1.5, warnAt: 0.75 },
 });
-const CHILL_LEVEL: LevelDef = registerTestLevel({
+registerTestLevel({
   ...BASE,
   id: 'test-power-chill',
   power: { capacity: Infinity, draws: { fryer: 2, oven: 3, blender: 2 }, resetSec: 1.5, warnAt: 0.75 },
@@ -235,5 +235,15 @@ describe('determinism and untouched levels', () => {
       expect(r.events.filter((e) => e.type.startsWith('power'))).toEqual([]);
       expect(Object.hasOwn(r.state, 'power'), level.id).toBe(false);
     }
+  });
+});
+
+describe('level 15 power budget', () => {
+  it('lets two ovens run together but not an oven, a fryer and a blender', () => {
+    const level = LEVEL_LIST.find((l) => l.id === '15')!;
+    const p = level.power!;
+    expect(p.capacity).toBeGreaterThanOrEqual(2 * p.draws.oven!);
+    expect(p.draws.oven! + p.draws.fryer! + p.draws.blender!).toBeGreaterThan(p.capacity);
+    expect(level.twists).toContain('power');
   });
 });

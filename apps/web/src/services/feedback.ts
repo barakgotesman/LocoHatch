@@ -2,6 +2,7 @@ import type { GameEvent } from '@loco/shared';
 import { ensureAudio, getGraph, installAudioLifecycle, onUnlock, rampTo } from './audio/context';
 import type { SfxId } from './audio/manifest';
 import { applyMusicVolume, setMusicCombo, playStinger } from './audio/music';
+import { playNotes } from './audio/fallback';
 import { playSfx, preloadSfx, startLoop, stopLoop } from './audio/sfx';
 import { playTruckArrival } from './audio/truck';
 import { busGain, masterGain, setBusVolume, setMasterVolume as storeMasterVolume } from './audio/volume';
@@ -148,6 +149,24 @@ export function countdownFeedback(secondsLeft: number): void {
 }
 
 /**
+ * Power sounds, synthesized (no files): a rising two-note warning as the load nears the limit, a
+ * falling thud when the fuse blows and a bright rise when it is reset.
+ * @param kind - which sound
+ */
+export function powerFeedback(kind: 'warn' | 'blown' | 'reset'): void {
+  const g = getGraph();
+  if (!soundOn || !g) return;
+  if (kind === 'warn') playNotes([[520, 0.12, 'triangle', 0.12], [780, 0.2, 'triangle', 0.12, undefined, 0.12]], g.sfx);
+  else if (kind === 'blown') {
+    playNotes([[300, 0.5, 'sawtooth', 0.14, 70]], g.sfx);
+    haptic([40, 30, 40]);
+  } else {
+    playNotes([[400, 0.12, 'square', 0.07], [600, 0.12, 'square', 0.07, undefined, 0.1], [900, 0.25, 'triangle', 0.12, undefined, 0.2]], g.sfx);
+    haptic(15);
+  }
+}
+
+/**
  * Sound and haptics for an engine event. Display only: it reads event facts, never game rules.
  * @param event - what happened
  */
@@ -234,6 +253,12 @@ export function eventFeedback(event: GameEvent): void {
       return;
     case 'dashed':
       sfx('dash');
+      return;
+    case 'powerBlown':
+      powerFeedback('blown');
+      return;
+    case 'powerReset':
+      powerFeedback('reset');
       return;
   }
 }
