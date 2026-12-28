@@ -16,7 +16,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 | `room:drive` | `{ at, levelId | null }` | Host only, lobby only. Drives the party's truck on the map. `at` is a road position in pad units (0 = first level's pad; fractions lie between pads); with a `levelId` the server uses that pad's exact position. `unknownLevel` for a bad id or a position past the last level. |
 | `room:suggest` | `{ levelId | null }` | Guests only (`notGuest` for the host), lobby only. Suggests a level to the host; null withdraws. One suggestion per player. |
 | `room:close` | `{}` | Host only. Ends the party for everyone. |
-| `room:leave` | `{}` | |
+| `room:leave` | `{}` | A guest leaves. From the host it is the same as `room:close`: the party ends for everyone and the game stops. |
 | `game:intent` | tapStation / tapFloor / clearQueue / dash | The chef index is filled in by the server. |
 | `game:emote` | `{ emote }` | |
 
@@ -45,7 +45,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 - Phases are `lobby` and `playing`. A room is created in `lobby`; the host's `room:start` moves it to `playing`; when the level ends the server returns it to `lobby` (ready flags and preview cleared), so the same room plays again without being recreated.
 - The client keeps the party across screens; a reconnect re-sends `room:join` with the same token, which reclaims the seat for 30 s.
-- Host: if the host leaves, the next connected player becomes host. If the host's phone is offline for 10 s the role moves to a connected player; the old host returns as a guest. A host who leaves mid-game hands over at once.
+- Host: a host who leaves on purpose closes the party for everyone (one exit, same as close). If the host's phone merely drops offline for 10 s the role moves to a connected player and the old host returns as a guest.
 - Joining a room that is playing fails with `alreadyPlaying`. A full room fails with `roomFull`.
 - Seats whose reconnect window ran out during a game are freed when the game ends. A room with nobody connected is deleted after the 30 s window.
 

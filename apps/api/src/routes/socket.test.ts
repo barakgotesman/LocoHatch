@@ -192,7 +192,7 @@ describe('co-op over real sockets', () => {
     }
   });
 
-  it('a mistyped code leaves the phone in its room; a host leaving promotes the guest', async () => {
+  it('a mistyped code leaves the phone in its room; a host leaving closes the party for everyone', async () => {
     const a = await phone();
     const b = await phone();
     const created = next(a, 'room:joined');
@@ -206,10 +206,10 @@ describe('co-op over real sockets', () => {
     b.emit('room:join', { code: code === 'ZZZZ' ? 'YYYY' : 'ZZZZ', color: 'blue', token: 'token-bbbb' });
     expect(await wrong).toEqual({ code: 'roomNotFound' });
 
-    // Still subscribed: the host leaving reaches b, with its new seat.
-    const reseated = next(b, 'room:joined', (j) => j.seat === 0);
+    // Still subscribed: the host leaving is the same as closing, and reaches b as a closed room.
+    const closed = next(b, 'room:closed');
     a.emit('room:leave', {});
-    expect(await reseated).toEqual({ code, seat: 0 });
+    expect(await closed).toEqual({ reason: 'host' });
   });
 
   it('host drives the truck for everyone, guests suggest, a late joiner sees both, and a start clears suggestions', async () => {

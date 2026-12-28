@@ -263,6 +263,15 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     });
 
     on('room:leave', () => {
+      // A host has no "leave": walking out is the same as closing, so the party ends for everybody
+      // and the game stops, rather than quietly handing the party to someone else.
+      const mine = rooms.find(socket.id);
+      if (mine && mine.player.seat === mine.room.hostSeat) {
+        const members = mine.room.players.flatMap((p) => (p.socketId ? [p.socketId] : []));
+        const closed = rooms.close(socket.id);
+        if (closed.ok) announceClosed(closed.room.code, 'host', members);
+        return;
+      }
       const old = rooms.find(socket.id)?.room;
       if (old) void socket.leave(old.code);
       toldSeat.delete(socket.id);

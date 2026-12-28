@@ -237,8 +237,8 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
               )}
 
               <div data-rise className="flex items-center gap-3">
-                <ConfirmButton label="Leave" armedLabel="Sure?" glyph="leave" onConfirm={leaveParty} />
-                {isHost && <ConfirmButton label="Close" armedLabel="Close for all?" glyph="close" onConfirm={closeParty} />}
+                {/* One exit each: a host's way out ends the party for everyone (and stops the game), a guest simply leaves. */}
+                {isHost ? <ConfirmButton label="Close" armedLabel="Close for all?" glyph="close" onConfirm={closeParty} /> : <ConfirmButton label="Leave" armedLabel="Sure?" glyph="leave" onConfirm={leaveParty} />}
               </div>
               {full && !playing && <span className="sr-only">Party is full</span>}
             </>
