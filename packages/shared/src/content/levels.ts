@@ -1,4 +1,5 @@
 import { LEVEL_9 } from './campaign/level09.js';
+import { LEVEL_10 } from './campaign/level10.js';
 import type { LevelDef, StationDef } from './types.js';
 
 /** Build a run of hatch tiles; a wide hatch is easier to tap on a phone. */
@@ -318,6 +319,7 @@ export const LEVEL_LIST: readonly LevelDef[] = [
   LEVEL_5,
   LEVEL_6,
   LEVEL_9,
+  LEVEL_10,
 ];
 
 export const LEVELS: Record<string, LevelDef> = Object.fromEntries(LEVEL_LIST.map((l) => [l.id, l]));

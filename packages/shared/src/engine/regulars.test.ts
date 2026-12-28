@@ -125,9 +125,9 @@ function served(events: GameEvent[]): Extract<GameEvent, { type: 'served' }> {
 }
 
 describe('regulars off (the default)', () => {
-  it('no real level enables the feature, and the validator accepts all of them', () => {
+  it('only levels that declare the regulars twist enable the feature, and the validator accepts all of them', () => {
     for (const level of LEVEL_LIST) {
-      expect(level.regulars).toBeUndefined();
+      expect(level.regulars !== undefined).toBe((level.twists ?? []).includes('regulars'));
       expect(validateRegularsConfig(level)).toEqual([]);
     }
   });
