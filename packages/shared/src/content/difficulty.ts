@@ -46,6 +46,8 @@ export const DIFFICULTY = {
     dirtyPlates: 7,
     waves: 10,
     combos: 5,
+    // Floor obstacles that close a lane for a moment: more routing to read, not a new dish.
+    movers: 4,
   } satisfies Record<TwistId, number>,
 } as const;
 

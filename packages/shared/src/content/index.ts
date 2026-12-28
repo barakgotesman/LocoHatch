@@ -17,3 +17,4 @@ export * from './districts.js';
 export * from './version.js';
 export * from './sink.js';
 export * from './waves.js';
+export * from './movers.js';

@@ -25,6 +25,7 @@ const STATION_KINDS: readonly StationKind[] = [
   'hatch',
   'trash',
   'extinguisher',
+  'cart',
 ];
 
 /**
