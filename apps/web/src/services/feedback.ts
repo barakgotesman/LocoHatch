@@ -281,6 +281,28 @@ export function eventFeedback(event: GameEvent): void {
       haptic([15, 40, 15]);
       return;
     }
+    case 'turnIncoming': {
+      // A low two-note rumble before the truck turns. Synthesized: it is a one-off cue.
+      const g = getGraph();
+      if (g && soundOn) {
+        playNotes(
+          [
+            [196, 0.22, 'sawtooth', 0.08, 165],
+            [196, 0.22, 'sawtooth', 0.08, 165, 0.3],
+          ],
+          g.sfx,
+        );
+      }
+      haptic([20, 50, 20]);
+      return;
+    }
+    case 'truckTurned': {
+      // A soft thud as things slide; silent when nothing moved.
+      const g = getGraph();
+      if (g && soundOn && event.slid > 0) playNotes([[130, 0.25, 'triangle', 0.14, 70]], g.sfx);
+      if (event.slid > 0) haptic(25);
+      return;
+    }
     case 'ticketExpired':
       sfx('ticket_expired');
       // A walk-out ends the streak, so the combo layer drops out with it.

@@ -6,6 +6,7 @@ export { smokeLevel, isOnFire } from './fire.js';
 export { plateTotal, defaultPlateSupply } from './plates.js';
 export { starsFor, gapToNextStar, computeAwards } from './results.js';
 export { findPath, isWalkable } from './grid.js';
+export { truckTurnTicks, nextTruckTurn } from './truck.js';
 export { powerLoad, powerMeter } from './power.js';
 export type { PowerMeter } from './power.js';
 export { levelDifficulty, itemSteps, dishSteps, DIFFICULTY_FACTORS } from './difficulty.js';

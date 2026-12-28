@@ -40,6 +40,8 @@ function elementsOf(levelId: string): IntroElement[] {
   for (const r of level.recipes) add({ kind: 'recipe', id: r });
   for (const r of level.recipes) for (const i of getRecipe(r).items) add({ kind: 'ingredient', id: i });
   for (const s of level.stations) add({ kind: 'station', id: s.kind });
+  // Twists that have no station to point at get their own element (only the moving truck so far).
+  if (level.truck) add({ kind: 'twist', id: 'movingTruck' });
   return out;
 }
 

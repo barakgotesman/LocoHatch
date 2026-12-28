@@ -53,12 +53,25 @@ const DOUBLE_TAP_MS = 320;
  */
 function CameraRig({ level }: { level: LevelDef }) {
   const { camera, size } = useThree();
+  const reduced = usePrefersReducedMotion();
+  const base = useRef<THREE.Vector3 | null>(null);
   useEffect(() => {
     const pose = fitCamera(level.cols, level.rows, size.width / size.height);
     camera.position.set(...pose.position);
     camera.lookAt(...pose.target);
     camera.updateProjectionMatrix();
+    base.current = camera.position.clone();
   }, [camera, size, level]);
+  // The truck telegraph: the whole view leans a little towards the coming turn and rocks, so the
+  // warning is felt as well as heard. Skipped under reduced motion (the HUD cue carries it alone).
+  useFrame(({ clock }) => {
+    const b = base.current;
+    const dir = useHud.getState().truckLean;
+    if (!b || (!dir && camera.position.x === b.x && camera.position.z === b.z) || reduced) return;
+    const lean = dir ? 0.35 + Math.sin(clock.elapsedTime * 7) * 0.12 : 0;
+    camera.position.x = b.x + (dir === 'right' ? lean : dir === 'left' ? -lean : 0);
+    camera.position.z = b.z + (dir === 'down' ? lean : dir === 'up' ? -lean : 0);
+  });
   return null;
 }
 

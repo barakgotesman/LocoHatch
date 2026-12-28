@@ -1,7 +1,10 @@
 import type { StationKind } from './types.js';
 
-/** Something a level can introduce: a dish on the menu, an ingredient, or a kind of station. */
-export type IntroElementKind = 'recipe' | 'ingredient' | 'station';
+/**
+ * Something a level can introduce: a dish on the menu, an ingredient, a kind of station, or a
+ * twist system that has no station of its own (only `movingTruck` so far).
+ */
+export type IntroElementKind = 'recipe' | 'ingredient' | 'station' | 'twist';
 
 export interface IntroElement {
   kind: IntroElementKind;
@@ -306,6 +309,16 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'extinguisher', action: 'tap' },
       { station: 'grill', item: 'burnt', action: 'tap' },
       { station: 'trash', holding: 'burnt', action: 'tap' },
+    ],
+  },
+  {
+    // The moving truck: a dish left on a counter slides when the truck turns, so look where it went.
+    id: 'movingTruck',
+    teaches: [{ kind: 'twist', id: 'movingTruck' }],
+    steps: [
+      { station: 'counter', holding: 'dish', action: 'tap' },
+      { station: 'counter', item: 'dish', action: 'wait' },
+      { station: 'counter', item: 'dish', action: 'tap' },
     ],
   },
   {

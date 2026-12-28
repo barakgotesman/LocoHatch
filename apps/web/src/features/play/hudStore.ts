@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { TICKS_PER_SEC, powerMeter } from '@loco/shared';
-import type { GameState, LevelDef, PowerMeter, Ticket } from '@loco/shared';
+import type { GameState, LevelDef, PowerMeter, Ticket, TruckDir } from '@loco/shared';
 
 /** A short-lived note over the kitchen: an order served, or a customer who gave up. */
 export type PopEvent =
@@ -27,10 +27,13 @@ export interface HudState {
   pops: Pop[];
   /** Counts wave warnings; the rail pulses whenever it changes. Presentation only. */
   wavePulse: number;
+  /** The way the truck is about to turn (telegraph), or null. Presentation only. */
+  truckLean: TruckDir | null;
   sync: (state: GameState, level: LevelDef, countdownMs: number) => void;
   setPaused: (paused: boolean) => void;
   addPop: (pop: PopEvent) => void;
   pulseWave: () => void;
+  setTruckLean: (dir: TruckDir | null) => void;
   reset: () => void;
 }
 
@@ -49,6 +52,7 @@ const INITIAL = {
   paused: false,
   pops: [] as Pop[],
   wavePulse: 0,
+  truckLean: null as TruckDir | null,
 };
 
 /** Snapshot of the game for the HUD. The renderer and engine never read from here. */
@@ -75,5 +79,6 @@ export const useHud = create<HudState>((set) => ({
     setTimeout(() => set((s) => ({ pops: s.pops.filter((p) => p.id !== id) })), 1100);
   },
   pulseWave: () => set((s) => ({ wavePulse: s.wavePulse + 1 })),
+  setTruckLean: (truckLean) => set({ truckLean }),
   reset: () => set({ ...INITIAL }),
 }));
