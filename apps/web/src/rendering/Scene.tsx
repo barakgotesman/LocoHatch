@@ -27,6 +27,7 @@ import { StationModels, stationTop } from './models/stations';
 import { TruckDressing } from './models/truck';
 import { usePrefersReducedMotion } from './motion';
 import { QUALITY, deviceQuality } from './quality';
+import { READ_SCALE } from './sizes';
 import { ChopBar, CookBar, IngredientMesh, WorkBar } from './Things';
 
 const HOLD_MS = 450;
@@ -142,7 +143,7 @@ function Station({ def, host, onTap }: { def: StationDef; host: GameHost; onTap:
           onTap(def);
         }}
       />
-      <group position={[0, height + 0.03, 0]} raycast={() => null}>
+      <group position={[0, height + 0.03, 0]} scale={READ_SCALE.stationItem} raycast={() => null}>
         {st?.thing && <StationItem host={host} def={def} thing={st.thing} />}
       </group>
       {isHeatStation(def.kind) && st?.thing?.kind === THING.ingredient && (
@@ -207,15 +208,18 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
   if (!chef) return null;
   return (
     <group ref={group}>
-      {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
-      <group ref={body} raycast={() => null}>
-        <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
-      </group>
-      {chef.held && (
-        <group ref={carry} position={[0, 1.6, 0]} raycast={() => null}>
-          <HeldItem host={host} chefId={id} thing={chef.held} />
+      {/* Slightly oversized so the chef reads on a phone (READ_SCALE). */}
+      <group scale={READ_SCALE.chef}>
+        {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
+        <group ref={body} raycast={() => null}>
+          <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
         </group>
-      )}
+        {chef.held && (
+          <group ref={carry} position={[0, 1.6, 0]} scale={READ_SCALE.held} raycast={() => null}>
+            <HeldItem host={host} chefId={id} thing={chef.held} />
+          </group>
+        )}
+      </group>
       {/* In co-op, a ring under your own chef (a shape cue, not only colour) shows which one you drive. */}
       {id === host.seat && host.state.chefs.length > 1 && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
