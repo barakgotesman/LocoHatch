@@ -273,4 +273,15 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'board', item: 'pepperoniSlices', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // Burnt food left alone ignites; the extinguisher puts one fire out, then the burnt food is binned.
+    id: 'extinguisher',
+    teaches: [{ kind: 'station', id: 'extinguisher' }],
+    steps: [
+      { station: 'grill', item: 'burnt', action: 'wait' },
+      { station: 'extinguisher', action: 'tap' },
+      { station: 'grill', item: 'burnt', action: 'tap' },
+      { station: 'trash', holding: 'burnt', action: 'tap' },
+    ],
+  },
 ];
