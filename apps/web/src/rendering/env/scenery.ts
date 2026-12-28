@@ -26,7 +26,7 @@ const SIDEWALK_Y = 0;
 interface Ctx {
   /** Lit vertex-coloured parts. */
   m: ModelBuilder;
-  /** Unlit glowing parts: windows, lamps, neon, puddle sheen. */
+  /** Unlit glowing parts: windows, lamps, neon, light pools. Flat road paint and puddles are lit floor and live in `m`, so they never bloom. */
   l: ModelBuilder;
   lay: EnvLayout;
   t: Theme;
@@ -138,7 +138,7 @@ function bench(c: Ctx, x: number, z: number): void {
  * @param xc - centre x of the bay
  */
 function bays(c: Ctx, xc: number): void {
-  for (let z = c.lay.z0 - 0.4; z < c.lay.z1 + 3; z += 2.1) blk(c.l, '#F4F1E8', xc, STREET_Y, z, 1.35, 0.012, 0.08);
+  for (let z = c.lay.z0 - 0.4; z < c.lay.z1 + 3; z += 2.1) blk(c.m, '#F4F1E8', xc, STREET_Y, z, 1.35, 0.012, 0.08);
 }
 
 /**
@@ -148,7 +148,7 @@ function bays(c: Ctx, xc: number): void {
  */
 function laneDashes(c: Ctx, color: string): void {
   for (const x of [c.lay.laneL + 1.3, c.lay.laneR - 1.3]) {
-    for (let z = -2; z < c.lay.z1 + 6; z += 1.6) blk(c.l, color, x, STREET_Y, z, 0.1, 0.012, 0.8);
+    for (let z = -2; z < c.lay.z1 + 6; z += 1.6) blk(c.m, color, x, STREET_Y, z, 0.1, 0.012, 0.8);
   }
 }
 
@@ -159,7 +159,7 @@ function laneDashes(c: Ctx, color: string): void {
  */
 function zebra(c: Ctx, z: number): void {
   for (const [xa, xb] of [[c.lay.laneL - 1.6, c.lay.x0 - 0.9], [c.lay.x1 + 0.9, c.lay.laneR + 1.6]] as const) {
-    for (let x = xa; x < xb; x += 0.55) blk(c.l, '#F4F1E8', x, STREET_Y, z, 0.28, 0.012, 1.3);
+    for (let x = xa; x < xb; x += 0.55) blk(c.m, '#F4F1E8', x, STREET_Y, z, 0.28, 0.012, 1.3);
   }
 }
 
@@ -244,10 +244,10 @@ function boulevard(c: Ctx): void {
   }
   // Green bike lanes either side of the truck, with white arrows and a dashed car lane edge.
   for (const bx of [c.lay.bayL, c.lay.bayR]) {
-    blk(c.l, '#4FA365', bx, STREET_Y, (c.lay.z0 + c.lay.z1) / 2 + 3, 1.0, 0.012, c.lay.z1 - c.lay.z0 + 12);
+    blk(c.m, '#4FA365', bx, STREET_Y, (c.lay.z0 + c.lay.z1) / 2 + 3, 1.0, 0.012, c.lay.z1 - c.lay.z0 + 12);
     for (let z = c.lay.z0; z < c.lay.z1 + 6; z += 3) {
-      blk(c.l, '#F4F1E8', bx, STREET_Y + 0.003, z, 0.08, 0.012, 0.9);
-      blk(c.l, '#F4F1E8', bx - 0.12, STREET_Y + 0.003, z + 0.5, 0.2, 0.012, 0.07);
+      blk(c.m, '#F4F1E8', bx, STREET_Y + 0.003, z, 0.08, 0.012, 0.9);
+      blk(c.m, '#F4F1E8', bx - 0.12, STREET_Y + 0.003, z + 0.5, 0.2, 0.012, 0.07);
     }
   }
   laneDashes(c, '#F6E7B8');
@@ -313,8 +313,8 @@ function cityStreet(c: Ctx): void {
     if (!onRoad && pz > -3.05 && px > c.lay.hatchMin - 0.8 && px < c.lay.hatchMax + 0.8) continue;
     const y = onRoad ? STREET_Y + 0.014 : 0.014;
     const r = 0.35 + c.rnd() * 0.4;
-    disc(c.l, '#7E8FB8', px, y, pz, r, 0.65);
-    disc(c.l, '#A9B8DA', px - r * 0.2, y + 0.002, pz - 0.04, r * 0.55, 0.5);
+    disc(c.m, '#7E8FB8', px, y, pz, r, 0.65);
+    disc(c.m, '#A9B8DA', px - r * 0.2, y + 0.002, pz - 0.04, r * 0.55, 0.5);
   }
   zebra(c, c.lay.z0 + 6.4);
   laneDashes(c, '#F2C94C');
