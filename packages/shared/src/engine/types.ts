@@ -187,6 +187,8 @@ export type GameEvent =
   /** `modifier` is present only when the new ticket has a twist. */
   | { type: 'ticketNew'; ticketId: number; modifier?: TicketModifier }
   | { type: 'ticketExpired'; ticketId: number }
+  /** A burst of orders arrives in `inSec` seconds (wave levels only): the cue to get ready. */
+  | { type: 'waveIncoming'; wave: number; inSec: number }
   // Regulars and VIPs (only emitted on levels that enable them).
   | { type: 'customerArrived'; ticketId: number; personaId: string; kind: 'regular' | 'vip' }
   | { type: 'regularServed'; ticketId: number; personaId: string; bonusTip: number; loyaltyTier: number; timesServed: number }

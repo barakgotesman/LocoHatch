@@ -2,6 +2,7 @@ import type { GameEvent } from '@loco/shared';
 import { ensureAudio, getGraph, installAudioLifecycle, onUnlock, rampTo } from './audio/context';
 import type { SfxId } from './audio/manifest';
 import { applyMusicVolume, setMusicCombo, playStinger } from './audio/music';
+import { playNotes } from './audio/fallback';
 import { playSfx, preloadSfx, startLoop, stopLoop } from './audio/sfx';
 import { playTruckArrival } from './audio/truck';
 import { busGain, masterGain, setBusVolume, setMasterVolume as storeMasterVolume } from './audio/volume';
@@ -224,6 +225,22 @@ export function eventFeedback(event: GameEvent): void {
     case 'ticketNew':
       sfx('ticket_new');
       return;
+    case 'waveIncoming': {
+      // A rising three-note tone before a burst of orders. Synthesized: it is a one-off cue.
+      const g = getGraph();
+      if (g && soundOn) {
+        playNotes(
+          [
+            [440, 0.16, 'triangle', 0.1],
+            [554, 0.16, 'triangle', 0.1, undefined, 0.16],
+            [660, 0.32, 'triangle', 0.12, 880, 0.32],
+          ],
+          g.sfx,
+        );
+      }
+      haptic([15, 40, 15]);
+      return;
+    }
     case 'ticketExpired':
       sfx('ticket_expired');
       // A walk-out ends the streak, so the combo layer drops out with it.

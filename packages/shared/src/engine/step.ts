@@ -11,6 +11,7 @@ import { approachTiles, findPath, isAdjacent, isWalkable } from './grid.js';
 import { completeStep, isReady, nextStep } from './prep.js';
 import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
+import { WAVE_WARNING_SEC, nextWaveArrival, waveWarningAt } from '../content/waves.js';
 import { isWellDone, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
 import { customerBonusTip, pickCustomer, recordCustomerLeft, recordCustomerServed } from './regulars.js';
@@ -833,9 +834,17 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
   }
   s.tickets = left;
 
+  // Wave levels only: a short warning before a burst. No RNG, no state; the clients cue on it.
+  const waved = (level.waves?.length ?? 0) > 0;
+  if (waved) {
+    const incoming = waveWarningAt(level, s.tick);
+    if (incoming >= 0) events.push({ type: 'waveIncoming', wave: incoming, inSec: WAVE_WARNING_SEC });
+  }
+
   if (s.tick < s.nextSpawnTick) {
     // Never leave the player staring at an empty rail for long: pull the next order closer.
-    if (s.tickets.length === 0 && s.nextSpawnTick - s.tick > 3 * TICKS_PER_SEC) {
+    // (Not in a wave level: its calm gap is the point.)
+    if (!waved && s.tickets.length === 0 && s.nextSpawnTick - s.tick > 3 * TICKS_PER_SEC) {
       s.nextSpawnTick = s.tick + 3 * TICKS_PER_SEC;
     }
     return;
@@ -868,6 +877,11 @@ function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void
     events.push({ type: 'customerArrived', ticketId: ticket.id, personaId: pick.customer.personaId, kind: pick.customer.kind });
   }
 
+  if (waved) {
+    // Wave levels: the schedule is fixed data, no jitter and no extra random numbers.
+    s.nextSpawnTick = nextWaveArrival(level, s.tick);
+    return;
+  }
   const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
   const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;
   // +-20% jitter so orders do not arrive on a metronome.

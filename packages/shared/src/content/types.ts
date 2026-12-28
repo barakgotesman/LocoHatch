@@ -75,7 +75,7 @@ export interface RecipeDef {
 export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
-export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates';
+export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves';
 
 export interface StationDef {
   id: string;
@@ -134,6 +134,19 @@ export interface PlateSupply {
   perChef: number;
 }
 
+/**
+ * One burst of orders. `count` customers arrive, the first at `startSec` and then one every
+ * `intervalSec`. Between bursts nobody arrives: a calm gap to prep in.
+ */
+export interface WaveDef {
+  /** Second of the level at which the first customer of the burst arrives. */
+  startSec: number;
+  /** Seconds between customers inside the burst. */
+  intervalSec: number;
+  /** Customers in the burst. */
+  count: number;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -165,6 +178,12 @@ export interface LevelDef {
   starScores: [number, number, number];
   /** Regulars and VIPs. Absent on every level that does not use them (the engine then does nothing extra). */
   regulars?: RegularsConfig;
+  /**
+   * Spawn waves. When present they REPLACE the normal spawn schedule (spawnIntervalSec and the
+   * rush interval are not used for timing); the first wave must start at `firstTicketSec`.
+   * Absent on every other level, which then draws exactly the random numbers it always did.
+   */
+  waves?: WaveDef[];
   /** Systems that make this level harder than its layout alone (see TwistId). Data only. */
   twists?: TwistId[];
   /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */
