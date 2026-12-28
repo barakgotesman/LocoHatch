@@ -324,6 +324,36 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
     ],
   },
   {
+    // Waves: orders arrive in bursts with a calm gap between them, so use the calm to get things cooking.
+    id: 'waves',
+    teaches: [{ kind: 'twist', id: 'waves' }],
+    steps: [
+      { station: 'plateRack', action: 'tap' },
+      { station: 'grill', item: 'patty', action: 'wait' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
+    // Combo tickets: one ticket, several dishes; each plate is served on its own and ticks its part off.
+    id: 'combos',
+    teaches: [{ kind: 'twist', id: 'combos' }],
+    steps: [
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
+    // Ordered dishes: the layers go on in the order the ticket stacks them, bottom first.
+    id: 'ordered',
+    teaches: [{ kind: 'twist', id: 'ordered' }],
+    steps: [
+      { station: 'crate', item: 'pita', action: 'tap' },
+      { station: 'sauce', item: 'hummus', holding: 'plate', action: 'tap' },
+      { station: 'fryer', item: 'falafel', action: 'wait' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
     // The moving truck: a dish left on a counter slides when the truck turns, so look where it went.
     id: 'movingTruck',
     teaches: [{ kind: 'twist', id: 'movingTruck' }],

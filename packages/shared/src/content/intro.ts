@@ -42,6 +42,10 @@ function elementsOf(levelId: string): IntroElement[] {
   for (const s of level.stations) add({ kind: 'station', id: s.kind });
   // Twists that have no station to point at get their own element (only the moving truck so far).
   if (level.truck) add({ kind: 'twist', id: 'movingTruck' });
+  // Mechanics with no station or ingredient of their own: bursts of orders, multi-dish tickets and layered dishes.
+  if (level.waves) add({ kind: 'twist', id: 'waves' });
+  if (level.combos) add({ kind: 'twist', id: 'combos' });
+  if (level.recipes.some((r) => getRecipe(r).ordered)) add({ kind: 'twist', id: 'ordered' });
   return out;
 }
 
