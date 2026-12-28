@@ -41,6 +41,7 @@ const TOPS: Record<StationKind, number> = {
   [STATION.sink]: 0.55,
   [STATION.generator]: 0.62,
   [STATION.fuseBox]: 0.62,
+  [STATION.cart]: 0.5,
 };
 
 /**
@@ -185,6 +186,9 @@ function sink(b: Builders, t: Theme, count: number): undefined {
 }
 
 const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
+  // The rail cart moves, so it is drawn by MoversLayer (models/movers.tsx), not as a fixed station.
+  [STATION.cart]: () => undefined,
+
   [STATION.counter]: (b, t) => {
     cabinet(b, t, TOPS[STATION.counter]);
     // A striped cloth folded over the front edge; the top stays clear for food.

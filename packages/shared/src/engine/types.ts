@@ -1,5 +1,5 @@
 import type { AwardResult } from '../content/awards.js';
-import type { TicketModifier, Vec } from '../content/types.js';
+import type { TicketModifier, TruckDir, Vec } from '../content/types.js';
 
 export type CookState = 'raw' | 'cooked' | 'burnt';
 
@@ -233,6 +233,10 @@ export type GameEvent =
   | { type: 'ticketExpired'; ticketId: number }
   /** A burst of orders arrives in `inSec` seconds (wave levels only): the cue to get ready. */
   | { type: 'waveIncoming'; wave: number; inSec: number }
+  // Moving truck (only emitted on levels with a `truck` block). `turnIncoming` is the telegraph.
+  | { type: 'turnIncoming'; turn: number; dir: TruckDir; inSec: number }
+  /** The truck turned. `slid` is how many things moved to another counter (0 when nothing could). */
+  | { type: 'truckTurned'; turn: number; dir: TruckDir; slid: number }
   // Regulars and VIPs (only emitted on levels that enable them).
   | { type: 'customerArrived'; ticketId: number; personaId: string; kind: 'regular' | 'vip' }
   | { type: 'regularServed'; ticketId: number; personaId: string; bonusTip: number; loyaltyTier: number; timesServed: number }
@@ -241,6 +245,13 @@ export type GameEvent =
   // Power (only emitted on levels with a generator).
   | { type: 'powerBlown'; load: number; capacity: number }
   | { type: 'powerReset'; chef: number }
+  // Moving obstacles (only emitted on levels with `movers`). Cues only: positions come from the tick.
+  /** A rail cart is about to leave: play the tick and show the ghost of where it is going. */
+  | { type: 'moverWarn'; moverId: string; to: Vec }
+  /** A rail cart just stopped and can be used. */
+  | { type: 'moverArrived'; moverId: string }
+  /** A chef was standing where a mover arrived and was moved to the nearest free tile (no penalty). */
+  | { type: 'nudged'; chef: number }
   | { type: 'levelEnd'; score: number; stars: number; awards?: AwardResult[] };
 
 export interface StepResult {

@@ -250,6 +250,14 @@ const MORE_ART: Record<string, ReactNode> = {
       </g>
     </g>
   ),
+  // Fish: a long golden body with a forked tail and an eye, a fish by silhouette.
+  fish: (
+    <g {...S}>
+      <path d="M3 16c4-7 11-9 17-6l4 3 5-6c1.5-1 3 0 2.5 2L29.5 16l2 4c.5 2-1 3-2.5 2L24 17l-4 3c-6 3-13 1-17-4Z" fill="#d9902f" />
+      <path d="M9 17c4 1.5 8 1 11-1" fill="none" stroke="#f2c46a" strokeWidth="1.8" />
+      <circle cx="9" cy="14.2" r="1.3" fill={INK} stroke="none" />
+    </g>
+  ),
   // Sabich layers: a purple teardrop, a fried egg and a squeeze bottle of tahini.
   eggplant: (
     <g {...S}>

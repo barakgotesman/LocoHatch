@@ -1,7 +1,10 @@
 import type { StationKind } from './types.js';
 
-/** Something a level can introduce: a dish on the menu, an ingredient, or a kind of station. */
-export type IntroElementKind = 'recipe' | 'ingredient' | 'station';
+/**
+ * Something a level can introduce: a dish on the menu, an ingredient, a kind of station, or a
+ * twist system that has no station of its own (only `movingTruck` so far).
+ */
+export type IntroElementKind = 'recipe' | 'ingredient' | 'station' | 'twist';
 
 export interface IntroElement {
   kind: IntroElementKind;
@@ -298,6 +301,18 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
     ],
   },
   {
+    // A rail cart carries things between the two halves of the kitchen. It can only be used while it
+    // stands at a stop; leave a plate on it, it rides across, a teammate (or you) takes it off.
+    id: 'cart',
+    teaches: [{ kind: 'station', id: 'cart' }],
+    steps: [
+      { station: 'cart', holding: 'plate', action: 'tap' },
+      { station: 'cart', item: 'plate', action: 'wait' },
+      { station: 'cart', item: 'plate', action: 'tap' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
     // Burnt food left alone ignites; the extinguisher puts one fire out, then the burnt food is binned.
     id: 'extinguisher',
     teaches: [{ kind: 'station', id: 'extinguisher' }],
@@ -306,6 +321,46 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'extinguisher', action: 'tap' },
       { station: 'grill', item: 'burnt', action: 'tap' },
       { station: 'trash', holding: 'burnt', action: 'tap' },
+    ],
+  },
+  {
+    // Waves: orders arrive in bursts with a calm gap between them, so use the calm to get things cooking.
+    id: 'waves',
+    teaches: [{ kind: 'twist', id: 'waves' }],
+    steps: [
+      { station: 'plateRack', action: 'tap' },
+      { station: 'grill', item: 'patty', action: 'wait' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
+    // Combo tickets: one ticket, several dishes; each plate is served on its own and ticks its part off.
+    id: 'combos',
+    teaches: [{ kind: 'twist', id: 'combos' }],
+    steps: [
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
+    // Ordered dishes: the layers go on in the order the ticket stacks them, bottom first.
+    id: 'ordered',
+    teaches: [{ kind: 'twist', id: 'ordered' }],
+    steps: [
+      { station: 'crate', item: 'pita', action: 'tap' },
+      { station: 'sauce', item: 'hummus', holding: 'plate', action: 'tap' },
+      { station: 'fryer', item: 'falafel', action: 'wait' },
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+    ],
+  },
+  {
+    // The moving truck: a dish left on a counter slides when the truck turns, so look where it went.
+    id: 'movingTruck',
+    teaches: [{ kind: 'twist', id: 'movingTruck' }],
+    steps: [
+      { station: 'counter', holding: 'dish', action: 'tap' },
+      { station: 'counter', item: 'dish', action: 'wait' },
+      { station: 'counter', item: 'dish', action: 'tap' },
     ],
   },
   {
@@ -368,6 +423,17 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
     steps: [
       { station: 'sauce', item: 'tahini', action: 'tap' },
       { station: 'counter', item: 'plate', holding: 'tahini', action: 'tap' },
+    ],
+  },
+  {
+    // Fish fry in the fryer like fries but burn sooner: with two fryers going, watch both clocks.
+    id: 'fish',
+    teaches: [{ kind: 'ingredient', id: 'fish' }],
+    steps: [
+      { station: 'crate', item: 'fish', action: 'tap' },
+      { station: 'fryer', holding: 'fish', action: 'tap' },
+      { station: 'fryer', item: 'fish', action: 'wait' },
+      { station: 'fryer', item: 'fish', holding: 'plate', action: 'tap' },
     ],
   },
 ];

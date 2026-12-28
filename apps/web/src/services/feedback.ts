@@ -281,6 +281,28 @@ export function eventFeedback(event: GameEvent): void {
       haptic([15, 40, 15]);
       return;
     }
+    case 'turnIncoming': {
+      // A low two-note rumble before the truck turns. Synthesized: it is a one-off cue.
+      const g = getGraph();
+      if (g && soundOn) {
+        playNotes(
+          [
+            [196, 0.22, 'sawtooth', 0.08, 165],
+            [196, 0.22, 'sawtooth', 0.08, 165, 0.3],
+          ],
+          g.sfx,
+        );
+      }
+      haptic([20, 50, 20]);
+      return;
+    }
+    case 'truckTurned': {
+      // A soft thud as things slide; silent when nothing moved.
+      const g = getGraph();
+      if (g && soundOn && event.slid > 0) playNotes([[130, 0.25, 'triangle', 0.14, 70]], g.sfx);
+      if (event.slid > 0) haptic(25);
+      return;
+    }
     case 'ticketExpired':
       sfx('ticket_expired');
       // A walk-out ends the streak, so the combo layer drops out with it.
@@ -298,6 +320,25 @@ export function eventFeedback(event: GameEvent): void {
       return;
     case 'powerReset':
       powerFeedback('reset');
+      return;
+    case 'moverWarn': {
+      // Two short ticks half a second before a rail cart leaves; the ghost cart is the visual twin.
+      const g = getGraph();
+      if (g && soundOn) {
+        playNotes(
+          [
+            [880, 0.05, 'square', 0.05],
+            [880, 0.05, 'square', 0.05, undefined, 0.12],
+          ],
+          g.sfx,
+        );
+      }
+      haptic(10);
+      return;
+    }
+    case 'moverArrived':
+    case 'nudged':
+      // Silent on purpose: the cart's motion and the chef's hop are the feedback.
       return;
   }
 }

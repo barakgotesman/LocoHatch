@@ -677,6 +677,31 @@ function egg(cook: CookState): FoodModel {
 }
 
 /**
+ * Fish: a long body with a forked tail and a dark eye, so it is a fish by silhouette alone.
+ * Raw: silver-blue with a pale belly stripe. Cooked: golden with pale fin ridges. Burnt: a flat
+ * black fish with a ragged tail. One merged geometry, so one draw call.
+ * @param cook - cook state
+ * @returns the fish
+ */
+function fish(cook: CookState): FoodModel {
+  const b = new ModelBuilder();
+  const body = cook === COOK.raw ? FOOD.fishRaw : cook === COOK.cooked ? FOOD.fishCooked : FOOD.fishBurnt;
+  const h = cook === COOK.burnt ? 0.07 : 0.11;
+  b.add(wobble(sphere(0.2, 12, 8), cook === COOK.burnt ? 0.025 : 0.008, 4, 91), body, { pos: [0.04, h, 0], scale: [1.35, cook === COOK.burnt ? 0.32 : 0.55, 0.62] });
+  // Forked tail: two blades splayed from the tail end.
+  for (const s of [-1, 1] as const) {
+    b.add(rbox(0.17, 0.035, 0.07, 0.01), body, { pos: [-0.3, h - 0.02, s * 0.065], rot: [0, s * 0.55, 0] });
+  }
+  if (cook !== COOK.burnt) {
+    // Belly stripe along the side and a fin ridge on top.
+    b.add(rbox(0.3, 0.012, 0.05, 0.006), cook === COOK.raw ? FOOD.fishBelly : FOOD.fishCookedLight, { pos: [0.05, h * 1.6, 0.0] });
+    b.add(rbox(0.1, 0.05, 0.02, 0.006), cook === COOK.raw ? FOOD.fishBelly : FOOD.fishCookedLight, { pos: [0.0, h * 1.5, 0.0] });
+    b.add(sphere(0.028, 6, 4), FOOD.falafelBurnt, { pos: [0.24, h * 1.25, 0.06], scale: [1, 0.8, 1] });
+  }
+  return { geometry: b.build(), height: h * 1.7 };
+}
+
+/**
  * Tahini: a flat zigzag drizzle, so a plate with tahini on top reads without adding height.
  * @returns the tahini
  */
@@ -816,6 +841,7 @@ const INGREDIENT_MODELS: Record<IngredientId, { varies: Varies; build: (item: Fo
   [INGREDIENT.eggplant]: { varies: VARIES.cook, build: (i) => eggplant(i.cook) },
   [INGREDIENT.egg]: { varies: VARIES.cook, build: (i) => egg(i.cook) },
   [INGREDIENT.tahini]: { varies: VARIES.none, build: tahini },
+  [INGREDIENT.fish]: { varies: VARIES.cook, build: (i) => fish(i.cook) },
 };
 
 /**

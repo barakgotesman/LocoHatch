@@ -27,6 +27,7 @@ export const STATION = {
   trash: 'trash',
   sink: 'sink',
   extinguisher: 'extinguisher',
+  cart: 'cart',
 } as const satisfies Record<StationKind, StationKind>;
 
 /** Stations that cook food unattended (they get heat glow, steam and a cook bar). */
@@ -87,6 +88,7 @@ export const INGREDIENT = {
   eggplant: 'eggplant',
   egg: 'egg',
   tahini: 'tahini',
+  fish: 'fish',
 } as const;
 
 export type IngredientId = (typeof INGREDIENT)[keyof typeof INGREDIENT];

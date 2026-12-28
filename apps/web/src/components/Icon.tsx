@@ -97,6 +97,14 @@ const GLYPHS = {
       <path d="M16 27h.01" strokeWidth="4.5" />
     </g>
   ),
+  // A food truck seen from the side, cab on the right.
+  truck: (
+    <g fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <path d="M3 8h16v14H3ZM19 12h5l4 5v5H19Z" />
+      <circle cx="9" cy="24" r="3" stroke="none" />
+      <circle cx="23" cy="24" r="3" stroke="none" />
+    </g>
+  ),
   chevron: <path d="m12 6 10 10-10 10" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />,
   // Order receipt.
   receipt: (

@@ -82,10 +82,10 @@ export interface RecipeDef {
 /** Power stations: the generator is the scenery that supplies power, the fuse box is where a blown fuse is reset. */
 export type PowerStationKind = 'generator' | 'fuseBox';
 
-export type StationKind = DispenserKind | 'counter' | 'extinguisher' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink';
+export type StationKind = DispenserKind | 'counter' | 'extinguisher' | HeatStationKind | MachineStationKind | PowerStationKind | 'board' | 'plateRack' | 'hatch' | 'trash' | 'sink' | 'cart';
 
 /** Optional extra difficulty systems a level switches on. Weights live in `content/difficulty.ts`. */
-export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves' | 'combos';
+export type TwistId = 'modifiers' | 'regulars' | 'power' | 'fire' | 'movingTruck' | 'dirtyPlates' | 'waves' | 'combos' | 'movers';
 
 export interface StationDef {
   id: string;
@@ -190,6 +190,62 @@ export interface PowerConfig {
   warnAt: number;
 }
 
+/** Which way a moving truck turns; things that slide go this way. */
+export type TruckDir = 'left' | 'right' | 'up' | 'down';
+
+/** One scheduled turn of a moving truck. Fixed data: no randomness. */
+export interface TruckTurn {
+  /** Second of the level at which the truck turns. */
+  atSec: number;
+  dir: TruckDir;
+  /** Tiles an unsecured item slides (it stops at the last free counter). Defaults to 1. */
+  strength?: number;
+}
+
+/**
+ * The moving truck of a level (switched on by this block being present, never by a level number).
+ * At each scheduled turn, loose things lying on plain counters slide towards the turn, one tile
+ * per strength step, onto the next counter if it is free (otherwise they stay). Nothing is ever
+ * lost or burnt. Things in hands, on heat or machine stations, boards and racks are secure.
+ */
+export interface TruckConfig {
+  /** The turns, in any order. */
+  turns: TruckTurn[];
+  /** Seconds of telegraph (sway, tone) before each turn. */
+  warnSec: number;
+  /** An upgrade hook (data only for now): when true plates on counters are secure and never slide. */
+  plateClips?: boolean;
+}
+
+/** What a mover is: a rail cart that carries a `cart` station between stops, or a wandering cat (obstacle only). */
+export type MoverKind = 'cart' | 'cat';
+
+/**
+ * A moving thing on the floor (decision 0014, moving obstacles). Its position is a pure function
+ * of the tick (see engine/movers.ts): it dwells `dwellTicks` at each stop, then takes
+ * `travelTicks` to the next stop, forever. `phase` shifts the whole cycle so two movers need not
+ * start together. Every leg between neighbouring stops must be a straight line of floor tiles.
+ */
+export interface MoverDef {
+  id: string;
+  kind: MoverKind;
+  /** Stops in order. A `pingPong` path goes there and back; otherwise it loops back to the first stop. */
+  path: Vec[];
+  /** True: 0,1,2,1,0,... False: 0,1,2,0,1,2,... */
+  pingPong: boolean;
+  /** Ticks standing still at each stop. */
+  dwellTicks: number;
+  /** Ticks to travel one leg between two stops. */
+  travelTicks: number;
+  /** Ticks added to the clock before looking up the position (offsets the cycle). */
+  phase: number;
+  /**
+   * Id of a `cart` station that rides this mover (its `pos` must equal the first stop). The cart
+   * is only usable while it dwells at a stop; while it travels, a tap on it waits.
+   */
+  rider?: string;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -211,7 +267,7 @@ export interface LevelDef {
   /** Plates in the level. Leave out for the default: `maxOpenTickets` plus one per chef. */
   plates?: PlateSupply;
   /**
-   * Dirty plates (decision 0014-dirty-plates): a served or thrown-out plate returns dirty instead of clean and
+   * Dirty plates (decision 0015-dirty-plates): a served or thrown-out plate returns dirty instead of clean and
    * must be washed at a `sink` station. The level must have a sink. Leave out for clean-plate levels.
    */
   dirtyPlates?: boolean;
@@ -238,6 +294,13 @@ export interface LevelDef {
   twists?: TwistId[];
   /** Fire and the extinguisher. Absent on every level without fire (burnt food then only burns, never ignites). */
   fire?: FireConfig;
+  /** The moving truck: scheduled turns that slide loose things on counters. Absent on every level without it. */
+  truck?: TruckConfig;
+  /**
+   * Moving obstacles (rail carts, wandering cats). Absent on every other level, so the engine
+   * then does nothing extra. Positions derive from the tick only: no state, no RNG.
+   */
+  movers?: MoverDef[];
   /** Marks a deliberately easier level after a hard one, so the difficulty ordering test allows it. */
   breather?: boolean;
 }

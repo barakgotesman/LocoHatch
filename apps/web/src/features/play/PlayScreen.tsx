@@ -39,6 +39,9 @@ import type { ResultData } from './ResultsScreen';
 import { parseAwards } from './parseAwards';
 import { useHud } from './hudStore';
 
+/** How long the truck lean icon stays after the turn itself. Presentation only. */
+const TURN_CUE_HOLD_MS = 1200;
+
 /**
  * One attempt at a level. Remounted (via `key`) for every retry so nothing leaks between runs.
  * @param props.levelId - level to play
@@ -106,6 +109,9 @@ function PlayRun({
         eventFeedback(e);
         if (e.type === 'served') hud.addPop({ kind: 'served', ticketId: e.ticketId, points: e.points, multiplier: e.multiplier, perfect: e.perfect > 0 });
         if (e.type === 'waveIncoming') hud.pulseWave();
+        if (e.type === 'turnIncoming') hud.setTruckLean(e.dir);
+        // The lean icon stays a moment after the turn so a late glance still explains the slide.
+        if (e.type === 'truckTurned') setTimeout(() => useHud.getState().setTruckLean(null), TURN_CUE_HOLD_MS);
         if (e.type === 'ticketExpired') hud.addPop({ kind: 'lost', ticketId: e.ticketId });
         if (e.type === 'levelEnd' && !saved.current) {
           saved.current = true;

@@ -1,4 +1,5 @@
 import { PITA_RECIPES } from './campaign/pitaFamily.js';
+import { FISH_RECIPES } from './campaign/fish.js';
 import { SABICH_RECIPES } from './campaign/sabich.js';
 import { SHAKSHUKA_RECIPES } from './campaign/shakshuka.js';
 import type { RecipeDef } from './types.js';
@@ -40,6 +41,7 @@ export const RECIPES: Record<string, RecipeDef> = {
   ...PITA_RECIPES,
   ...SABICH_RECIPES,
   ...SHAKSHUKA_RECIPES,
+  ...FISH_RECIPES,
 };
 
 /**

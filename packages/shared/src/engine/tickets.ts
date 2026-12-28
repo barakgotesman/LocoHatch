@@ -117,6 +117,8 @@ export function isWellDone(item: IngredientItem, cookTicks: number): boolean {
  * @returns each usable kind
  */
 function candidates(config: ModifierConfig, recipe: RecipeDef): ModifierKind[] {
+  // An ordered dish is fixed layer by layer, so a twist (extra or left out) would contradict it.
+  if (recipe.ordered) return [];
   return config.allowed.filter((kind) => {
     switch (kind) {
       case 'extra':
