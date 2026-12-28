@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { ChefColor } from '@loco/shared';
-import { Icon, Pill, useMotion } from '../../components';
+import { Button, Icon, useMotion } from '../../components';
 import type { IconName } from '../../components';
 
 /** Each chef color also gets its own shape, so players never tell chefs apart by color alone. */
@@ -41,17 +41,19 @@ export function Swatch({ color, selected, disabled, onPick }: { color: ChefColor
 }
 
 /**
- * The room code on enamel street plates, one per letter; tapping them shares the link.
+ * The room code on enamel street plates, one per letter, with a Share button under them. The plates
+ * are plain display (each carries its own shadow); only the button is pressable, so nothing else
+ * gets a button face or a second drop shadow.
  * @param props.code - the room code
  * @param props.onShare - share or copy the link
  */
 export function RoomCode({ code, onShare }: { code: string; onShare: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useMotion(ref, (gsap) => {
     gsap.from('[data-tile]', { rotationX: -100, transformOrigin: '50% 0', opacity: 0, duration: 0.5, ease: 'back.out(1.8)', stagger: 0.09 });
   });
   return (
-    <button ref={ref} type="button" onClick={onShare} aria-label={`Party ${code}, share`} className="press flex flex-col items-center gap-3">
+    <div ref={ref} role="group" aria-label={`Party ${code}`} className="flex flex-col items-center gap-5">
       <span className="flex gap-2" aria-hidden>
         {[...code].map((letter, i) => (
           <span key={i} data-tile className="enamel grid h-[88px] w-16 place-items-center text-[3.5rem] font-black leading-none">
@@ -59,10 +61,10 @@ export function RoomCode({ code, onShare }: { code: string; onShare: () => void 
           </span>
         ))}
       </span>
-      <Pill tone="coral">
-        <Icon name="share" className="size-5" />
-      </Pill>
-    </button>
+      <Button tone="secondary" icon="share" aria-label={`Share party ${code}`} onClick={onShare}>
+        Share
+      </Button>
+    </div>
   );
 }
 
