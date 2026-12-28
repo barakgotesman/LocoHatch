@@ -304,4 +304,35 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'fryer', item: 'falafel', holding: 'plate', action: 'tap' },
     ],
   },
+  {
+    // Eggplant fries like falafel, but slower.
+    id: 'eggplant',
+    teaches: [{ kind: 'ingredient', id: 'eggplant' }],
+    steps: [
+      { station: 'crate', item: 'eggplant', action: 'tap' },
+      { station: 'fryer', holding: 'eggplant', action: 'tap' },
+      { station: 'fryer', item: 'eggplant', action: 'wait' },
+      { station: 'fryer', item: 'eggplant', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // The egg cooks on the grill and burns soon after.
+    id: 'egg',
+    teaches: [{ kind: 'ingredient', id: 'egg' }],
+    steps: [
+      { station: 'crate', item: 'egg', action: 'tap' },
+      { station: 'grill', holding: 'egg', action: 'tap' },
+      { station: 'grill', item: 'egg', action: 'wait' },
+      { station: 'grill', item: 'egg', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Tahini is the last layer of a sabich: a wrong layer is refused, so build it in order.
+    id: 'tahini',
+    teaches: [{ kind: 'ingredient', id: 'tahini' }],
+    steps: [
+      { station: 'sauce', item: 'tahini', action: 'tap' },
+      { station: 'counter', item: 'plate', holding: 'tahini', action: 'tap' },
+    ],
+  },
 ];

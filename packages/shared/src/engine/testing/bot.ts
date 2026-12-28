@@ -124,10 +124,18 @@ export function botCommands(s: GameState): Command[] {
 
   const ticket = s.tickets[0];
   if (!ticket) return held?.kind === 'ingredient' ? tap(trash.id) : [];
-  const want = getRecipe(ticket.recipeId).items;
+  const recipe = getRecipe(ticket.recipeId);
+  // Ordered dishes (sabich): layers go on bottom first, so only the next layer may be reached for.
+  const order = recipe.ordered ? (recipe.order ?? recipe.items) : null;
+  const want = order ?? recipe.items;
 
   if (held?.kind === 'plate') {
-    const missing = missingItems(want, held.items);
+    let missing = missingItems(want, held.items);
+    if (order && missing) {
+      const onPlate = held.items.map((i) => i.id);
+      // A plate built out of order can never serve: start over.
+      missing = onPlate.every((id, i) => order[i] === id) ? order.slice(onPlate.length, onPlate.length + 1) : null;
+    }
     // The ticket this plate was for walked out: start over.
     if (!missing) return tap(trash.id);
     if (missing.length === 0) return tap(stations('hatch')[1]?.id ?? stations('hatch')[0]!.id);

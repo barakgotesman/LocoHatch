@@ -70,6 +70,13 @@ export interface RecipeDef {
   items: string[];
   /** Base points for serving the dish. */
   value: number;
+  /**
+   * Ordered assembly: the plate must be built layer by layer in `order`, bottom first. A wrong
+   * ingredient on top is refused. Absent on every older recipe (any order, as before).
+   */
+  ordered?: boolean;
+  /** Required layer order of an ordered recipe: the same ingredient ids as `items`, bottom first. */
+  order?: string[];
 }
 
 export type StationKind = DispenserKind | 'counter' | HeatStationKind | MachineStationKind | 'board' | 'plateRack' | 'hatch' | 'trash';

@@ -31,6 +31,8 @@ export const DIFFICULTY = {
   patienceRef: 80,
   /** Points for a cramped kitchen: chefs per walkable tile times this (4 chefs share the floor). */
   crowding: 18,
+  /** Points for ordered assembly: times the share of the menu that is an ordered dish (wrong layers are refused). */
+  orderedMenu: 12,
   /** Points per twist system a level switches on (see TwistId). Data only; the systems live elsewhere. */
   twists: {
     modifiers: 4,

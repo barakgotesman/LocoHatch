@@ -642,6 +642,53 @@ function falafel(cook: CookState): FoodModel {
 }
 
 /**
+ * Eggplant. Raw: a purple teardrop with a green cap. Fried: thick golden-brown slices fanned out
+ * with pale flesh showing. Burnt: flat black slices.
+ * @param cook - cook state
+ * @returns the eggplant
+ */
+function eggplant(cook: CookState): FoodModel {
+  const b = new ModelBuilder();
+  if (cook === COOK.raw) {
+    b.add(wobble(sphere(0.15, 12, 9), 0.008, 3, 81), FOOD.eggplant, { pos: [0, 0.16, 0], scale: [1, 1.35, 1], rot: [0, 0, 0.5] });
+    b.add(cyl(0.1, 0.06, 0.04, 8), FOOD.eggplantCap, { pos: [-0.1, 0.3, 0], rot: [0, 0, 0.5] });
+    return { geometry: b.build(), height: 0.34 };
+  }
+  const skin = cook === COOK.cooked ? FOOD.eggplantFried : FOOD.falafelBurnt;
+  for (let i = 0; i < 3; i++) {
+    b.add(cyl(0.15, 0.15, 0.035, 14), skin, { pos: [(i - 1) * 0.13, 0.0175 + i * 0.012, (i % 2) * 0.05], scale: [1, 1, 0.8] });
+    if (cook === COOK.cooked) b.add(cyl(0.1, 0.1, 0.01, 12), FOOD.eggplantFlesh, { pos: [(i - 1) * 0.13, 0.04 + i * 0.012, (i % 2) * 0.05], scale: [1, 1, 0.8] });
+  }
+  return { geometry: b.build(), height: 0.07 };
+}
+
+/**
+ * Egg. Raw: a pale uncooked blob. Cooked: a white with a yellow yolk dome in the middle (a fried
+ * egg). Burnt: a dark crisp with a brown yolk.
+ * @param cook - cook state
+ * @returns the egg
+ */
+function egg(cook: CookState): FoodModel {
+  const b = new ModelBuilder();
+  const white = cook === COOK.raw ? FOOD.eggRaw : cook === COOK.cooked ? FOOD.eggWhite : FOOD.falafelBurnt;
+  b.add(wobble(cyl(0.2, 0.22, 0.025, 16), 0.03, 3, 91), white, { pos: [0, 0.0125, 0], scale: [1.1, 1, 0.9] });
+  b.add(sphere(0.085, 10, 7), cook === COOK.cooked ? FOOD.eggYolk : cook === COOK.raw ? FOOD.eggRaw : FOOD.falafelDark, { pos: [0.02, 0.03, 0], scale: [1, cook === COOK.raw ? 0.3 : 0.7, 1] });
+  return { geometry: b.build(), height: 0.06 };
+}
+
+/**
+ * Tahini: a flat zigzag drizzle, so a plate with tahini on top reads without adding height.
+ * @returns the tahini
+ */
+function tahini(): FoodModel {
+  const b = new ModelBuilder();
+  for (let i = 0; i < 6; i++) {
+    b.add(rbox(0.28, 0.02, 0.05, 0.015), FOOD.tahini, { pos: [0, 0.012, (i - 2.5) * 0.08], rot: [0, i % 2 ? 0.25 : -0.25, 0] });
+  }
+  return { geometry: b.build(), height: 0.03 };
+}
+
+/**
  * Plate: a turned dish with a raised rim.
  * @returns the plate
  */
@@ -766,6 +813,9 @@ const INGREDIENT_MODELS: Record<IngredientId, { varies: Varies; build: (item: Fo
   [INGREDIENT.pita]: { varies: VARIES.cook, build: (i) => pita(i.cook) },
   [INGREDIENT.hummus]: { varies: VARIES.none, build: hummus },
   [INGREDIENT.falafel]: { varies: VARIES.cook, build: (i) => falafel(i.cook) },
+  [INGREDIENT.eggplant]: { varies: VARIES.cook, build: (i) => eggplant(i.cook) },
+  [INGREDIENT.egg]: { varies: VARIES.cook, build: (i) => egg(i.cook) },
+  [INGREDIENT.tahini]: { varies: VARIES.none, build: tahini },
 };
 
 /**

@@ -250,6 +250,29 @@ const MORE_ART: Record<string, ReactNode> = {
       </g>
     </g>
   ),
+  // Sabich layers: a purple teardrop, a fried egg and a squeeze bottle of tahini.
+  eggplant: (
+    <g {...S}>
+      <path d="M22 5c3 0 5 2 5 4.5 0 7-7 17-14 19-4 .8-7-1.8-7-5.5C6 17 14 5 22 5Z" fill="#5b2a6e" />
+      <path d="M21 5.5c1.5-2 4-2.6 5.5-1.6-.4 2-2.4 3.4-5 3.4Z" fill="#3f8f2f" />
+      <path d="M11 20c2-4 5-7.5 8-9" fill="none" stroke="#a374bd" strokeWidth="1.6" />
+    </g>
+  ),
+  egg: (
+    <g {...S}>
+      <path d="M5 17c0-6.5 5-11 11.5-11 5.5 0 10.5 3 10.5 9 0 6.5-5 11.5-11.5 11.5S5 22.5 5 17Z" fill="#fffdf4" />
+      <circle cx="16.5" cy="16.5" r="5.3" fill="#ffb81f" />
+      <circle cx="14.8" cy="14.8" r="1.4" fill="#fff3c4" stroke="none" />
+    </g>
+  ),
+  tahini: (
+    <g {...S}>
+      <path d="M11 11h10l1.5 3v12.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V14Z" fill="#d8bf8e" />
+      <path d="M13.5 11V6.5h5V11" fill="#fff8ea" />
+      <path d="M16 6.5V3" fill="none" strokeWidth="2.4" />
+      <path d="M11 20h11" stroke="#8d6f3a" strokeWidth="1.6" fill="none" />
+    </g>
+  ),
   strawberryShake: shake('#ff8aa3'),
   chocolateShake: shake('#8b5a3b'),
   dough: (

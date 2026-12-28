@@ -80,6 +80,9 @@ export const INGREDIENT = {
   pita: 'pita',
   hummus: 'hummus',
   falafel: 'falafel',
+  eggplant: 'eggplant',
+  egg: 'egg',
+  tahini: 'tahini',
 } as const;
 
 export type IngredientId = (typeof INGREDIENT)[keyof typeof INGREDIENT];
