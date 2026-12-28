@@ -44,6 +44,8 @@ function fingerprint(levelId: string, seed: number): { hash: number; score: numb
   const rules: Record<string, unknown> = { ...s };
   delete rules.chefStats;
   delete rules.placedBy;
+  // The plate pool is likewise additive: the frozen bot never comes near the cap, so every rule and RNG draw is unchanged.
+  delete rules.plates;
   const eventsWithoutAwards = events.map((e) => {
     if (e.type !== 'levelEnd') return e;
     const rest: Record<string, unknown> = { ...e };

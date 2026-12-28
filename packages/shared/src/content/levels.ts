@@ -43,6 +43,8 @@ export const LEVEL_1: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 3,
+  // 4 plates solo (3 open orders + 1), +1 per extra chef: generous, only stops plate spam (decision 0010).
+  plates: { base: 3, perChef: 1 },
   // Streak multiplier dominates: ~3 in-order serves is 1 star, a near-flawless run is 3.
   starScores: [500, 2000, 4400],
 };
@@ -91,6 +93,8 @@ export const LEVEL_2: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 10,
   maxOpenTickets: 3,
+  // 4 plates solo (3 open orders + 1), +1 per extra chef: generous, only stops plate spam.
+  plates: { base: 3, perChef: 1 },
   starScores: [550, 2200, 4300],
 };
 
@@ -136,6 +140,8 @@ export const LEVEL_3: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 10,
   maxOpenTickets: 3,
+  // 4 plates solo (3 open orders + 1), +1 per extra chef: generous, only stops plate spam.
+  plates: { base: 3, perChef: 1 },
   starScores: [800, 3200, 6800],
 };
 
@@ -185,6 +191,8 @@ export const LEVEL_4: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 4,
+  // 5 plates solo (4 open orders + 1) shared by both racks, +1 per extra chef.
+  plates: { base: 4, perChef: 1 },
   starScores: [800, 3000, 6000],
 };
 
@@ -236,6 +244,8 @@ export const LEVEL_5: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 8,
   maxOpenTickets: 4,
+  // 5 plates solo (4 open orders + 1), +1 per extra chef: generous, only stops plate spam.
+  plates: { base: 4, perChef: 1 },
   // Set from the bot's worst seed (about 3900): 3 stars is just under it, like levels 1-4.
   starScores: [700, 1900, 3700],
 };
@@ -292,6 +302,8 @@ export const LEVEL_6: LevelDef = {
   rushSec: 30,
   rushSpawnIntervalSec: 7,
   maxOpenTickets: 5,
+  // 6 plates solo (5 open orders + 1), +1 per extra chef: generous, only stops plate spam.
+  plates: { base: 5, perChef: 1 },
   // Set from the bot's worst seed (about 6000): 3 stars is just under it, like levels 1-4.
   starScores: [900, 2800, 5600],
 };

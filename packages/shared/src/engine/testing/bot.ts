@@ -200,10 +200,11 @@ export function botCommands(s: GameState): Command[] {
  * Play a whole level with the bot.
  * @param levelId - level to play
  * @param seed - RNG seed
+ * @param players - chefs in the kitchen; the bot drives chef 0 and the others stand still
  * @returns the final state
  */
-export function playLevel(levelId: string, seed: number): GameState {
-  let s = createGame(levelId, seed);
+export function playLevel(levelId: string, seed: number, players = 1): GameState {
+  let s = createGame(levelId, seed, players);
   while (s.phase === 'playing') s = step(s, botCommands(s)).state;
   return s;
 }

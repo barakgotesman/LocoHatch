@@ -1,6 +1,7 @@
 import { getLevel } from '../content/levels.js';
 import { isMachineKind } from '../content/machines.js';
 import { TICKS_PER_SEC } from './constants.js';
+import { plateTotal } from './plates.js';
 import type { GameState, StationState } from './types.js';
 
 /**
@@ -8,9 +9,10 @@ import type { GameState, StationState } from './types.js';
  * @param levelId - which level to play
  * @param seed - RNG seed; the same seed always produces the same order list
  * @param players - number of chefs, limited by the level's spawn points
+ * @param extraPlates - plates added by a truck upgrade (the bigger plate rack); 0 until upgrades exist
  * @returns a fresh state at tick 0
  */
-export function createGame(levelId: string, seed: number, players = 1): GameState {
+export function createGame(levelId: string, seed: number, players = 1, extraPlates = 0): GameState {
   const level = getLevel(levelId);
   const stations: Record<string, StationState> = {};
   for (const def of level.stations) {
@@ -33,6 +35,8 @@ export function createGame(levelId: string, seed: number, players = 1): GameStat
       dashCooldownTicks: 0,
     })),
     stations,
+    // Every plate starts in the racks; the chefs that actually spawn set the total.
+    plates: plateTotal(level, Math.min(players, level.chefSpawns.length), extraPlates),
     tickets: [],
     nextTicketId: 1,
     nextSpawnTick: Math.round(level.firstTicketSec * TICKS_PER_SEC),
