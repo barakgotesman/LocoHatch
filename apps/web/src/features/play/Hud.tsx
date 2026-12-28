@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRecipe } from '@loco/shared';
 import type { Ticket } from '@loco/shared';
 import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
@@ -120,6 +120,35 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
   );
 }
 
+/** How long the "orders incoming" cue stays on screen. Presentation only. */
+const WAVE_CUE_MS = 3000;
+
+/**
+ * Cue shown above the rail just before a burst of orders: three stacked chevrons pointing down at
+ * the rail that bounce in turn. The shape and the motion carry the meaning (not colour), and under
+ * reduced motion the global rule freezes the bounce but the chevrons still show.
+ */
+function WaveCue() {
+  const pulse = useHud((s) => s.wavePulse);
+  const [shownFor, setShownFor] = useState(0);
+  useEffect(() => {
+    if (pulse === 0) return;
+    setShownFor(pulse);
+    const t = setTimeout(() => setShownFor(0), WAVE_CUE_MS);
+    return () => clearTimeout(t);
+  }, [pulse]);
+  if (shownFor === 0) return null;
+  return (
+    <div key={shownFor} className="wave-cue pointer-events-none absolute inset-x-0 top-full flex justify-center" aria-hidden="true">
+      <svg width="44" height="40" viewBox="0 0 44 40" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" className="text-amber-300 drop-shadow">
+        <path className="wave-chevron" d="M8 4 L22 14 L36 4" />
+        <path className="wave-chevron" style={{ animationDelay: '120ms' }} d="M8 15 L22 25 L36 15" />
+        <path className="wave-chevron" style={{ animationDelay: '240ms' }} d="M8 26 L22 36 L36 26" />
+      </svg>
+    </div>
+  );
+}
+
 /**
  * The order rail. Orders that leave the game stay mounted just long enough to animate out; under
  * reduced motion (or before GSAP has loaded) they are removed at once.
@@ -138,11 +167,14 @@ function TicketRail() {
   const ghosts = leaving.filter((g) => !tickets.some((t) => t.id === g.id));
   const rail = [...tickets, ...ghosts].sort((a, b) => a.id - b.id);
   return (
-    <ul className="flex min-h-[86px] items-start justify-center gap-2.5 pt-1" aria-label="Orders">
-      {rail.map((t) => (
-        <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} />
-      ))}
-    </ul>
+    <div className="relative w-full">
+      <ul className="flex min-h-[86px] items-start justify-center gap-2.5 pt-1" aria-label="Orders">
+        {rail.map((t) => (
+          <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} />
+        ))}
+      </ul>
+      <WaveCue />
+    </div>
   );
 }
 

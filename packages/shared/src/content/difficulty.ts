@@ -31,6 +31,8 @@ export const DIFFICULTY = {
   patienceRef: 80,
   /** Points for a cramped kitchen: chefs per walkable tile times this (4 chefs share the floor). */
   crowding: 18,
+  /** Share of a wave level's burst rate (above its average rate) that counts as demand. 0 to 1. */
+  wavePeakShare: 0.25,
   /** Points per twist system a level switches on (see TwistId). Data only; the systems live elsewhere. */
   twists: {
     modifiers: 4,
@@ -38,6 +40,7 @@ export const DIFFICULTY = {
     power: 5,
     fire: 5,
     movingTruck: 6,
+    waves: 10,
   } satisfies Record<TwistId, number>,
 } as const;
 

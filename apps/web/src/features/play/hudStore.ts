@@ -23,9 +23,12 @@ export interface HudState {
   paused: boolean;
   /** Short-lived served/lost pop-ups. */
   pops: Pop[];
+  /** Counts wave warnings; the rail pulses whenever it changes. Presentation only. */
+  wavePulse: number;
   sync: (state: GameState, level: LevelDef, countdownMs: number) => void;
   setPaused: (paused: boolean) => void;
   addPop: (pop: PopEvent) => void;
+  pulseWave: () => void;
   reset: () => void;
 }
 
@@ -42,6 +45,7 @@ const INITIAL = {
   finished: false,
   paused: false,
   pops: [] as Pop[],
+  wavePulse: 0,
 };
 
 /** Snapshot of the game for the HUD. The renderer and engine never read from here. */
@@ -66,5 +70,6 @@ export const useHud = create<HudState>((set) => ({
     set((s) => ({ pops: [...s.pops, { ...pop, id }] }));
     setTimeout(() => set((s) => ({ pops: s.pops.filter((p) => p.id !== id) })), 1100);
   },
+  pulseWave: () => set((s) => ({ wavePulse: s.wavePulse + 1 })),
   reset: () => set({ ...INITIAL }),
 }));

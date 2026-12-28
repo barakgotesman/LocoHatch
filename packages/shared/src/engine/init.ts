@@ -1,5 +1,6 @@
 import { getLevel } from '../content/levels.js';
 import { isMachineKind } from '../content/machines.js';
+import { nextWaveArrival } from '../content/waves.js';
 import { TICKS_PER_SEC } from './constants.js';
 import { plateTotal } from './plates.js';
 import type { GameState, StationState } from './types.js';
@@ -39,7 +40,8 @@ export function createGame(levelId: string, seed: number, players = 1, extraPlat
     plates: plateTotal(level, Math.min(players, level.chefSpawns.length), extraPlates),
     tickets: [],
     nextTicketId: 1,
-    nextSpawnTick: Math.round(level.firstTicketSec * TICKS_PER_SEC),
+    // A wave level's first customer is its first wave's first arrival; others use firstTicketSec.
+    nextSpawnTick: level.waves?.length ? nextWaveArrival(level, -1) : Math.round(level.firstTicketSec * TICKS_PER_SEC),
     score: 0,
     streak: 0,
     stats: { served: 0, expired: 0, trashed: 0, bestStreak: 0, ...(level.regulars ? { regularsServed: 0, vipsServed: 0 } : {}) },

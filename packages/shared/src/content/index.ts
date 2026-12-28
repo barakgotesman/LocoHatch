@@ -12,3 +12,4 @@ export * from './postcard.js';
 export * from './awards.js';
 export * from './machines.js';
 export * from './difficulty.js';
+export * from './waves.js';

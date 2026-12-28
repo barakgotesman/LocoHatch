@@ -2,6 +2,7 @@ import { DIFFICULTY } from '../content/difficulty.js';
 import { cookOf, getIngredient, slicedFrom, stepsOf } from '../content/ingredients.js';
 import { MACHINES, isMachineKind, producerOf } from '../content/machines.js';
 import { getRecipe } from '../content/recipes.js';
+import { waveArrivalTicks } from '../content/waves.js';
 import type { LevelDef, StationDef, StationKind, Vec } from '../content/types.js';
 import { approachTiles, findPath, isWalkable } from './grid.js';
 
@@ -159,6 +160,13 @@ function dishTravel(level: LevelDef, recipeId: string): number {
  * @returns arrivals per minute
  */
 function ordersPerMin(level: LevelDef): number {
+  // Wave levels: the schedule is data, so count the customers it brings. The average hides how
+  // sharp a burst is, so a share of the burst's own rate (the fastest wave) is added on top.
+  if (level.waves?.length) {
+    const average = (waveArrivalTicks(level).length / level.durationSec) * 60;
+    const burst = Math.max(...level.waves.map((w) => 60 / w.intervalSec));
+    return average + DIFFICULTY.wavePeakShare * Math.max(0, burst - average);
+  }
   const calm = Math.max(0, level.durationSec - level.rushSec);
   const arrivals = calm / level.spawnIntervalSec + level.rushSec / level.rushSpawnIntervalSec;
   return (arrivals / level.durationSec) * 60;

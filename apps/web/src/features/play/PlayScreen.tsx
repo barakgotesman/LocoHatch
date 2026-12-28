@@ -105,6 +105,7 @@ function PlayRun({
       for (const e of events) {
         eventFeedback(e);
         if (e.type === 'served') hud.addPop({ kind: 'served', ticketId: e.ticketId, points: e.points, multiplier: e.multiplier, perfect: e.perfect > 0 });
+        if (e.type === 'waveIncoming') hud.pulseWave();
         if (e.type === 'ticketExpired') hud.addPop({ kind: 'lost', ticketId: e.ticketId });
         if (e.type === 'levelEnd' && !saved.current) {
           saved.current = true;

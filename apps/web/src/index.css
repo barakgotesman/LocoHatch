@@ -236,3 +236,12 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] ::before, html[data-mot
   animation-iteration-count: 1 !important;
   transition-duration: 1ms !important;
 }
+
+/* Wave warning: chevrons over the order rail that bounce down in turn (see WaveCue in Hud.tsx). */
+.wave-chevron {
+  animation: wave-chevron 0.6s ease-in-out 5 both;
+}
+@keyframes wave-chevron {
+  0%, 100% { opacity: 0.35; transform: translateY(-3px); }
+  50% { opacity: 1; transform: translateY(3px); }
+}
