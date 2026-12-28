@@ -54,14 +54,14 @@ export const LEVEL_13: LevelDef = {
   ],
   durationSec: 165,
   recipes: ['margherita', 'pepperoniPizza', 'lemonade', 'fries'],
-  patienceSec: 95,
+  patienceSec: 90,
   firstTicketSec: 4,
-  spawnIntervalSec: 15,
+  spawnIntervalSec: 13.5,
   rushSec: 30,
-  rushSpawnIntervalSec: 10,
+  rushSpawnIntervalSec: 9,
   maxOpenTickets: 4,
   plates: { base: 4, perChef: 1 },
   // Arrival level for the oven: eased pressure after the shake shack's three clocks.
   breather: true,
-  starScores: [650, 2300, 4650],
+  starScores: [650, 2250, 4450],
 };

@@ -91,16 +91,16 @@ export const LEVEL_17: LevelDef = {
   ],
   durationSec: 150,
   recipes: ['hummusPita', 'salad', 'cheeseburger', 'lemonade'],
-  patienceSec: 66,
+  patienceSec: 61,
   firstTicketSec: 3,
-  spawnIntervalSec: 12,
+  spawnIntervalSec: 10.2,
   rushSec: 30,
-  rushSpawnIntervalSec: 8,
+  rushSpawnIntervalSec: 6.8,
   maxOpenTickets: 5,
   // 6 plates solo (5 open orders + 1), +1 per extra chef: generous, only stops plate spam.
   plates: { base: 5, perChef: 1 },
   twists: ['movers'],
-  starScores: [600, 2100, 4100],
+  starScores: [600, 2250, 4500],
   // The arrival at a new stop: easier than the gate before it, so the ordering test allows it.
   breather: true,
 };

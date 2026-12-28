@@ -72,5 +72,5 @@ export const LEVEL_10: LevelDef = {
   },
   twists: ['regulars'],
   // Set from the bot's worst seed (about 8000): 3 stars is just under it. Regular tips lift the score.
-  starScores: [1100, 3800, 7600],
+  starScores: [1200, 4500, 9000],
 };

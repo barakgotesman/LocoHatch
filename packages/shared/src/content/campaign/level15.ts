@@ -64,16 +64,16 @@ export const LEVEL_15: LevelDef = {
   ],
   durationSec: 170,
   recipes: ['margherita', 'pepperoniPizza', 'veggiePizza', 'fries', 'strawberryShake'],
-  patienceSec: 115,
+  patienceSec: 109,
   firstTicketSec: 3,
-  spawnIntervalSec: 14,
+  spawnIntervalSec: 12.6,
   rushSec: 30,
-  rushSpawnIntervalSec: 9,
+  rushSpawnIntervalSec: 8.1,
   maxOpenTickets: 5,
   // 6 plates solo (5 open orders + 1), +1 per extra chef: generous, only stops plate spam.
   plates: { base: 5, perChef: 1 },
   // Six units: two ovens, or an oven and a blender; three heavy machines at once blow the fuse.
   power: { capacity: 6, draws: { oven: 3, fryer: 2, blender: 2 }, resetSec: 1.5, warnAt: 0.8 },
   twists: ['power'],
-  starScores: [600, 2200, 4400],
+  starScores: [600, 2150, 4250],
 };

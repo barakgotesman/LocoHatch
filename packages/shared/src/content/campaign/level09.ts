@@ -52,16 +52,16 @@ export const LEVEL_9: LevelDef = {
   ],
   durationSec: 150,
   recipes: ['hummusPita', 'falafelPita', 'fries', 'lemonade'],
-  patienceSec: 64,
+  patienceSec: 59,
   firstTicketSec: 3,
-  spawnIntervalSec: 10,
+  spawnIntervalSec: 8.5,
   rushSec: 30,
-  rushSpawnIntervalSec: 6,
+  rushSpawnIntervalSec: 5.1,
   maxOpenTickets: 5,
   // 5 plates solo (4 open orders + 1), +1 per extra chef: generous, only stops plate spam.
   plates: { base: 5, perChef: 1 },
   // Set from the bot's worst seed (about 5600): 3 stars is just under it, like the other levels.
-  starScores: [750, 2700, 5400],
+  starScores: [900, 3500, 6900],
   // The arrival at a new stop: easier than the level before it, so the ordering test allows it.
   breather: true,
 };

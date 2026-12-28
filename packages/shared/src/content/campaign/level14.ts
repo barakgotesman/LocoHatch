@@ -60,11 +60,11 @@ export const LEVEL_14: LevelDef = {
   ],
   durationSec: 170,
   recipes: ['veggiePizza', 'pepperoniSlices', 'margheritaSlices', 'falafelPita'],
-  patienceSec: 115,
+  patienceSec: 98,
   firstTicketSec: 4,
-  spawnIntervalSec: 21,
+  spawnIntervalSec: 14.7,
   rushSec: 30,
-  rushSpawnIntervalSec: 14,
+  rushSpawnIntervalSec: 9.8,
   maxOpenTickets: 3,
   plates: { base: 3, perChef: 1 },
   modifiers: {
@@ -78,5 +78,5 @@ export const LEVEL_14: LevelDef = {
     removable: ['hummus'],
   },
   twists: ['modifiers'],
-  starScores: [480, 1800, 3550],
+  starScores: [600, 2200, 4400],
 };
