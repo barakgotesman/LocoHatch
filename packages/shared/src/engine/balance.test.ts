@@ -47,4 +47,12 @@ describe.each(LEVEL_LIST.map((l) => [l.id, l] as const))('level %s', (_id, level
       expect(s.stats.expired).toBe(0);
     }
   });
+
+  it('still earns three stars with a second chef standing in the kitchen (the plate cap grows with the crew, never stalls)', () => {
+    for (const seed of SEEDS) {
+      const s = playLevel(level.id, seed, 2);
+      expect(starsFor(level, s.score), `seed ${seed} scored ${s.score}`).toBe(3);
+      expect(s.stats.expired).toBe(0);
+    }
+  });
 });

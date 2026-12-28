@@ -123,6 +123,17 @@ export interface ModifierConfig {
   removable?: string[];
 }
 
+/**
+ * How many plates a level owns in total (decision 0011): `base + perChef x chefs`. Plates in play
+ * (held, on counters) and plates in the racks add up to this, always.
+ */
+export interface PlateSupply {
+  /** Plates that exist whatever the party size. */
+  base: number;
+  /** Extra plates per chef, so a bigger crew is never short of plates for its hands. */
+  perChef: number;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -141,6 +152,8 @@ export interface LevelDef {
   rushSec: number;
   rushSpawnIntervalSec: number;
   maxOpenTickets: number;
+  /** Plates in the level. Leave out for the default: `maxOpenTickets` plus one per chef. */
+  plates?: PlateSupply;
   /** Ticket twists. Leave out for a plain level (no twists, no extra RNG use). */
   modifiers?: ModifierConfig;
   /** Score needed for 1, 2 and 3 stars. */

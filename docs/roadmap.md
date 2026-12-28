@@ -40,7 +40,7 @@ Each mid-campaign system is switched on by level data, never by checking a level
 |---|---|---|
 | 5 | Drink tap, lemonade | Built (combine machines; two things on one plate) |
 | 6 | Blender, shakes, toaster, steak, salad | Built (unattended machine) |
-| 7 | Sink | Dirty plates return and must be washed |
+| 7 | Sink | Dirty plates return and must be washed (plate limit built, decision 0011; the dirty path is one extension point, `recyclePlate`) |
 | 8 | Generator and fuse box | Power system (a level flag), power meter |
 | 9 | Tacos, tortilla press, sauces | New assembly order |
 | 10 | Combo meals | Multi-dish tickets |

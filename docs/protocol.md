@@ -32,7 +32,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 | `room:joined` | `{ code, seat }` | To one socket. |
 | `room:closed` | `{ reason: 'host' \| 'expired' }` | The party is gone; the socket has left the room. |
 | `game:start` | `{ levelId, seed, players, countdownMs, looks? }` | `looks[seat] = { color, skin, hat }` so every phone draws every chef. Also sent to a phone that rejoins mid-game. |
-| `game:snapshot` | `{ tick, state }` | Full engine state, 10 Hz. |
+| `game:snapshot` | `{ tick, state }` | Full engine state, 10 Hz. `state.plates` is the shared plate pool (decision 0011). |
 | `game:events` | `{ tick, events }` | The `levelEnd` event is `{ type, score, stars, awards? }`; `awards = [{ id, seat }]` is optional (older servers omit it), decided by the server from per-chef tallies in the engine state (`LevelEndEventSchema`). Clients never send stats. See `docs/decisions/0007-coop-awards.md`. |
 | `game:emote` | `{ seat, emote }` | |
 | `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`. |

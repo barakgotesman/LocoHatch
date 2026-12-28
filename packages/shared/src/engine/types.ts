@@ -119,6 +119,8 @@ export interface GameState {
   rng: number;
   chefs: ChefState[];
   stations: Record<string, StationState>;
+  /** Plates in the racks (the shared pool). Plates in hands and on stations are the rest of the level's total. */
+  plates: number;
   /** Open tickets, oldest first. */
   tickets: Ticket[];
   nextTicketId: number;
@@ -142,7 +144,8 @@ export type Command =
   /** Double-tap on the floor: dash there. Upgrades a walk to the same tile if one is queued. */
   | { type: 'dash'; chef: number; to: Vec };
 
-export type BlockReason = 'handsFull' | 'handsEmpty' | 'unreachable' | 'queueFull' | 'invalid' | 'cantPlate';
+/** `noPlates`: the rack is empty. `plateUsed`: a plate with food on it cannot go back to the rack. */
+export type BlockReason = 'handsFull' | 'handsEmpty' | 'unreachable' | 'queueFull' | 'invalid' | 'cantPlate' | 'noPlates' | 'plateUsed';
 
 /** Facts about what just happened, for sound, haptics and effects. They never change the rules. */
 export type GameEvent =
@@ -150,6 +153,8 @@ export type GameEvent =
   | { type: 'placed'; chef: number; stationId: string }
   | { type: 'plated'; chef: number; stationId: string }
   | { type: 'trashed'; chef: number; burnt: boolean }
+  /** An empty plate went back to a rack. */
+  | { type: 'plateReturned'; chef: number; stationId: string }
   | {
       type: 'served';
       chef: number;

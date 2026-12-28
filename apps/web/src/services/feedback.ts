@@ -159,6 +159,7 @@ export function eventFeedback(event: GameEvent): void {
       stopLoop(event.stationId);
       sfx('took');
       return;
+    case 'plateReturned':
     case 'placed':
       sfx('placed');
       return;

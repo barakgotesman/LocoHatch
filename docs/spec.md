@@ -59,8 +59,9 @@ Haptics use the Vibration API, which iOS Safari does not support. On iOS, motion
 - A chef holds **exactly one thing**: an ingredient, a cooked item, or a plate.
 - Dishes are built **on a plate sitting on a counter**: drop ingredients onto it one by one. A plate in hand can also receive an item from a station (e.g. tap the grill holding a plate to plate the patty).
 - The finished plate is carried to the hatch and served.
-- **Levels 1-6:** a plate rack refills itself; plates are unlimited.
-- **Level 7+:** served plates come back dirty to a return slot and must be washed at the sink before reuse.
+- **Plates are limited** (decision 0011). Each level has a fixed number of plates in one shared pool (generous in levels 1-6: open orders + 1 per chef). Tapping a rack with empty hands takes one; if the pool is empty the tap is blocked (shake). Tapping a rack while holding an **empty** plate puts it back; a plate with food cannot be returned (trash or serve it).
+- **Levels 1-6:** a served or trashed plate returns to the pool at once.
+- **Level 7+:** served plates come back dirty to a return slot and must be washed at the sink before reuse. The bigger-rack upgrade adds plates.
 
 ### Rules
 - Chopping progresses only while a chef stays at the board.
@@ -341,7 +342,7 @@ M1 is the go/no-go point: if tap-to-queue is not fun, we change controls before 
 | Fire | Only from level 11. Earlier levels: food burns, no fire. |
 | Power | No power system before level 8 (no meter, fuse or power upgrade). |
 | Carrying | One item per chef; dishes are built on plates. |
-| Plates | Unlimited self-refilling rack in L1-6; washing from L7. |
+| Plates | Limited shared pool per level (generous in L1-6); return an empty plate to the rack; serve or trash gives the plate back at once in L1-6; washing from L7. |
 | Streak | Resets on out-of-order serve or a customer walking out. Nothing else. |
 | Floor tap | Walk there. Double-tap = dash. |
 | Co-op size | Tune for 2 at launch; engine and protocol support 4; 3-4 unlocked after a crowding playtest (M6). |

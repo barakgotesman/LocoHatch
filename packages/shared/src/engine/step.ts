@@ -330,10 +330,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'oven':
       return interactHeat(chef, def, st, events, block, Boolean(getLevel(s.levelId).modifiers));
     case 'plateRack':
-      if (chef.held) return block('handsFull');
-      chef.held = { kind: 'plate', items: [] };
-      events.push({ type: 'took', chef: chef.id, stationId: def.id });
-      return;
+      return interactRack(s, chef, def, events, block);
     case 'hatch':
       if (!chef.held) return block('handsEmpty');
       if (chef.held.kind !== 'plate') {
@@ -344,6 +341,8 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
     case 'trash': {
       if (!chef.held) return block('handsEmpty');
       const burnt = chef.held.kind === 'plate' ? chef.held.items.some((i) => i.cook === 'burnt') : chef.held.item.cook === 'burnt';
+      // Only the food is thrown away: the plate itself goes back into circulation.
+      if (chef.held.kind === 'plate') recyclePlate(s);
       chef.held = null;
       s.stats.trashed += 1;
       events.push({ type: 'trashed', chef: chef.id, burnt });
@@ -356,6 +355,46 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       // Handled by interactBoard / interactMachine; listed so the switch stays exhaustive.
       return;
   }
+}
+
+/**
+ * Plate rack: take a plate from the shared pool, or put an empty plate in hand back. Every rack
+ * of a level shares one pool, so it does not matter which rack a plate returns to.
+ * @param s - working copy of the state
+ * @param chef - the acting chef
+ * @param def - the rack
+ * @param events - event sink
+ * @param block - reports a blocked action
+ */
+function interactRack(s: GameState, chef: ChefState, def: StationDef, events: GameEvent[], block: (reason: BlockReason) => void): void {
+  const held = chef.held;
+  if (!held) {
+    if (s.plates <= 0) return block('noPlates');
+    s.plates -= 1;
+    chef.held = { kind: 'plate', items: [] };
+    events.push({ type: 'took', chef: chef.id, stationId: def.id });
+    return;
+  }
+  if (held.kind !== 'plate') return block('handsFull');
+  // Food on the plate: it has to be served or trashed, never shelved.
+  if (held.items.length > 0) return block('plateUsed');
+  chef.held = null;
+  s.plates += 1;
+  events.push({ type: 'plateReturned', chef: chef.id, stationId: def.id });
+}
+
+/**
+ * Put a plate that just left play (served, or thrown out with its food) back into circulation.
+ * The one place plates are recycled.
+ *
+ * DIRTY-PLATE EXTENSION POINT (decision 0011, level 7+): when the sink system exists, a level
+ * flag decides here whether a served plate goes to the dirty return slot (and is washed back
+ * into `s.plates` later) instead of straight into the pool. Callers do not change. Not built yet,
+ * so every level recycles at once.
+ * @param s - working copy of the state
+ */
+function recyclePlate(s: GameState): void {
+  s.plates += 1;
 }
 
 /**
@@ -725,6 +764,7 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   s.stats.served += 1;
   s.tickets.splice(index, 1);
   chef.held = null;
+  recyclePlate(s);
   events.push({
     type: 'served',
     chef: chef.id,
