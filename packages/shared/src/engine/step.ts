@@ -555,7 +555,8 @@ function interactMachine(chef: ChefState, def: StationDef, st: StationState, eve
       return true;
     }
     if (held.kind === 'plate') {
-      if (held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+      // A product that still needs heat (the raw pizza) must be baked first, never plated as it is.
+      if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
       held.items.push(there.item);
       st.thing = null;
       events.push({ type: 'plated', chef: chef.id, stationId: def.id });

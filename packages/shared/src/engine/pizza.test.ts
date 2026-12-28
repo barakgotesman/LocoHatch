@@ -209,6 +209,13 @@ describe('slicing', () => {
     expect(s.chefs[0]!.held).toMatchObject({ kind: 'plate', items: [{ id: 'margheritaPizza' }] });
   });
 
+  it('will not plate a raw pizza straight from the table: it has to be baked first', () => {
+    const s = doTaps(built(['crate-basil']), ['plates', 'table']);
+    expect(s.events).toContainEqual({ type: 'blocked', chef: 0, reason: 'cantPlate' });
+    expect(s.state.chefs[0]!.held).toMatchObject({ kind: 'plate', items: [] });
+    expect(s.state.stations['table']!.thing).toMatchObject({ item: { id: 'margheritaPizza', cook: 'raw' } });
+  });
+
   it('refuses an unbaked pizza and ordinary ingredients on a board', () => {
     const s = doTaps(built(['crate-basil']), ['table']).state;
     expect(doTaps(s, ['board-0']).events).toContainEqual({ type: 'blocked', chef: 0, reason: 'invalid' });
