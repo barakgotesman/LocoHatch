@@ -14,6 +14,20 @@
 | 5 | 20 levels, Chill mode, upgrades | **20 levels built** (see "Then: content"). Chill mode, truck upgrades and coins not started. |
 | 6 | Polish, onboarding, 3-4 player playtest | Not started. |
 
+## Next session: start here (handoff, 2026-12-28)
+State: all 20 levels are merged on `main`; typecheck, lint, 541 tests and build pass. **22 commits are not pushed** (push only when the owner says so; `origin/main` is at the earlier merge). Nothing is deployed.
+
+To do, in this order:
+1. **Ask the owner about pushing `main`** (the new README is the public landing page).
+2. **Look at it on a phone** (owner): `npm run dev:lan`, then `?unlock=all`. Never seen yet: levels 7-20, the White City map region, the combo ticket, and the wave, fire, power, truck and cart cues. Fix what is wrong; everything else below is reprioritised by it.
+3. **Lesson cards and ticket UI** for regulars/VIPs (L10: a face or name on the ticket, a VIP cue, a results line) and order twists (L14: a ticket badge for extra / hold / well done). Cards exist for stations, ingredients, waves, combos, ordered dishes and the truck.
+4. **Difficulty of levels 12-20**: structural changes (bigger menus, layouts, extra twists), not tighter timers (see "Then: content"). Re-derive stars for 18-20 with the pipelined bot. Remove the temporary `breather: true` on levels 12 and 18 when the numbers allow.
+5. **Housekeeping**: move levels 1-6 from `content/levels.ts` into `content/campaign/level0N.ts` (golden tests prove nothing changed); add a sign or guide entry for the `cart` station; decide on shooing the cat (needs a protocol command).
+6. **Git cleanup**: about 27 stale agent worktrees and `worktree-agent-*` branches are left over (all merged). Remove them with `git worktree remove` and `git branch -d` after checking nothing is unmerged.
+7. Then the older list below: performance, co-op polish, deploys (ask first), art pass, Chill mode and upgrades.
+
+Decisions waiting for the owner are listed further down; the postcard-name question (names now follow the district, so levels 2 and 3 changed emblem) is new.
+
 ## Next: stabilise (first)
 1. **Real-phone pass (owner).** Solo and, with the co-op server running, two phones. Note speed, sound, controls and anything that looks off. Everything below is reprioritised by what this finds.
 2. **Performance.** The map and kitchen draw many triangles (about 110k-190k), and a 4-chef co-op kitchen is at 97 draw calls on level 2 (budget 100), so the kitchen has no headroom left; each chef costs 6 calls. Trim geometry, then measure on a mid-range phone against the budget: 60 fps (30 on mid-range), under 100 draw calls.
