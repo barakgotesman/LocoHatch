@@ -1,12 +1,15 @@
-import { cookOf, getIngredient, stepsOf } from '../../content/ingredients.js';
+import { cookOf, getIngredient, slicedFrom, stepsOf } from '../../content/ingredients.js';
+import { getModifier } from '../../content/modifiers.js';
 import { getLevel } from '../../content/levels.js';
 import { MACHINES, isMachineKind, isSubMultiset, producerOf } from '../../content/machines.js';
 import { getRecipe } from '../../content/recipes.js';
 import type { LevelDef, StationDef } from '../../content/types.js';
 import { createGame } from '../init.js';
+import { TICKS_PER_SEC } from '../constants.js';
+import { approachTiles, isAdjacent } from '../grid.js';
 import { isReady, nextStep } from '../prep.js';
 import { step } from '../step.js';
-import { nextRecipeId } from '../tickets.js';
+import { nextRecipeId, requiredItems } from '../tickets.js';
 import type { Command, GameState, IngredientItem, Thing } from '../types.js';
 
 /**
@@ -148,7 +151,31 @@ export function botCommands(s: GameState): Command[] {
   const recipe = getRecipe(nextRecipeId(ticket));
   // Ordered dishes (sabich): layers go on bottom first, so only the next layer may be reached for.
   const order = recipe.ordered ? (recipe.order ?? recipe.items) : null;
-  const want = order ?? recipe.items;
+  // The ticket's twist changes what the plate must hold (an extra topping, one left out).
+  const want = order ?? requiredItems(recipe, ticket.modifier);
+  /** The ingredient a well-done ticket wants pulled in the last seconds before it burns. */
+  const wellDoneId = ticket.modifier?.kind === 'wellDone' ? ticket.modifier.ingredient : null;
+
+  /**
+   * The tap that takes a finished item off a heat station, or null while it is not ready. A
+   * well-done item is pulled inside its short window: the chef first stands next to the station,
+   * then taps only while the window is open (an empty list means "keep waiting here").
+   * @param heat - the heat station holding the item
+   * @param id - the ingredient on it
+   * @returns a command list, or null when there is nothing to pull yet
+   */
+  const pull = (heat: StationDef, id: string): Command[] | null => {
+    const item = at(heat);
+    if (!item || item.id !== id) return null;
+    if (id !== wellDoneId) return item.cook === 'cooked' ? tap(heat.id) : null;
+    if (item.cook === 'burnt') return null;
+    if (!isAdjacent(chef.pos, heat)) return [{ type: 'tapFloor', chef: 0, to: approachTiles(level, heat)[0]! }];
+    const burnAt = Math.round((cookOf(getIngredient(id))?.burnSec ?? 0) * TICKS_PER_SEC);
+    const window = Math.round((getModifier('wellDone').wellDoneWindowSec ?? 0) * TICKS_PER_SEC);
+    const ticks = s.stations[heat.id]?.progressTicks ?? 0;
+    // A small margin on both sides: a tap lands on the very next tick, so aim inside the window.
+    return ticks >= burnAt - window + 3 && ticks < burnAt - 3 ? tap(heat.id) : [];
+  };
 
   if (held?.kind === 'plate') {
     let missing = missingItems(want, held.items);
@@ -161,20 +188,24 @@ export function botCommands(s: GameState): Command[] {
     if (!missing) return tap(trash.id);
     if (missing.length === 0) return tap(stations('hatch')[1]?.id ?? stations('hatch')[0]!.id);
     for (const id of missing) {
-      const prod = producerOf(id);
-      if (prod) {
-        const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id && isReady(at(d)!));
-        if (ready) return tap(ready.id);
-        // A made dish that still needs heat (a pizza) is collected from the oven once baked.
-        const hk = heatKind(id);
-        const baked = hk ? stations(hk).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked') : undefined;
-        if (baked) return tap(baked.id);
+      // A cut pizza: the slices wait on a board once the knife work is done.
+      if (slicedFrom(id)) {
+        const cutBoard = stations('board').find((d) => at(d)?.id === id && isReady(at(d)!));
+        if (cutBoard) return tap(cutBoard.id);
         continue;
       }
       const kind = heatKind(id);
       if (kind) {
-        const heat = stations(kind).find((d) => at(d)?.id === id && at(d)?.cook === 'cooked');
-        if (heat) return tap(heat.id);
+        for (const heat of stations(kind)) {
+          const act = pull(heat, id);
+          if (act) return act;
+        }
+        continue;
+      }
+      const prod = producerOf(id);
+      if (prod) {
+        const ready = stations(prod.machine.kind).find((d) => at(d)?.id === id);
+        if (ready) return tap(ready.id);
         continue;
       }
       if (needsBoard(id)) {
@@ -198,6 +229,12 @@ export function botCommands(s: GameState): Command[] {
       const free = stations('board').find((d) => !s.stations[d.id]?.thing);
       if (free) return tap(free.id);
     }
+    // A baked pizza the ticket wants sliced goes on a free board to be cut.
+    const cutInto = getIngredient(held.item.id).slice?.into;
+    if (cutInto && isReady(held.item) && want.includes(cutInto)) {
+      const free = stations('board').find((d) => !s.stations[d.id]?.thing);
+      if (free) return tap(free.id);
+    }
     if (isReady(held.item)) {
       // A finished ingredient may be an input for a machine that has room for it.
       const target = level.stations.find((d) => {
@@ -211,15 +248,31 @@ export function botCommands(s: GameState): Command[] {
   }
 
   // Hands empty. Count what is already in progress so nothing is prepared twice.
-  for (const id of want) {
-    if (producerOf(id)) {
-      const hk = heatKind(id);
-      if (hk) {
-        // Made, but not baked yet: carry it from the machine to the heat, then leave it there.
-        const made = stations(producerOf(id)!.machine.kind).find((d) => at(d)?.id === id);
-        if (made) return tap(made.id);
-        if (stations(hk).some((d) => at(d)?.id === id)) continue;
+  for (const wanted of want) {
+    // Slices are made from a whole baked pizza: bake it, then cut it on a board.
+    const cut = slicedFrom(wanted);
+    const id = cut ? cut.source.id : wanted;
+    if (cut) {
+      const onBoard = stations('board').find((d) => at(d)?.id === wanted || at(d)?.id === id);
+      if (onBoard) {
+        // Cutting in progress (or abandoned): the knife work needs empty hands, so finish it first.
+        if (at(onBoard)!.id === id) return tap(onBoard.id);
+        continue;
       }
+      const oven = stations(heatKind(id)!).find((d) => at(d)?.id === id);
+      if (oven) {
+        const free = stations('board').some((d) => !s.stations[d.id]?.thing);
+        // Baked: carry it to a board. Still baking: wait empty-handed, a plate in hand could not take it.
+        return at(oven)!.cook === 'cooked' && free ? tap(oven.id) : [];
+      }
+    }
+    if (producerOf(id)) {
+      // The raw pizza made at the table still has to go to the oven.
+      const raw = stations(producerOf(id)!.machine.kind).find((d) => at(d)?.id === id && !isReady(at(d)!));
+      if (raw) return tap(raw.id);
+      // Already in an oven (baking or baked): never start a second one.
+      const heatK = heatKind(id);
+      if (heatK && stations(heatK).some((d) => at(d)?.id === id)) continue;
       const act = feedMachine(id);
       if (act) return act;
       continue;
