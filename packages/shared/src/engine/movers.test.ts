@@ -83,10 +83,10 @@ function levelCycle(level: LevelDef): number {
 /**
  * Connected components of the floor at a tick (stations, walls and movers block).
  * @param level - level
- * @param tick - tick
+ * @param tick - tick, or undefined to ignore movers (the bare floor plan)
  * @returns map from tile key to component number, and the id of the biggest component
  */
-function components(level: LevelDef, tick: number): { of: Map<string, number>; main: number } {
+function components(level: LevelDef, tick: number | undefined): { of: Map<string, number>; main: number } {
   const of = new Map<string, number>();
   const sizes: number[] = [];
   for (let y = 0; y < level.rows; y++) {
@@ -177,6 +177,9 @@ describe.each(MOVER_LEVELS.map((l) => [l.id, l] as const))('mover level %s', (_i
     const cycle = levelCycle(level);
     expect(cycle).toBeLessThan(40000);
     // Longest run of consecutive ticks each thing was cut off from the main floor.
+    // Walled-in corners of the floor plan itself are not the movers' doing: only tiles the bare plan connects count.
+    const bare = components(level, undefined);
+    const connected = (x: number, y: number): boolean => bare.of.get(`${x},${y}`) === bare.main;
     const run = new Map<string, number>();
     const worst = new Map<string, number>();
     const bump = (k: string, cut: boolean): void => {
@@ -195,7 +198,7 @@ describe.each(MOVER_LEVELS.map((l) => [l.id, l] as const))('mover level %s', (_i
       // No free tile may be walled in (a chef standing there would be trapped).
       for (let y = 0; y < level.rows; y++) {
         for (let x = 0; x < level.cols; x++) {
-          if (isWalkable(level, { x, y }, 0) || isWalkable(level, { x, y })) bump(`tile ${x},${y}`, isWalkable(level, { x, y }, t) && of.get(`${x},${y}`) !== main);
+          if (connected(x, y)) bump(`tile ${x},${y}`, isWalkable(level, { x, y }, t) && of.get(`${x},${y}`) !== main);
         }
       }
     }
