@@ -38,6 +38,8 @@ export const DIFFICULTY = {
     power: 5,
     fire: 5,
     movingTruck: 6,
+    // Every served plate costs a wash trip (walk to the sink, stand there), so it weighs more than a flag.
+    dirtyPlates: 7,
   } satisfies Record<TwistId, number>,
 } as const;
 

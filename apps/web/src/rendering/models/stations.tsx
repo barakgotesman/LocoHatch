@@ -37,6 +37,7 @@ const TOPS: Record<StationKind, number> = {
   [STATION.tap]: 0.55,
   [STATION.blender]: 0.55,
   [STATION.pizzaTable]: 0.58,
+  [STATION.sink]: 0.55,
 };
 
 /**
@@ -143,6 +144,39 @@ function plateRack(b: Builders, t: Theme, count: number): undefined {
     }
     // The dowels stay when a stack is empty, so a bare rack still reads as a plate rack.
     for (const dz of [-1, 1]) b.steel.add(cyl(0.012, 0.012, 0.26, 6), t.steel, { pos: [x, 0.63, dz * 0.23] });
+  }
+  return undefined;
+}
+
+/** Most dirty plates a sink pile can show; a bigger count is drawn as a full pile. */
+export const MAX_DIRTY_PLATES = 8;
+
+/**
+ * Sink with `count` dirty plates piled on its left: a steel basin with a tap on the right and a
+ * crooked, stained stack on the left. The pile is tilted plate by plate with brown scraps on top,
+ * so "dirty" is a shape (a leaning, lumpy pile) and never colour alone, and its height is the count.
+ * Part of one merged model; the game swaps the geometry when the count changes.
+ * @param b - builders
+ * @param t - theme
+ * @param count - dirty plates to show
+ * @returns nothing: a sink has no hot surface
+ */
+function sink(b: Builders, t: Theme, count: number): undefined {
+  cabinet(b, t, TOPS[STATION.sink]);
+  // Basin: a dark recess in a steel rim, filled with soapy water and bubbles, and a gooseneck tap.
+  b.steel.add(rbox(0.5, 0.04, 0.5, 0.015), t.steel, { pos: [0.2, 0.56, 0.0] });
+  b.matte.add(rbox(0.4, 0.03, 0.4, 0.01), '#6FB7D9', { pos: [0.2, 0.57, 0.0] });
+  for (const [x, z, r] of [[0.12, 0.08, 0.05], [0.28, -0.06, 0.04], [0.22, 0.12, 0.03]] as const) b.matte.add(sphere(r, 8, 6), '#FFFFFF', { pos: [x, 0.6, z], scale: [1, 0.8, 1] });
+  b.steel.add(cyl(0.03, 0.03, 0.34, 8), t.steel, { pos: [0.2, 0.74, -0.34] });
+  b.steel.add(cyl(0.025, 0.025, 0.2, 8), t.steel, { pos: [0.2, 0.9, -0.25], rot: [Math.PI / 2, 0, 0] });
+  // The dirty pile.
+  const shown = Math.max(0, Math.min(MAX_DIRTY_PLATES, count));
+  for (let i = 0; i < shown; i++) {
+    const tilt = (i % 2 ? 1 : -1) * 0.07;
+    const y = 0.56 + i * 0.045;
+    b.matte.add(lathe([[0, 0], [0.16, 0], [0.2, 0.02], [0.21, 0.03], [0, 0.03]], 14), '#CFC6B4', { pos: [-0.22 + (i % 3 - 1) * 0.02, y, 0], rot: [tilt, 0, -tilt] });
+    // Scraps of food stuck to the plate.
+    b.matte.add(sphere(0.045, 6, 4), '#7A4A22', { pos: [-0.22 + (i % 3) * 0.06 - 0.06, y + 0.04, 0.05 - (i % 2) * 0.1], scale: [1.4, 0.5, 1] });
   }
   return undefined;
 }
@@ -370,6 +404,8 @@ const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat
 
   [STATION.plateRack]: (b, t) => plateRack(b, t, FULL_RACK),
 
+  [STATION.sink]: (b, t) => sink(b, t, 0),
+
   [STATION.hatch]: (b, t) => {
     // Truck-painted cabinet under a wooden pass ledge with a trim-colored front band.
     b.matte.add(rbox(0.96, 0.52, 0.9, 0.03), t.body, { pos: [0, 0.26, 0] });
@@ -436,14 +472,17 @@ export function stationModel(kind: string, theme: Theme, plates?: number): Stati
     modelCache.set(theme, byKind);
   }
   // Racks are cached per plate count, so changing the count swaps geometry and nothing else.
-  const shown = kind === STATION.plateRack && plates !== undefined ? Math.max(0, Math.min(MAX_RACK_PLATES, plates)) : undefined;
+  const shown =
+    (kind === STATION.plateRack || kind === STATION.sink) && plates !== undefined
+      ? Math.max(0, Math.min(kind === STATION.sink ? MAX_DIRTY_PLATES : MAX_RACK_PLATES, plates))
+      : undefined;
   const key = shown === undefined ? kind : `${kind}#${shown}`;
   let model = byKind.get(key);
   if (!model) {
     const b: Builders = { matte: new ModelBuilder(), steel: new ModelBuilder(), wood: new ModelBuilder(), lamp: new ModelBuilder() };
     const builder =
       shown !== undefined
-        ? (bb: Builders, t: Theme) => plateRack(bb, t, shown)
+        ? (bb: Builders, t: Theme) => (kind === STATION.sink ? sink(bb, t, shown) : plateRack(bb, t, shown))
         : Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind as StationKind] : undefined;
     let heat: StationModel['heat'];
     if (builder) heat = builder(b, theme);
@@ -501,6 +540,30 @@ function RackKind({ defs, host, theme }: { defs: readonly StationDef[]; host: Ga
     if (now !== count) setCount(now);
   });
   const model = stationModel(STATION.plateRack, theme, count);
+  return (
+    <group>
+      {(Object.keys(model.parts) as MatKey[]).map((slot) => (
+        <KindPart key={`${slot}-${count}`} geometry={model.parts[slot]!} material={MATERIALS[slot]} defs={defs} />
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Every sink of the level. They share one dirty pile (the level's count), drawn as a leaning stack
+ * of stained plates whose height is the count. Display only: it reads the count.
+ * @param props.defs - the sink stations
+ * @param props.host - running game
+ * @param props.theme - active theme
+ */
+function SinkKind({ defs, host, theme }: { defs: readonly StationDef[]; host: GameHost; theme: Theme }) {
+  const read = (): number => host.state.dirty ?? 0;
+  const [count, setCount] = useState(read);
+  useFrame(() => {
+    const now = read();
+    if (now !== count) setCount(now);
+  });
+  const model = stationModel(STATION.sink, theme, count);
   return (
     <group>
       {(Object.keys(model.parts) as MatKey[]).map((slot) => (
@@ -639,6 +702,7 @@ export function StationModels({ level, host, theme }: { level: LevelDef; host: G
       {lamps && <mesh geometry={lamps} material={lampMat} raycast={() => null} />}
       {groups.map(([kind, defs]) => {
         if (kind === STATION.plateRack) return <RackKind key={kind} defs={defs} host={host} theme={theme} />;
+        if (kind === STATION.sink) return <SinkKind key={kind} defs={defs} host={host} theme={theme} />;
         const model = stationModel(kind, theme);
         return (
           <group key={kind}>

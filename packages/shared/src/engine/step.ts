@@ -2,6 +2,7 @@ import { cookOf, getIngredient } from '../content/ingredients.js';
 import { getLevel } from '../content/levels.js';
 import { getRecipe } from '../content/recipes.js';
 import { SCORING } from '../content/scoring.js';
+import { SINK } from '../content/sink.js';
 import { MACHINES, isMachineKind, isSubMultiset, matchesInputs } from '../content/machines.js';
 import type { MachineRecipe } from '../content/machines.js';
 import type { HeatStationKind, LevelDef, MachineStationKind, SliceDef, StationDef, StationKind } from '../content/types.js';
@@ -287,6 +288,8 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
   if (!st) return true;
   // A board can keep the chef busy; every other station acts once.
   if (def.kind === 'board') return interactBoard(s, chef, def, st, events);
+  // The sink keeps the chef at work too: washing only advances while they stand there.
+  if (def.kind === 'sink') return interactSink(s, chef, def, st, events);
   // Machines can keep the chef at work too (attended ones).
   if (isMachineKind(def.kind)) return interactMachine(chef, def, st, events);
   interactOnce(s, chef, def, st, events);
@@ -342,13 +345,15 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       if (!chef.held) return block('handsEmpty');
       const burnt = chef.held.kind === 'plate' ? chef.held.items.some((i) => i.cook === 'burnt') : chef.held.item.cook === 'burnt';
       // Only the food is thrown away: the plate itself goes back into circulation.
-      if (chef.held.kind === 'plate') recyclePlate(s);
+      // An empty plate was never used, so it goes back clean; a plate with food comes back dirty.
+      if (chef.held.kind === 'plate') recyclePlate(s, chef.held.items.length > 0);
       chef.held = null;
       s.stats.trashed += 1;
       events.push({ type: 'trashed', chef: chef.id, burnt });
       return;
     }
     case 'board':
+    case 'sink':
     case 'tap':
     case 'blender':
     case 'pizzaTable':
@@ -384,17 +389,49 @@ function interactRack(s: GameState, chef: ChefState, def: StationDef, events: Ga
 }
 
 /**
- * Put a plate that just left play (served, or thrown out with its food) back into circulation.
- * The one place plates are recycled.
- *
- * DIRTY-PLATE EXTENSION POINT (decision 0011, level 7+): when the sink system exists, a level
- * flag decides here whether a served plate goes to the dirty return slot (and is washed back
- * into `s.plates` later) instead of straight into the pool. Callers do not change. Not built yet,
- * so every level recycles at once.
+ * Put a plate that just left play (served, or thrown out) back into circulation. The one place
+ * plates are recycled. On a level with `dirtyPlates`, a plate that was used comes back dirty and
+ * waits at the sink (`s.dirty`) until a chef washes it; an unused plate, and every plate on a
+ * level without the flag, goes straight back into the clean pool. Plates are never lost: each is
+ * clean in the pool, dirty at the sink, in a hand or on a station, so a wash can always free one.
  * @param s - working copy of the state
+ * @param used - true when the plate had food on it (it is dirty); false for a clean empty plate
  */
-function recyclePlate(s: GameState): void {
+function recyclePlate(s: GameState, used: boolean): void {
+  if (used && getLevel(s.levelId).dirtyPlates) s.dirty = (s.dirty ?? 0) + 1;
+  else s.plates += 1;
+}
+
+/**
+ * Sink: an attended wash station. An empty-handed chef taps it and stays while the wash advances
+ * (walking away pauses it, tapping again resumes, exactly like chopping); when it completes one
+ * dirty plate goes back into the racks clean. With nothing to wash, or with hands full, the tap is
+ * refused. Only the chef's presence is needed, so a dirty plate can always be recovered.
+ * @param s - working copy of the state
+ * @param chef - the acting chef
+ * @param def - the sink station
+ * @param st - its runtime state (progress of the plate being washed)
+ * @param events - event sink
+ * @returns true when the action is over, false while still washing
+ */
+function interactSink(s: GameState, chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
+  const block = (reason: BlockReason): boolean => {
+    events.push({ type: 'blocked', chef: chef.id, reason });
+    return true;
+  };
+  if (chef.held) return block('handsFull');
+  if ((s.dirty ?? 0) <= 0) {
+    st.progressTicks = 0;
+    return block('invalid');
+  }
+  if (st.progressTicks === 0) events.push({ type: 'workStarted', stationId: def.id });
+  st.progressTicks += 1;
+  if (st.progressTicks < Math.round(SINK.washSec * TICKS_PER_SEC)) return false;
+  st.progressTicks = 0;
+  s.dirty = (s.dirty ?? 0) - 1;
   s.plates += 1;
+  events.push({ type: 'plateWashed', chef: chef.id, stationId: def.id });
+  return true;
 }
 
 /**
@@ -764,7 +801,7 @@ function serve(s: GameState, chef: ChefState, events: GameEvent[]): void {
   s.stats.served += 1;
   s.tickets.splice(index, 1);
   chef.held = null;
-  recyclePlate(s);
+  recyclePlate(s, true);
   events.push({
     type: 'served',
     chef: chef.id,

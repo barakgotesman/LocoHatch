@@ -54,7 +54,7 @@ const DISH = ['bun', 'patty'];
 
 /**
  * Turn a token from the lesson data into something drawable.
- * @param token - ingredient id, `plate`, `dish` or `burnt`
+ * @param token - ingredient id, `plate`, `dish`, `burnt` or `dirty`
  * @returns the load
  */
 function load(token: string): Load {
@@ -74,6 +74,10 @@ export function frameFor(step: IntroStep): Frame {
   const base = { station, action };
   const heated = station === 'grill' || station === 'fryer' || station === 'toaster' || station === 'oven';
 
+  if (item === 'dirty') {
+    // Washing: a used plate (a crumb of burnt food on it) turns into a clean one while the bar fills.
+    return { ...base, before: { on: { kind: 'plate', bits: [{ id: 'patty', cook: 'burnt', chopped: false }] }, hand: null }, after: { on: plated([]), hand: null } };
+  }
   if (action === 'wait' && item) {
     return { ...base, before: { on: food(item), hand: null }, after: { on: food(item, 'cooked'), hand: null } };
   }

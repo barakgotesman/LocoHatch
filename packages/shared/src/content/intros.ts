@@ -20,9 +20,9 @@ export type IntroAction = 'tap' | 'chop' | 'wait';
 
 /**
  * A thing drawn on a station or in the chef's hands: an ingredient id, or one of these tokens.
- * `plate` is an empty plate, `dish` a finished plate, `burnt` ruined food.
+ * `plate` is an empty plate, `dish` a finished plate, `burnt` ruined food, `dirty` a used plate.
  */
-export const INTRO_TOKENS = ['plate', 'dish', 'burnt'] as const;
+export const INTRO_TOKENS = ['plate', 'dish', 'burnt', 'dirty'] as const;
 export type IntroToken = (typeof INTRO_TOKENS)[number];
 
 export interface IntroStep {
@@ -271,6 +271,16 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'board', holding: 'pepperoniPizza', action: 'tap' },
       { station: 'board', item: 'pepperoniSlices', action: 'chop' },
       { station: 'board', item: 'pepperoniSlices', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Served plates come back dirty: stand at the sink while the hourglass runs, then take the clean plate.
+    id: 'sink',
+    teaches: [{ kind: 'station', id: 'sink' }],
+    steps: [
+      { station: 'hatch', holding: 'dish', action: 'tap' },
+      { station: 'sink', item: 'dirty', action: 'wait' },
+      { station: 'plateRack', action: 'tap' },
     ],
   },
 ];

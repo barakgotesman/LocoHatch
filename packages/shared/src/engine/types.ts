@@ -121,6 +121,11 @@ export interface GameState {
   stations: Record<string, StationState>;
   /** Plates in the racks (the shared pool). Plates in hands and on stations are the rest of the level's total. */
   plates: number;
+  /**
+   * Dirty plates waiting at the sink. Present only on levels with `dirtyPlates`, so every other
+   * level's state is unchanged. Clean pool + dirty + plates in hands and on stations = the level's total.
+   */
+  dirty?: number;
   /** Open tickets, oldest first. */
   tickets: Ticket[];
   nextTicketId: number;
@@ -155,6 +160,8 @@ export type GameEvent =
   | { type: 'trashed'; chef: number; burnt: boolean }
   /** An empty plate went back to a rack. */
   | { type: 'plateReturned'; chef: number; stationId: string }
+  /** A chef finished washing a plate at the sink: it is back in the racks, clean. */
+  | { type: 'plateWashed'; chef: number; stationId: string }
   | {
       type: 'served';
       chef: number;

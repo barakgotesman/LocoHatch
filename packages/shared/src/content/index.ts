@@ -14,3 +14,4 @@ export * from './machines.js';
 export * from './difficulty.js';
 export * from './districts.js';
 export * from './version.js';
+export * from './sink.js';
