@@ -13,7 +13,7 @@ import { DRAG_TAP_PX } from './mapCamera';
 import type { Focus } from './mapCamera';
 import { SLOT_COUNT, STOPS, padT } from './mapLayout';
 import type { MapSlot } from './mapLayout';
-import { LOCK_CELL, cloudMat, faceMat, glossMat, propMat } from './mapMaterials';
+import { LOCK_CELL, SIGN_CELL0, cloudMat, faceMat, glossMat, propMat } from './mapMaterials';
 import { levelNumber } from './unlocks';
 import type { Progress } from '../../storage/progress';
 
@@ -216,7 +216,7 @@ export function Tokens({
     slots.forEach((s, i) => {
       p.setColorAt(i, tmpC.set(isOpen(s) ? STOPS[s.stop]!.pad : COLOR.lockedPad));
       // Locked and "coming soon" tokens show the padlock face; open ones show their number.
-      cell.setX(i, isOpen(s) && s.levelId ? levelNumber(s.levelId) - 1 : LOCK_CELL);
+      cell.setX(i, isOpen(s) && s.levelId ? (STOPS[s.stop]!.padStyle === 'sign' ? SIGN_CELL0 : 0) + levelNumber(s.levelId) - 1 : LOCK_CELL);
       const earned = starsOf(s);
       for (let k = 0; k < STARS_PER_PAD; k++) {
         const idx = i * STARS_PER_PAD + k;

@@ -216,15 +216,17 @@ export const cloudMat = new THREE.ShaderMaterial({
 });
 
 /** Atlas cells: 0-19 are the numbers 1-20 (one per campaign slot), LOCK_CELL is a padlock. */
-export const ATLAS_COLS = 5;
+export const ATLAS_COLS = 7;
 export const LOCK_CELL = CAMPAIGN_SLOT_COUNT;
+/** First of the street-sign plate numbers (White City tokens): one per campaign slot after the padlock. */
+export const SIGN_CELL0 = LOCK_CELL + 1;
 
 /**
- * Token faces: cream disc, chunky outlined number (or a padlock), drawn once into a 5x5 atlas.
+ * Token faces: cream disc, chunky outlined number (or a padlock), drawn once into a 7x7 atlas (coin numbers, padlock, sign-plate numbers).
  * @returns texture
  */
 function tokenAtlas(): THREE.CanvasTexture {
-  const size = 640;
+  const size = 896;
   const cell = size / ATLAS_COLS;
   const t = canvasTex(size, (ctx) => {
     for (let i = 0; i < ATLAS_COLS * ATLAS_COLS; i++) {
@@ -240,7 +242,23 @@ function tokenAtlas(): THREE.CanvasTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, cell / 2 - 12, 0, Math.PI * 2);
       ctx.stroke();
-      if (i < LOCK_CELL) {
+      if (i >= SIGN_CELL0 && i < SIGN_CELL0 + CAMPAIGN_SLOT_COUNT) {
+        // Tel Aviv street-sign plate: a blue enamel plate with a white inner border and number.
+        ctx.fillStyle = '#1F4E8C';
+        ctx.beginPath();
+        ctx.roundRect(cx - 54, cy - 40, 108, 80, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(cx - 48, cy - 34, 96, 68, 6);
+        ctx.stroke();
+        ctx.font = `900 ${i - SIGN_CELL0 >= 9 ? 52 : 62}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(String(i - SIGN_CELL0 + 1), cx, cy + 3);
+      } else if (i < LOCK_CELL) {
         ctx.font = `900 ${i >= 9 ? 66 : 82}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

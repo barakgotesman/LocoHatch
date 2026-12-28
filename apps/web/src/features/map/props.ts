@@ -30,10 +30,11 @@ import {
 } from './mapModels';
 import { COAST_LANDMARKS as COAST } from './landmarksCoast';
 import { LANDMARKS as CITY } from './landmarksCity';
+import { WHITE_LANDMARKS as WHITE } from './landmarksWhite';
 import type { PropModel } from './mapModels';
 import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
 import type { MapSlot, MapStop } from './mapLayout';
-import { PROMENADE_WIDTH, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
+import { PROMENADE_WIDTH, ROAD_LIFT, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
 import { propShadow } from './mapShadows';
 
 /**
@@ -472,6 +473,66 @@ function officePark(rg: Region): void {
   rg.scatter(30, 0.13, -1.4, 3.6, [bush(C.palm), bush(C.palmLight)], 6);
 }
 
+/** Awning colours of the White City's kiosks and balconies: pastel, never loud. */
+const WHITE_AWNINGS = [C.sea, C.coral, C.yellow, '#8FC7B4', C.blue, '#EE9C86'];
+
+/**
+ * A green bike lane running beside the road on its inland side, with a white bike mark now and
+ * then. Flat boxes along the road samples, so it adds triangles but no draw call.
+ * @param rg - region
+ */
+function bikeLane(rg: Region): void {
+  const [near, far] = rg.bounds;
+  const off = ROAD_WIDTH / 2 + 0.2;
+  const pts = rg.roadPts.filter((p) => p.y < near - 0.2 && p.y > far + 0.2);
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const yaw = Math.atan2(b.x - a.x, b.y - a.y);
+    const x = (a.x + b.x) / 2 + off;
+    const z = (a.y + b.y) / 2;
+    const y = heightAt(rg.slots, z) + ROAD_LIFT + 0.012;
+    rg.raw.add(rbox(0.17, 0.014, len + 0.01, 0.002), C.bikeLane, { pos: [x, y, z], rot: [0, yaw, 0] });
+    if (i % 14 === 0) rg.raw.add(rbox(0.05, 0.016, 0.07, 0.002), C.white, { pos: [x, y + 0.002, z], rot: [0, yaw, 0] });
+  }
+}
+
+/**
+ * The White City (Dizengoff and Rothschild): a roundabout fountain at the gate, white balcony
+ * blocks and Bauhaus apartment houses, pavement kiosks and cafe tables, palms, a bike lane and
+ * street cats.
+ * @param rg - region
+ */
+function whiteCityDistrict(rg: Region): void {
+  const [near, far] = rg.bounds;
+  const span = near - far;
+  // The roundabout is the gate: a traffic island with a fountain beside the road's first bend.
+  rg.landmark(WHITE.roundaboutFountain(), { x: 2.0, z: near - 0.8 });
+  rg.landmark(CITY.bauhausShip(), { x: 2.5, z: near - span * 0.35, rot: -0.2 });
+  rg.landmark(CITY.bauhausThermometer(), { x: -0.5, z: near - span * 0.55, rot: 0.2, scale: 0.9 });
+  rg.landmark(COAST.coffeeKiosk.build(), { x: -0.6, z: near - span * 0.2 });
+  rg.landmark(COAST.bikeCluster.build(), { x: -0.55, z: near - span * 0.78, rot: 0.3 });
+  bikeLane(rg);
+  const balconies = (look: number): PropModel => WHITE.balconyBlock(3 + Math.floor(rg.rnd() * 3), WHITE_AWNINGS[look]!, 0.7 + rg.rnd() * 0.5);
+  rg.fillScatter(9, 0.5, 1.3, 3.5, balconies, WHITE_AWNINGS.length, 0.3);
+  rg.fillScatter(8, 0.5, 1.2, 3.4, block(rg, [2, 5]), BLOCK_LOOKS.length, 0.6);
+  rg.fillScatter(4, 0.42, -1.0, -0.2, block(rg, [2, 3]), BLOCK_LOOKS.length, 0.5);
+  const rise = highRise(rg);
+  for (let z = near - 1; z > far + 0.5; z -= 1.5) rg.fill(rise, TOWER_GLASS.length, 0.36, 4.0 + rg.rnd() * 0.8, z, (rg.rnd() - 0.5) * 0.5);
+  // Pavement life along the road: kiosks, tables and cats.
+  for (let z = near - 1.4, k = 0; z > far + 0.5; z -= 0.9, k++) {
+    const x = roadX(rg, z) + (k % 2 ? 1.05 : -1.05);
+    rg.add(k % 3 === 0 ? WHITE.kiosk(WHITE_AWNINGS[k % WHITE_AWNINGS.length]!) : cafeTable(), 0.28, x, z, k % 2 ? -0.3 : 0.3);
+  }
+  const cats = [WHITE.wallCat(), WHITE.wallCat('#8E8E96'), WHITE.wallCat('#2B2B33'), WHITE.wallCat('#F2E2C0')];
+  rg.scatter(8, 0.14, -1.2, 3.4, cats, 6);
+  rg.scatter(5, 0.3, -1.2, 3.4, [car(C.stucco), car(C.blue), car(C.yellow)], 0.3);
+  seaFront(rg);
+  rg.scatter(22, 0.42, -1.4, 3.6, [palm(0.5), palm(3.0), streetTree(C.palm)], 6);
+  rg.scatter(26, 0.13, -1.4, 3.6, [bush(C.palm), bush(C.palmLight)], 6);
+}
+
 /**
  * The city beach: painted lifeguard stations, rows of loungers, striped umbrellas.
  * @param rg - region
@@ -607,7 +668,7 @@ function oldPort(rg: Region): void {
 const DRESSERS: Readonly<Record<string, (rg: Region) => void>> = {
   [REGION.office]: officePark,
   [REGION.beach]: beach,
-  [REGION.whiteCity]: officePark,
+  [REGION.whiteCity]: whiteCityDistrict,
   [REGION.market]: market,
   [REGION.festival]: oldPort,
 };

@@ -6,8 +6,8 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `room:create` | `{ color, token, skin?, hat? }` | Opens a room, caller is host in seat 0. |
-| `room:join` | `{ code, color, token, skin?, hat? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. |
+| `room:create` | `{ color, token, skin?, hat?, contentVersion? }` | Opens a room, caller is host in seat 0. |
+| `room:join` | `{ code, color, token, skin?, hat?, contentVersion? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. |
 | `room:ready` | `{ ready }` | Lobby only. Optional: the host may start whether or not guests are ready. |
 | `room:color` | `{ color }` | Seat colour (jacket). Unique per room; `colorTaken` if used. |
 | `room:skin` | `{ skin, hat? }` | Cosmetic chef skin and hat colour. Lobby only. Not unique: several players may wear the same skin. A missing `hat` becomes the skin's default. |
@@ -39,7 +39,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 | `game:snapshot` | `{ tick, state }` | Full engine state, 10 Hz. `state.plates` is the shared plate pool (decision 0011). |
 | `game:events` | `{ tick, events }` | The `levelEnd` event is `{ type, score, stars, awards? }`; `awards = [{ id, seat }]` is optional (older servers omit it), decided by the server from per-chef tallies in the engine state (`LevelEndEventSchema`). Clients never send stats. See `docs/decisions/0007-coop-awards.md`. |
 | `game:emote` | `{ seat, emote }` | |
-| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`. |
+| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`, `contentMismatch`. |
 
 ## Party lifecycle
 
