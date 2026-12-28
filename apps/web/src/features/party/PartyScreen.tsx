@@ -219,7 +219,7 @@ export function PartyScreen({ onPlay, onExit }: { onPlay: () => void; onExit: ()
               ) : isHost ? (
                 <div data-rise className="flex items-center gap-5">
                   {/* The host picks the level on the map; the whole party then starts it together. */}
-                  <IconButton icon="play" tone="primary" diameter={96} onClick={onPlay} aria-label="Pick a level" />
+                  <IconButton icon="map" tone="primary" diameter={96} onClick={onPlay} aria-label="Pick a level" />
                 </div>
               ) : (
                 <div data-rise className="flex w-full max-w-xs flex-col items-center gap-4">
