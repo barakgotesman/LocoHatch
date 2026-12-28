@@ -705,6 +705,11 @@ export function pipelinedCommands(s: GameState): Command[] {
     };
     const rankOf = (n: Need): number => (n.loc.kind === 'ready' && HEAT_KINDS.includes(n.loc.def.kind) ? 0 : n.loc.kind === 'ready' ? 1 : 2);
     const where = (n: Need): StationDef => (n.loc.kind === 'plain' ? dispenserOf(c, n.id) : (n.loc as Extract<Loc, { kind: 'ready' }>).def);
+    // A well-done item has a short window: head for it once the walk there takes about as long as the wait.
+    const windowItem = pool.find((n) => n.wellDone && n.loc.kind === 'ready');
+    if (windowItem && windowItem.loc.kind === 'ready' && windowItem.loc.eta <= 5 * manhattan(c.chef.pos, windowItem.loc.def.pos) + 40) {
+      return pullFrom(c, windowItem, windowItem.loc);
+    }
     // A heat item that is nearly done and burns sooner than the ones already done is worth the short wait.
     const heatItems = pool.filter((n) => n.loc.kind === 'ready' && HEAT_KINDS.includes(n.loc.def.kind) && !n.wellDone && n.loc.eta <= PIPELINE.waitForNearlyDoneTicks);
     const allHeat = pool.filter((n) => n.loc.kind === 'ready' && HEAT_KINDS.includes(n.loc.def.kind) && !n.wellDone);
@@ -822,7 +827,9 @@ export function pipelinedCommands(s: GameState): Command[] {
     const out: Array<{ plan: TicketPlan; cmd: Command[]; cost: number }> = [];
     let backlog = 0;
     for (const p of plans) {
-      if (p.index < Math.max(PIPELINE.heatAhead, PIPELINE.chainAhead) && (!force || p.index === 0)) {
+      // A dish that already has food on the heat is committed: its other items follow whatever the queue looks like.
+      const committed = p.needs.some((n) => n.loc.kind === 'ready' && HEAT_KINDS.includes(n.loc.def.kind));
+      if (p.index < Math.max(PIPELINE.heatAhead, PIPELINE.chainAhead) && (!force || p.index === 0 || committed)) {
         const own = PIPELINE.backlogFactor * backlog + ticksToFirstPull(c, p);
         // The slowest food starts first, so the dish's heat items come off together.
         const starts = p.needs
@@ -843,9 +850,9 @@ export function pipelinedCommands(s: GameState): Command[] {
             const due = (id: string): number => (p.order ? p.order.indexOf(id) * Math.round(hopNow * 0.6) : 0);
             const others = p.needs.filter((o) => o !== n).map((o) => heatEtaOf(o) + due(n.id) - due(o.id));
             if (Math.max(0, ...others) > cookX + (burnX - cookX) / 2) continue;
-            if (!force && own + PIPELINE.burnMarginTicks >= burnX) continue;
+            if (!force && !committed && own + PIPELINE.burnMarginTicks >= burnX) continue;
             // Not too early either: the chef should reach it soon after it is done, not near its burn time.
-            if (!force && own > cookX + (burnX - cookX) * PIPELINE.startLateShare) continue;
+            if (!force && !committed && own > cookX + (burnX - cookX) * PIPELINE.startLateShare) continue;
             // And not while other food of this dish is already close to burning.
             if (!force && (slackOf.get(p) ?? Infinity) < 2 * hopNow + PIPELINE.burnMarginTicks) continue;
           }
