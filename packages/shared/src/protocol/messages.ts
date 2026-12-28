@@ -89,10 +89,13 @@ export const LevelEndEventSchema = z.object({
   awards: z.array(AwardResultSchema).max(16).optional(),
 });
 
+/** Content version a phone was built with (CONTENT_VERSION). Optional so older clients keep working. */
+const ContentVersionSchema = z.number().int().min(0).max(1_000_000);
+
 /** Messages a client may send, keyed by socket event name. */
 export const ClientMessages = {
-  'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional() }),
-  'room:join': z.object({ code: RoomCodeSchema, color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional() }),
+  'room:create': z.object({ color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional(), contentVersion: ContentVersionSchema.optional() }),
+  'room:join': z.object({ code: RoomCodeSchema, color: ColorSchema, token: PlayerTokenSchema, skin: SkinSchema.optional(), hat: HatSchema.optional(), contentVersion: ContentVersionSchema.optional() }),
   'room:ready': z.object({ ready: z.boolean() }),
   'room:color': z.object({ color: ColorSchema }),
   /** Cosmetic only; the hat defaults to the skin's own colour when omitted. */
@@ -176,7 +179,9 @@ export type ErrorCode =
   | 'notInRoom'
   | 'alreadyPlaying'
   | 'unknownLevel'
-  | 'notGuest';
+  | 'notGuest'
+  /** The phone's content version differs from the server's: the app needs an update (or a refresh). */
+  | 'contentMismatch';
 
 /**
  * Server to client payloads, keyed by event name. Not validated with Zod on the server (it

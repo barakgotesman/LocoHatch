@@ -6,8 +6,8 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 | Event | Payload | Notes |
 | --- | --- | --- |
-| `room:create` | `{ color, token, skin?, hat? }` | Opens a room, caller is host in seat 0. |
-| `room:join` | `{ code, color, token, skin?, hat? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. |
+| `room:create` | `{ color, token, skin?, hat?, contentVersion? }` | Opens a room, caller is host in seat 0. |
+| `room:join` | `{ code, color, token, skin?, hat?, contentVersion? }` | Same token reclaims a seat; skin and hat are ignored on reconnect. |
 | `room:ready` | `{ ready }` | Lobby only. Optional: the host may start whether or not guests are ready. |
 | `room:color` | `{ color }` | Seat colour (jacket). Unique per room; `colorTaken` if used. |
 | `room:skin` | `{ skin, hat? }` | Cosmetic chef skin and hat colour. Lobby only. Not unique: several players may wear the same skin. A missing `hat` becomes the skin's default. |
@@ -24,6 +24,10 @@ Socket.IO messages between phones and the server. Every client message is valida
 
 `skin` is one of `CHEF_SKIN_IDS` and `hat` one of `HAT_COLOR_IDS` (`packages/shared/src/content/skins.ts`). Both are optional on `room:create` / `room:join` so older clients keep working; the server stores `classic` with the skin's default hat. Unknown ids fail validation (`invalid`). Skins are cosmetic: the engine never reads them.
 
+### Content version
+
+`contentVersion` is the `CONTENT_VERSION` number (`packages/shared/src/content/version.ts`) the phone was built with. It is optional on `room:create` / `room:join`, so builds that predate it keep working. If it is present and differs from the server's, the server answers `error { code: 'contentMismatch' }` and does not seat the phone; the app shows a short "Update needed" notice. Bump the constant whenever level, recipe or machine data changes in a way the two sides would disagree on. Open item: the server does not yet tell the phone its own version, so a phone cannot warn before the first create/join (a `hello` event or a field on `room:joined` would do it).
+
 ## Server to client
 
 | Event | Payload | Notes |
@@ -35,7 +39,7 @@ Socket.IO messages between phones and the server. Every client message is valida
 | `game:snapshot` | `{ tick, state }` | Full engine state, 10 Hz. `state.plates` is the shared plate pool (decision 0011). |
 | `game:events` | `{ tick, events }` | The `levelEnd` event is `{ type, score, stars, awards? }`; `awards = [{ id, seat }]` is optional (older servers omit it), decided by the server from per-chef tallies in the engine state (`LevelEndEventSchema`). Clients never send stats. See `docs/decisions/0007-coop-awards.md`. |
 | `game:emote` | `{ seat, emote }` | |
-| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`. |
+| `error` | `{ code }` | `invalid`, `rateLimited`, `roomNotFound`, `roomFull`, `colorTaken`, `notHost`, `notReady`, `notInRoom`, `alreadyPlaying`, `unknownLevel`, `notGuest`, `contentMismatch`. |
 
 ## Party lifecycle
 

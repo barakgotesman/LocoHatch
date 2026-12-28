@@ -11,7 +11,7 @@
 | 2 | Engine for levels 1-4 | Done: chopping, cheeseburger variants, fryer, dash, scoring, bot-based balance tests, per-level intro tutorials. See `docs/decisions/0002-m2-engine-rules.md`. |
 | 3 | Co-op (2 players) | Built and wired: protocol, rooms, server game loop, party flow (Together holds the party, host picks the level on the map), remote host. Proven with two simulated phones in a browser test. **Not yet tried on two real phones.** |
 | 4 | Art and audio pass | Merged: rich 3D map with clouds and unlock reveal, redesigned kitchen, UI kit, original music and 29 sound effects, a 3D title screen over the poster (3D logo and truck, wide-window layout), 9 chef skins with hat colours, living chefs (moving eyes, idle acts, reactions; see `docs/decisions/0004-chef-animation-layers.md`), per-level environments and layouts for levels 1-4 (`docs/decisions/0003-level-environments-and-layouts.md`), Settings, How to play, Terms and Privacy drafts. **Not yet judged on a real phone.** |
-| 5 | Levels 5-12, Chill mode, upgrades | Started: multi-step engine (chains, combine machines, toaster, sauce), levels 5-6, difficulty table. Plan for 7-12 and the per-level playbook: `docs/decisions/0009-multi-step-recipes-and-level-plan.md`, `docs/level-design-playbook.md`. |
+| 5 | Levels 5-20, Chill mode, upgrades | Started: multi-step engine (chains, combine machines, toaster, sauce), levels 5-6, difficulty table. Plan for 7-20 (`docs/decisions/0014-twenty-level-campaign.md`) and the per-level playbook: `docs/decisions/0009-multi-step-recipes-and-level-plan.md`, `docs/level-design-playbook.md`. |
 | 6 | Polish, onboarding, 3-4 player playtest | Not started. |
 
 ## Next: stabilise (first)
@@ -40,12 +40,22 @@ Each mid-campaign system is switched on by level data, never by checking a level
 |---|---|---|
 | 5 | Drink tap, lemonade | Built (combine machines; two things on one plate) |
 | 6 | Blender, shakes, toaster, steak, salad | Built (unattended machine) |
-| 7 | Sink | Dirty plates return and must be washed (plate limit built, decision 0011; the dirty path is one extension point, `recyclePlate`) |
-| 8 | Generator and fuse box | Power system (a level flag), power meter |
-| 9 | Tacos, tortilla press, sauces | New assembly order |
-| 10 | Combo meals | Multi-dish tickets |
-| 11 | Fire and extinguisher | Fire (a level flag) |
-| 12 | The truck drives | Unsecured items slide on turns |
+| 7 | Dish Pit: sink | Dirty plates return and must be washed (plate limit built, decision 0011; the dirty path is one extension point, `recyclePlate`) |
+| 8 | Sunset Rush: waves | Spawn waves (a level flag; touches `updateTickets`) |
+| 9 | Pita Kiosk: pita family | Pita, falafel, hummus; an arrival level and a breather |
+| 10 | Cafe Dizengoff: regulars and VIPs | `regulars` twist (decision 0006) |
+| 11 | Sabich Stand: ordered assembly | Recipe flag: layers must go on in order |
+| 12 | Habima Interval: combo tickets | Multi-dish tickets in a rush; district gate |
+| 13 | Carmel Pizza: oven | Long unattended machine; an arrival level and a breather |
+| 14 | Shuk Slices: modifiers and slices | `modifiers` twist (decision 0005) plus slice orders |
+| 15 | Allenby Wiring: power | Power system (a level flag), power meter, fuse box |
+| 16 | Florentin Flames: fire | Fire (a level flag), extinguisher; district gate |
+| 17 | Flea Market: rail cart | First moving obstacle; positions are a pure function of the tick |
+| 18 | Old Port Fish: fish and chips | Fish on the fryer |
+| 19 | Clock Tower Cats: wandering cat | Obstacle that opens and closes routes |
+| 20 | Drive to the Festival: the truck drives | Unsecured items slide on turns; finale remix |
+
+Plan, difficulty targets, co-op hooks, obstacle rules, the content bank and replay modes: `docs/decisions/0014-twenty-level-campaign.md`. Releases: R1 levels 1-12, R2 13-16, R3 17-20. Built so far for the map: district data, the White City region and an environment for every id 1-20.
 
 Each level also needs: a layout, tutorial lesson data (the intro modal derives "what's new" from level data and a test fails if a lesson is missing), balance-test coverage, and its stop theme. Also in M5: Chill mode, truck upgrades and coins.
 

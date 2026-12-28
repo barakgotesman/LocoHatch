@@ -44,6 +44,7 @@ export const C = {
   rockDark: '#8C7A62',
   roofTile: '#C0603F',
   white: '#FFFFFF',
+  bikeLane: '#6FBF73',
 } as const;
 
 /**

@@ -24,7 +24,7 @@ Goal: "one more round". Every system below serves that.
 | Combo streak | Consecutive in-order serves raise the multiplier (x2, x3, x4) with rising music | Something precious to protect |
 | Perfect timing | Pull food inside a short golden window for a bonus | Skill keeps growing after the recipe is learned |
 | Almost there | Results show the exact gap to the next star; retry is one tap | "I was so close" |
-| Visible growth | Coins buy truck upgrades: faster grill, extra burner, bigger plate rack, lights and paint; more power once the generator exists (L8+) | The truck becomes yours |
+| Visible growth | Coins buy truck upgrades: faster grill, extra burner, bigger plate rack, lights and paint; more power once the generator exists (L15+) | The truck becomes yours |
 | Something new | Each level adds one dish or tool; the next one is teased on the map | Curiosity |
 | Rush hour | Last 30 seconds: more orders, double tips | Every level ends on a peak |
 | Regulars | Recurring customers with a favorite order; a rare VIP with a big tip | Faces to recognize and please |
@@ -66,16 +66,16 @@ Haptics use the Vibration API, which iOS Safari does not support. On iOS, motion
 ### Rules
 - Chopping progresses only while a chef stays at the board.
 - Grilling and frying continue unattended. Too long means **burnt**: the item must be trashed.
-- **Fire** (from level 11): a burnt item left on the heat catches fire, which spreads to neighboring stations until put out with the extinguisher. Before L11 there is no fire; this is a per-level flag, not hardcoded.
+- **Fire** (from level 16): a burnt item left on the heat catches fire, which spreads to neighboring stations until put out with the extinguisher. Before L16 there is no fire; this is a per-level flag, not hardcoded.
 - A dish is accepted only if it matches an open ticket. Wrong or burnt food goes to the trash.
 - **Streak:** serving the **oldest open ticket** raises the multiplier. It resets when you serve any other ticket, or when a customer walks out. Trashing, burning and fuse blows do not reset it.
 - Faster service means a bigger tip.
 - Each level introduces its new element with an animated ghost hand, without text.
 
-### Signature mechanic: the generator (level 8+)
+### Signature mechanic: the generator (level 15+)
 The truck has limited power. Each appliance draws a number of power units. Switch on too much and the **fuse blows**: everything stops until someone runs to the fuse box. It turns cooking into a planning puzzle and gives co-op a natural "power manager" role.
 
-Before level 8 there is no power system at all: no meter, no fuse box, no power upgrade.
+Before level 15 there is no power system at all: no meter, no fuse box, no power upgrade.
 
 ---
 
@@ -92,24 +92,34 @@ A competitive versus mode was considered and dropped (see decisions).
 
 ---
 
-## 4. Campaign: a road trip in 4 stops
+## 4. Campaign: a road trip in 5 districts, 20 levels
 
-Each level adds **one** dish or tool.
+Each level adds **one** dish or tool. Five districts of four levels each; the full plan (costs, menus, difficulty targets, co-op hooks, moving-obstacle rules, releases, replay modes) is `docs/decisions/0014-twenty-level-campaign.md`, and the districts themselves are data in `packages/shared/src/content/districts.ts`.
 
-| # | Stop | New element | Teaches |
+| # | District | New element | Teaches |
 |---|---|---|---|
 | 1 | Office Park (lunch) | Classic burger: bun + grilled patty | Tap, grill, plate, serve |
 | 2 | Office Park | Cutting board: lettuce, tomato | Chopping |
 | 3 | Office Park | Cheeseburger variants | Reading tickets |
 | 4 | Office Park | Fryer: fries | Two timers at once |
-| 5 | Beach | Drink tap: lemonade | Two-item tickets |
-| 6 | Beach | Blender: shakes | Combining ingredients |
-| 7 | Beach | Sink: dirty plates must be washed | A chore that blocks service |
-| 8 | Beach | **Generator and fuse box** | Power planning |
-| 9 | Night Market | Tacos: tortilla press + sauces | New assembly order |
-| 10 | Night Market | Combo meals | Coordinating several stations |
-| 11 | Night Market | Fire and extinguisher | Crisis handling |
-| 12 | Festival | **The truck drives**: unsecured items slide on turns | Finale |
+| 5 | Gordon Beach | Drink tap: lemonade | Two-item tickets |
+| 6 | Gordon Beach | Blender: shakes (also toaster, steak, salad) | Combining ingredients |
+| 7 | Gordon Beach | Dish Pit: sink, dirty plates must be washed | A chore that blocks service |
+| 8 | Gordon Beach | Sunset Rush: **waves** of customers | Pacing, recovering after a burst |
+| 9 | White City | Pita Kiosk: the pita family | A fresh start (arrival, breather) |
+| 10 | White City | Cafe Dizengoff: regulars and VIPs | Priorities |
+| 11 | White City | Sabich Stand: ordered assembly | Building in the right order |
+| 12 | White City | Habima Interval: combo tickets | Coordinating several stations |
+| 13 | Carmel Market | Carmel Pizza: **oven** (long unattended machine) | Juggling a slow machine (arrival, breather) |
+| 14 | Carmel Market | Shuk Slices: order modifiers and slices | Reading special orders |
+| 15 | Carmel Market | Allenby Wiring: **generator and fuse box** | Power planning |
+| 16 | Carmel Market | Florentin Flames: **fire and extinguisher** | Crisis handling |
+| 17 | Jaffa Port | Flea Market: rail cart, the first moving obstacle | Timing around a moving thing (arrival) |
+| 18 | Jaffa Port | Old Port Fish: fish and chips on the fryer | Reusing a station for a new dish |
+| 19 | Jaffa Port | Clock Tower Cats: a wandering cat obstacle | Routes that open and close |
+| 20 | Jaffa Port | Drive to the Festival: **the truck drives**, unsecured items slide on turns | Finale (remix) |
+
+Power, fire and the moving truck moved from levels 8, 11 and 12 to levels 15, 16 and 20 on purpose: they change how the whole kitchen works, so the player meets them only after the full menu, the sink, waves and combos are familiar. Each district opens with an easier "arrival" level and ends on a "gate" test (a difficulty sawtooth).
 
 **Scaling by player count:** order frequency and star thresholds scale with player count (1-2 at launch, data ready for 3-4). Level layouts for 2+ players split some stations to the two ends of the truck, so passing matters.
 
@@ -162,7 +172,7 @@ Reference: the approved [3D look test](https://claude.ai/artifact/Ma8iCQ9Us2Dj8p
 
 **HUD**
 - White ticket cards at the top with food icons and a patience bar; score, combo and timer pills below them.
-- Power meter at the bottom, shown only in levels with a generator (L8+). No text where an icon works.
+- Power meter at the bottom, shown only in levels with a generator (L15+). No text where an icon works.
 
 ### Color themes
 One scene, swappable themes. Night is the default; the others serve as level moods and truck paint jobs.
@@ -209,7 +219,7 @@ Colors are set per role, never per object, so a new theme is one table entry.
 |   [station]  o  [station] |  3D truck interior
 |   [station]     [station] |
 |                           |
-|  power meter     pause    |  thumb zone (power meter L8+)
+|  power meter     pause    |  thumb zone (power meter L15+)
 +---------------------------+
 ```
 
@@ -321,7 +331,7 @@ Levels and recipes are **data**. Adding a level should not require changing the 
 | 2 | Engine complete for levels 1-4 + tests | Stations, plates, tickets and scoring covered |
 | 3 | Multiplayer co-op (2 players) | Two phones finish a level together |
 | 4 | Art and audio pass, level fly-in | Look matches the look test, plus detail, juice and camera intro |
-| 5 | Levels 5-12, Chill mode, upgrades and coins | Full campaign playable |
+| 5 | Levels 5-20 (released in three drops), Chill mode, upgrades and coins | Full campaign playable |
 | 6 | Polish, onboarding, 3-4 player playtest | Release candidate |
 
 M1 is the go/no-go point: if tap-to-queue is not fun, we change controls before building more.
@@ -339,8 +349,8 @@ M1 is the go/no-go point: if tap-to-queue is not fun, we change controls before 
 ### Settled (2026-12-26)
 | Topic | Decision |
 |---|---|
-| Fire | Only from level 11. Earlier levels: food burns, no fire. |
-| Power | No power system before level 8 (no meter, fuse or power upgrade). |
+| Fire | Only from level 16. Earlier levels: food burns, no fire. |
+| Power | No power system before level 15 (no meter, fuse or power upgrade). |
 | Carrying | One item per chef; dishes are built on plates. |
 | Plates | Limited shared pool per level (generous in L1-6); return an empty plate to the rack; serve or trash gives the plate back at once in L1-6; washing from L7. |
 | Streak | Resets on out-of-order serve or a customer walking out. Nothing else. |

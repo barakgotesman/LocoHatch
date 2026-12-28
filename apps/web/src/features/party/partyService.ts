@@ -313,4 +313,5 @@ export const PARTY_ERROR_TEXT: Record<ErrorCode, string> = {
   alreadyPlaying: 'Game in progress',
   unknownLevel: 'Unknown level',
   notGuest: 'Host drives',
+  contentMismatch: 'Update needed',
 };
