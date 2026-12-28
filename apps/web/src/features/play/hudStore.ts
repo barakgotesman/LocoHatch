@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { starsFor, TICKS_PER_SEC } from '@loco/shared';
+import { TICKS_PER_SEC } from '@loco/shared';
 import type { GameState, LevelDef, Ticket } from '@loco/shared';
 
 /** A short-lived note over the kitchen: an order served, or a customer who gave up. */
@@ -13,10 +13,6 @@ export type Pop = PopEvent & { id: number };
 export interface HudState {
   tick: number;
   score: number;
-  /** Stars the shared score has earned, from the engine's `starsFor`. */
-  stars: number;
-  /** The level's three star scores, for the meter's marks. */
-  starScores: readonly [number, number, number];
   streak: number;
   tickets: Ticket[];
   remainingSec: number;
@@ -38,8 +34,6 @@ let popId = 0;
 const INITIAL = {
   tick: 0,
   score: 0,
-  stars: 0,
-  starScores: [1, 1, 1] as readonly [number, number, number],
   streak: 0,
   tickets: [] as Ticket[],
   remainingSec: 0,
@@ -58,8 +52,6 @@ export const useHud = create<HudState>((set) => ({
     set({
       tick: state.tick,
       score: state.score,
-      stars: starsFor(level, state.score),
-      starScores: level.starScores,
       streak: state.streak,
       tickets: state.tickets,
       remainingSec,

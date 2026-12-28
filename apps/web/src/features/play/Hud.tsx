@@ -4,7 +4,6 @@ import type { Ticket } from '@loco/shared';
 import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
 import { useHud } from './hudStore';
 import type { Pop } from './hudStore';
-import { StarMeter } from './StarMeter';
 
 /** Fraction of patience left under which a ticket counts as urgent. Presentation threshold only. */
 const URGENT_FRAC = 0.25;
@@ -203,15 +202,17 @@ function Countdown({ value }: { value: number }) {
 }
 
 /**
- * Combo, star meter and clock. Each re-animates when its value changes.
+ * Combo, score and clock. Each re-animates when its value changes.
  * @param props.onPause - opens the pause menu
  */
 function Corners({ onPause }: { onPause: () => void }) {
   const streak = useHud((s) => s.streak);
   const remainingSec = useHud((s) => s.remainingSec);
   const rush = useHud((s) => s.rush);
+  const score = useHud((s) => s.score);
   const multiplier = Math.min(4, 1 + streak);
   const comboRef = useRef<HTMLSpanElement>(null);
+  const scoreRef = useRef<HTMLSpanElement>(null);
   const clockRef = useRef<HTMLDivElement>(null);
 
   useMotion(
@@ -220,6 +221,13 @@ function Corners({ onPause }: { onPause: () => void }) {
       if (multiplier > 1) gsap.from(comboRef.current, { scale: 2.2, duration: 0.4, ease: 'back.out(2)' });
     },
     [multiplier],
+  );
+  useMotion(
+    scoreRef,
+    (gsap) => {
+      if (score > 0) gsap.from(scoreRef.current, { scale: 1.5, duration: 0.35, ease: 'back.out(2)' });
+    },
+    [score],
   );
   // Rush throbs; the tag's colour and its bolt icon change too, so motion is not the only cue.
   useMotion(
@@ -240,7 +248,12 @@ function Corners({ onPause }: { onPause: () => void }) {
             x{multiplier}
           </span>
         </Pill>
-        <StarMeter />
+        {/* A plain number: stars are shown only on the results screen. */}
+        <Pill label={`Score ${score}`} className="!h-14 !text-[2.25rem]">
+          <span ref={scoreRef} className="inline-block min-w-[2ch] text-center">
+            {score}
+          </span>
+        </Pill>
       </div>
       <div className="flex flex-col items-end gap-3">
         <div ref={clockRef}>
