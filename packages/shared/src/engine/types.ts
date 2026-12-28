@@ -212,6 +212,8 @@ export type GameEvent =
    */
   | { type: 'comboPart'; chef: number; ticketId: number; part: number; recipeId: string; points: number; remaining: number }
   | { type: 'rejected'; chef: number }
+  /** An ingredient was refused because it is not the next layer of any ordered dish on the menu. */
+  | { type: 'layerRejected'; chef: number; stationId: string; ingredient: string }
   | { type: 'dashed'; chef: number }
   | { type: 'blocked'; chef: number; reason: BlockReason }
   | { type: 'cookStarted'; stationId: string }

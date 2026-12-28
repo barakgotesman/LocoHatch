@@ -1,3 +1,5 @@
+import { PITA_INGREDIENTS } from './campaign/pitaFamily.js';
+import { SABICH_INGREDIENTS } from './campaign/sabich.js';
 import type { CookDef, IngredientDef, ProcessStep } from './types.js';
 
 /** Oven timings shared by every pizza: a slow bake with a roomy burn window, so it can be left alone. */
@@ -69,6 +71,10 @@ export const INGREDIENTS: Record<string, IngredientDef> = {
   pepperoniSlices: { id: 'pepperoniSlices', name: 'Pepperoni slices' },
   veggieSlices: { id: 'veggieSlices', name: 'Veggie slices' },
   hawaiianSlices: { id: 'hawaiianSlices', name: 'Hawaiian slices' },
+
+  // White City: the pita family (content/campaign/pitaFamily.ts).
+  ...PITA_INGREDIENTS,
+  ...SABICH_INGREDIENTS,
 };
 
 /**

@@ -308,4 +308,66 @@ export const INTRO_LESSONS: readonly IntroLesson[] = [
       { station: 'trash', holding: 'burnt', action: 'tap' },
     ],
   },
+  {
+    // A pita warms on the toaster like a toasted bun: do not leave it, it burns soon after.
+    id: 'pita',
+    teaches: [{ kind: 'ingredient', id: 'pita' }],
+    steps: [
+      { station: 'crate', item: 'pita', action: 'tap' },
+      { station: 'toaster', holding: 'pita', action: 'tap' },
+      { station: 'toaster', item: 'pita', action: 'wait' },
+      { station: 'toaster', item: 'pita', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Hummus is a dispenser like sauce: tap it with a plate in hand and it lands on the plate.
+    id: 'hummus',
+    teaches: [{ kind: 'ingredient', id: 'hummus' }],
+    steps: [
+      { station: 'sauce', item: 'hummus', action: 'tap' },
+      { station: 'counter', item: 'plate', holding: 'hummus', action: 'tap' },
+    ],
+  },
+  {
+    // Falafel fry in the fryer, like fries, and plate straight from it.
+    id: 'falafel',
+    teaches: [{ kind: 'ingredient', id: 'falafel' }],
+    steps: [
+      { station: 'crate', item: 'falafel', action: 'tap' },
+      { station: 'fryer', holding: 'falafel', action: 'tap' },
+      { station: 'fryer', item: 'falafel', action: 'wait' },
+      { station: 'fryer', item: 'falafel', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Eggplant fries like falafel, but slower.
+    id: 'eggplant',
+    teaches: [{ kind: 'ingredient', id: 'eggplant' }],
+    steps: [
+      { station: 'crate', item: 'eggplant', action: 'tap' },
+      { station: 'fryer', holding: 'eggplant', action: 'tap' },
+      { station: 'fryer', item: 'eggplant', action: 'wait' },
+      { station: 'fryer', item: 'eggplant', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // The egg cooks on the grill and burns soon after.
+    id: 'egg',
+    teaches: [{ kind: 'ingredient', id: 'egg' }],
+    steps: [
+      { station: 'crate', item: 'egg', action: 'tap' },
+      { station: 'grill', holding: 'egg', action: 'tap' },
+      { station: 'grill', item: 'egg', action: 'wait' },
+      { station: 'grill', item: 'egg', holding: 'plate', action: 'tap' },
+    ],
+  },
+  {
+    // Tahini is the last layer of a sabich: a wrong layer is refused, so build it in order.
+    id: 'tahini',
+    teaches: [{ kind: 'ingredient', id: 'tahini' }],
+    steps: [
+      { station: 'sauce', item: 'tahini', action: 'tap' },
+      { station: 'counter', item: 'plate', holding: 'tahini', action: 'tap' },
+    ],
+  },
 ];

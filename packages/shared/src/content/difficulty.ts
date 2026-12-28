@@ -33,6 +33,8 @@ export const DIFFICULTY = {
   crowding: 18,
   /** Share of a wave level's burst rate (above its average rate) that counts as demand. 0 to 1. */
   wavePeakShare: 0.25,
+  /** Points for ordered assembly: times the share of the menu that is an ordered dish (wrong layers are refused). */
+  orderedMenu: 12,
   /** Points per twist system a level switches on (see TwistId). Data only; the systems live elsewhere. */
   twists: {
     modifiers: 4,

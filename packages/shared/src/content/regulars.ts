@@ -13,6 +13,10 @@ export const REGULAR_PERSONAS: Record<string, RegularPersonaDef> = {
   grandpaSol: { id: 'grandpaSol', name: 'Grandpa Sol', look: 'regular-cap', favouriteRecipeId: 'fries' },
   noa: { id: 'noa', name: 'Noa', look: 'regular-student', favouriteRecipeId: 'lettuceBurger' },
   yossi: { id: 'yossi', name: 'Yossi', look: 'regular-builder', favouriteRecipeId: 'deluxe' },
+  // White City regulars: favourites from the pita family and the steak burger.
+  tamar: { id: 'tamar', name: 'Tamar', look: 'regular-artist', favouriteRecipeId: 'hummusPita' },
+  avi: { id: 'avi', name: 'Avi', look: 'regular-cyclist-fixie', favouriteRecipeId: 'falafelPita' },
+  rina: { id: 'rina', name: 'Rina', look: 'regular-architect', favouriteRecipeId: 'steakBurger' },
 };
 
 /** Rare big-tippers. They order whatever the level offers. */

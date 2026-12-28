@@ -183,6 +183,7 @@ export function levelDifficulty(level: LevelDef): DifficultyReport {
   const avg = (f: (id: string) => number): number => recipes.reduce((sum, id) => sum + f(id), 0) / recipes.length;
 
   const stepsPerDish = avg(dishSteps);
+  const orderedShare = avg((id) => (getRecipe(id).ordered ? 1 : 0));
   const stationKinds = new Set(level.stations.map((s) => s.kind)).size;
   const ingredients = menuIngredients(recipes).size;
   const tilesPerDish = avg((id) => dishTravel(level, id));
@@ -204,7 +205,8 @@ export function levelDifficulty(level: LevelDef): DifficultyReport {
   const chefs = level.chefSpawns.length;
 
   const points: Record<DifficultyFactor, number> = {
-    steps: stepsPerDish * W.stepsPerDish,
+    // Ordered dishes add planning on top of their taps: the plate must be built in sequence.
+    steps: stepsPerDish * W.stepsPerDish + orderedShare * W.orderedMenu,
     variety: stationKinds * W.stationKinds + ingredients * W.ingredients,
     travel: (tilesPerDish / 10) * W.travelPer10Tiles,
     timers: clocks * W.timers + Math.max(0, clockKinds - 1) * W.clockKinds + burnTightness * W.burnTightness,

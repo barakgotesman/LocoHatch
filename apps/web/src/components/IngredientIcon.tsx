@@ -222,6 +222,57 @@ const MORE_ART: Record<string, ReactNode> = {
       <path d="M7 7.5h3" stroke="#b0805a" strokeWidth="1.6" />
     </g>
   ),
+  // The pita family: a half-moon pocket, a bowl with a swirl, a cluster of balls.
+  pita: (
+    <g {...S}>
+      <path d="M3.5 22c0-9 5.5-15 12.5-15s12.5 6 12.5 15Z" fill="#e9c98a" />
+      <path d="M8 21c.5-5 3.5-9 8-9s7.5 4 8 9" fill="#f7e6bd" stroke="#b98a3e" strokeWidth="1.5" />
+      <path d="M3.5 22h25" stroke={INK} />
+    </g>
+  ),
+  hummus: (
+    <g {...S}>
+      <path d="M4 15h24c0 7-5 12-12 12S4 22 4 15Z" fill="#fff8ea" />
+      <ellipse cx="16" cy="15" rx="12" ry="4" fill="#ebd3a0" />
+      <ellipse cx="16" cy="15" rx="6" ry="1.8" fill="#d2b070" stroke="none" />
+      <path d="M8.5 14.5c3 1.6 12 1.6 15 0" fill="none" stroke="#c8441e" strokeWidth="1.8" />
+    </g>
+  ),
+  falafel: (
+    <g {...S}>
+      <circle cx="10.5" cy="19" r="6.2" fill="#8a5a2a" />
+      <circle cx="22" cy="19.5" r="6.2" fill="#8a5a2a" />
+      <circle cx="16" cy="11.5" r="6.2" fill="#8a5a2a" />
+      <g fill="#5e9e34" stroke="none">
+        <circle cx="14" cy="9.8" r="1.1" />
+        <circle cx="8.5" cy="17.5" r="1.1" />
+        <circle cx="24" cy="18" r="1.1" />
+      </g>
+    </g>
+  ),
+  // Sabich layers: a purple teardrop, a fried egg and a squeeze bottle of tahini.
+  eggplant: (
+    <g {...S}>
+      <path d="M22 5c3 0 5 2 5 4.5 0 7-7 17-14 19-4 .8-7-1.8-7-5.5C6 17 14 5 22 5Z" fill="#5b2a6e" />
+      <path d="M21 5.5c1.5-2 4-2.6 5.5-1.6-.4 2-2.4 3.4-5 3.4Z" fill="#3f8f2f" />
+      <path d="M11 20c2-4 5-7.5 8-9" fill="none" stroke="#a374bd" strokeWidth="1.6" />
+    </g>
+  ),
+  egg: (
+    <g {...S}>
+      <path d="M5 17c0-6.5 5-11 11.5-11 5.5 0 10.5 3 10.5 9 0 6.5-5 11.5-11.5 11.5S5 22.5 5 17Z" fill="#fffdf4" />
+      <circle cx="16.5" cy="16.5" r="5.3" fill="#ffb81f" />
+      <circle cx="14.8" cy="14.8" r="1.4" fill="#fff3c4" stroke="none" />
+    </g>
+  ),
+  tahini: (
+    <g {...S}>
+      <path d="M11 11h10l1.5 3v12.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V14Z" fill="#d8bf8e" />
+      <path d="M13.5 11V6.5h5V11" fill="#fff8ea" />
+      <path d="M16 6.5V3" fill="none" strokeWidth="2.4" />
+      <path d="M11 20h11" stroke="#8d6f3a" strokeWidth="1.6" fill="none" />
+    </g>
+  ),
   strawberryShake: shake('#ff8aa3'),
   chocolateShake: shake('#8b5a3b'),
   dough: (

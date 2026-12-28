@@ -116,6 +116,14 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
                   );
                 })}
               </div>
+            ) : recipe.ordered ? (
+              // Ordered dish: the layers are drawn as a stack, top layer first, overlapping, so the
+              // build order reads without any text (bottom of the plate is the bottom of the stack).
+              <div className="flex min-w-[68px] flex-col-reverse items-center" data-ordered>
+                {(recipe.order ?? recipe.items).map((id, i) => (
+                  <IngredientIcon key={i} id={id} className={`size-6 ${i > 0 ? '-mb-2.5' : ''}`} />
+                ))}
+              </div>
             ) : (
               <div className="flex min-w-[68px] items-center justify-center gap-0.5">
                 {recipe.items.map((id, i) => (

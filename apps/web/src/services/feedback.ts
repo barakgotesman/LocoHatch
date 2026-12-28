@@ -258,6 +258,10 @@ export function eventFeedback(event: GameEvent): void {
       sfx('blocked');
       haptic(15);
       return;
+    case 'layerRejected':
+      // Wrong layer on an ordered dish: the plain "blocked" cue already played; add the rejection thud.
+      sfx('rejected');
+      return;
     case 'ticketNew':
       sfx('ticket_new');
       return;

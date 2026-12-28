@@ -14,6 +14,7 @@ import { nextFloat, nextInt } from './rng.js';
 import { AWARDS } from '../content/awards.js';
 import { WAVE_WARNING_SEC, nextWaveArrival, waveWarningAt } from '../content/waves.js';
 import { comboFinishBonus } from '../content/combos.js';
+import { canAddLayer } from './layers.js';
 import { comboPartIndex, isWellDone, rollCombo, rollModifier, ticketAccepts, ticketPatienceTicks, ticketValue } from './tickets.js';
 import { computeAwards, starsFor } from './results.js';
 import { interactFuse, isPowerCut, updatePower } from './power.js';
@@ -258,6 +259,32 @@ function startDash(chef: ChefState, action: Extract<Action, { kind: 'move' }>, e
 }
 
 /**
+ * Ordered assembly gate: whether an ingredient may go on top of a plate now. On a refusal it emits
+ * `blocked: invalid` (so the existing shake and sound play) plus `layerRejected` for a clear cue.
+ * Levels without an ordered dish always say yes.
+ * @param s - working copy of the state
+ * @param chef - the acting chef
+ * @param stationId - where the ingredient comes from
+ * @param plate - the plate's current layers
+ * @param item - the ingredient about to be added
+ * @param events - event sink
+ * @returns true when the plate may take it
+ */
+function layerOk(
+  s: GameState,
+  chef: ChefState,
+  stationId: string,
+  plate: readonly IngredientItem[],
+  item: IngredientItem,
+  events: GameEvent[],
+): boolean {
+  if (canAddLayer(getLevel(s.levelId), plate, item.id)) return true;
+  events.push({ type: 'blocked', chef: chef.id, reason: 'invalid' });
+  events.push({ type: 'layerRejected', chef: chef.id, stationId, ingredient: item.id });
+  return false;
+}
+
+/**
  * Whether an ingredient may go on a plate: every preparation step done, never burnt.
  * @param item - the ingredient
  * @returns true if plateable
@@ -309,7 +336,7 @@ function interact(s: GameState, chef: ChefState, def: StationDef, events: GameEv
   // The fuse box keeps the chef at it until the reset is done.
   if (def.kind === 'fuseBox') return interactFuse(s, getLevel(s.levelId), chef, events);
   // Machines can keep the chef at work too (attended ones).
-  if (isMachineKind(def.kind)) return interactMachine(chef, def, st, events);
+  if (isMachineKind(def.kind)) return interactMachine(s, chef, def, st, events);
   interactOnce(s, chef, def, st, events);
   return true;
 }
@@ -336,6 +363,7 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
         events.push({ type: 'took', chef: chef.id, stationId: def.id });
       } else if (chef.held.kind === 'plate' && isPlateable(item) && chef.held.items.length < MAX_PLATE_ITEMS) {
         // Shortcut: drop a ready-to-eat ingredient straight onto the plate in hand.
+        if (!layerOk(s, chef, def.id, chef.held.items, item, events)) return;
         chef.held.items.push(item);
         events.push({ type: 'plated', chef: chef.id, stationId: def.id });
       } else {
@@ -344,12 +372,12 @@ function interactOnce(s: GameState, chef: ChefState, def: StationDef, st: Statio
       return;
     }
     case 'counter':
-      return interactCounter(chef, def, st, events, block);
+      return interactCounter(s, chef, def, st, events, block);
     case 'grill':
     case 'fryer':
     case 'toaster':
     case 'oven':
-      return interactHeat(chef, def, st, events, block, Boolean(getLevel(s.levelId).modifiers));
+      return interactHeat(s, chef, def, st, events, block, Boolean(getLevel(s.levelId).modifiers));
     case 'plateRack':
       return interactRack(s, chef, def, events, block);
     case 'hatch':
@@ -531,6 +559,7 @@ function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: Stati
   if (held.kind === 'plate') {
     // A chain may still need heat after the knife work: it cannot be plated half-prepared.
     if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    if (!layerOk(s, chef, def.id, held.items, there.item, events)) return true;
     held.items.push(there.item);
     st.thing = null;
     st.progressTicks = 0;
@@ -542,6 +571,7 @@ function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: Stati
 
 /**
  * Counter: pick up, put down, or combine an ingredient with a plate.
+ * @param s - working copy of the state (for the ordered-assembly check)
  * @param chef - the acting chef
  * @param def - the counter
  * @param st - its runtime state
@@ -549,6 +579,7 @@ function interactBoard(s: GameState, chef: ChefState, def: StationDef, st: Stati
  * @param block - reports a blocked action
  */
 function interactCounter(
+  s: GameState,
   chef: ChefState,
   def: StationDef,
   st: StationState,
@@ -574,11 +605,13 @@ function interactCounter(
   // Both sides occupied: the only legal move is an ingredient meeting a plate.
   if (held.kind === 'plate' && there.kind === 'ingredient') {
     if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    if (!layerOk(s, chef, def.id, held.items, there.item, events)) return;
     held.items.push(there.item);
     st.thing = null;
     events.push({ type: 'plated', chef: chef.id, stationId: def.id });
   } else if (held.kind === 'ingredient' && there.kind === 'plate') {
     if (!isPlateable(held.item) || there.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    if (!layerOk(s, chef, def.id, there.items, held.item, events)) return;
     there.items.push(held.item);
     chef.held = null;
     events.push({ type: 'plated', chef: chef.id, stationId: def.id });
@@ -594,13 +627,14 @@ function interactCounter(
  * updateMachines. The result waits in the station until a chef takes it or plates it. An
  * empty-handed tap on a half-loaded machine takes the last input back, so a wrong item is never
  * stuck inside.
+ * @param s - working copy of the state (for the ordered-assembly check)
  * @param chef - the acting chef
  * @param def - the machine station
  * @param st - its runtime state
  * @param events - event sink
  * @returns true when the action is over, false while an attended machine is still working
  */
-function interactMachine(chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
+function interactMachine(s: GameState, chef: ChefState, def: StationDef, st: StationState, events: GameEvent[]): boolean {
   const machine = MACHINES[def.kind as MachineStationKind];
   const block = (reason: BlockReason): boolean => {
     events.push({ type: 'blocked', chef: chef.id, reason });
@@ -621,6 +655,7 @@ function interactMachine(chef: ChefState, def: StationDef, st: StationState, eve
     if (held.kind === 'plate') {
       // A made pizza still has to bake: it cannot be plated raw straight from the table.
       if (!isPlateable(there.item) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+      if (!layerOk(s, chef, def.id, held.items, there.item, events)) return true;
       held.items.push(there.item);
       st.thing = null;
       events.push({ type: 'plated', chef: chef.id, stationId: def.id });
@@ -699,6 +734,7 @@ function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): voi
 /**
  * Grill or fryer: start cooking a raw item that belongs on this kind of heat, take food off, or
  * plate it directly.
+ * @param s - working copy of the state (for the ordered-assembly check)
  * @param chef - the acting chef
  * @param def - the heat station
  * @param st - its runtime state
@@ -707,6 +743,7 @@ function updateMachines(s: GameState, level: LevelDef, events: GameEvent[]): voi
  * @param twists - true when the level has ticket twists, so well-done pulls are tracked
  */
 function interactHeat(
+  s: GameState,
   chef: ChefState,
   def: StationDef,
   st: StationState,
@@ -737,6 +774,8 @@ function interactHeat(
     chef.held = { kind: 'ingredient', item: pulled };
   } else if (held.kind === 'plate') {
     if (!isPlateable(pulled) || held.items.length >= MAX_PLATE_ITEMS) return block('cantPlate');
+    // A refused layer leaves the food on the heat (it keeps cooking) and the plate unchanged.
+    if (!layerOk(s, chef, def.id, held.items, pulled, events)) return;
     held.items.push(pulled);
     events.push({ type: 'plated', chef: chef.id, stationId: def.id });
     st.thing = null;

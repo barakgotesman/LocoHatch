@@ -1,3 +1,5 @@
+import { PITA_RECIPES } from './campaign/pitaFamily.js';
+import { SABICH_RECIPES } from './campaign/sabich.js';
 import type { RecipeDef } from './types.js';
 
 export const RECIPES: Record<string, RecipeDef> = {
@@ -32,6 +34,10 @@ export const RECIPES: Record<string, RecipeDef> = {
   pepperoniSlices: { id: 'pepperoniSlices', name: 'Pepperoni slices', items: ['pepperoniSlices'], value: 290 },
   veggieSlices: { id: 'veggieSlices', name: 'Veggie slices', items: ['veggieSlices'], value: 340 },
   hawaiianSlices: { id: 'hawaiianSlices', name: 'Hawaiian slices', items: ['hawaiianSlices'], value: 360 },
+
+  // White City: pita dishes (content/campaign/pitaFamily.ts).
+  ...PITA_RECIPES,
+  ...SABICH_RECIPES,
 };
 
 /**

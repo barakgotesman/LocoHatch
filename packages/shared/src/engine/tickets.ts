@@ -4,6 +4,7 @@ import { getModifier } from '../content/modifiers.js';
 import { getRecipe } from '../content/recipes.js';
 import type { LevelDef, ModifierConfig, ModifierKind, RecipeDef, TicketModifier } from '../content/types.js';
 import { TICKS_PER_SEC } from './constants.js';
+import { matchesOrder } from './layers.js';
 import { nextFloat, nextInt } from './rng.js';
 import type { IngredientItem, Ticket } from './types.js';
 
@@ -31,7 +32,10 @@ export function requiredItems(recipe: RecipeDef, modifier: TicketModifier | unde
  */
 export function ticketAccepts(ticket: Ticket, items: readonly IngredientItem[]): boolean {
   if (ticket.combo) return comboPartIndex(ticket, items) >= 0;
-  const want = requiredItems(getRecipe(ticket.recipeId), ticket.modifier).sort().join(',');
+  const recipe = getRecipe(ticket.recipeId);
+  // Ordered dishes (sabich): the layers must be exactly in order, so a plate built in the wrong order never serves.
+  if (recipe.ordered) return matchesOrder(recipe, items);
+  const want = requiredItems(recipe, ticket.modifier).sort().join(',');
   if (items.map((i) => i.id).sort().join(',') !== want) return false;
   const mod = ticket.modifier;
   if (mod?.kind === 'wellDone') return items.filter((i) => i.id === mod.ingredient).every((i) => i.wellDone === true);
