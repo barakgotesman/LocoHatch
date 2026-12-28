@@ -16,7 +16,7 @@ import { CAMERA_FIT, fitCamera } from './cameraFit';
 import { DevHooks } from './DevHooks';
 import { LevelEnvironment } from './env/LevelEnvironment';
 import { levelTheme } from './env/levelTheme';
-import { HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
+import { FireEffects, HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
 import { ChefRig } from './ChefRig';
@@ -429,6 +429,7 @@ export function GameScene({ host }: { host: GameHost }) {
       <PeopleShadows host={host} customerSpot={(slot) => slotX(level, slot)} customerZ={CUSTOMER_Z} tint={theme.shadowTint} />
       <LightPools level={level} theme={theme} />
       <HeatGlow level={level} host={host} />
+      <FireEffects level={level} host={host} />
       {quality.sparks && <Sizzle level={level} host={host} />}
       {markers.map((m) => (
         <Marker key={m.id} x={m.x} z={m.z} onDone={() => setMarkers((all) => all.filter((o) => o.id !== m.id))} />

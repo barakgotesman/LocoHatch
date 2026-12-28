@@ -1,12 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { smokeLevel } from '@loco/shared';
 import type { LevelDef } from '@loco/shared';
 import type { GameHost } from '../features/play/host';
 import { useHud } from '../features/play/hudStore';
 import { addMat, blobMat, decalGeometry } from './decals';
 import { STATION, isHeatStation } from './ids';
-import { glowMat } from './materials';
+import { glowMat, puffMat } from './materials';
 import { stationTop } from './models/stations';
 import { usePrefersReducedMotion } from './motion';
 import type { Theme } from './theme';
@@ -222,4 +223,88 @@ export function LightPools({ level, theme }: { level: LevelDef; theme: Theme }) 
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
   return <instancedMesh key={pools.length} ref={ref} args={[decalGeometry, addMat, pools.length]} frustumCulled={false} raycast={() => null} />;
+}
+
+const FLAMES_PER_STATION = 4;
+const SMOKE_PER_STATION = 4;
+const flameGeometry = new THREE.ConeGeometry(0.5, 1.6, 6);
+const smokeGeometry = new THREE.IcosahedronGeometry(1, 1);
+const FLAME_COLORS = [new THREE.Color('#FF4A1C'), new THREE.Color('#FF8A1F'), new THREE.Color('#FFD23F'), new THREE.Color('#FF6A22')] as const;
+const SMOKE_COLOR = new THREE.Color('#5E5A58');
+
+/**
+ * Fire and its warning, drawn from state. Smoke puffs rise from a heat station whose burnt food is
+ * about to ignite (the telegraph: a rising column that grows and sways, never colour alone), and
+ * tall flame cones burn on a station that is on fire. Two instanced meshes, so two draw calls for
+ * the whole level, and nothing at all on a level without fire. With reduced motion the shapes
+ * stay (a still column and still flames) but do not move.
+ * @param props.level - level
+ * @param props.host - running game
+ */
+export function FireEffects({ level, host }: { level: LevelDef; host: GameHost }) {
+  const flames = useRef<THREE.InstancedMesh>(null);
+  const smoke = useRef<THREE.InstancedMesh>(null);
+  const reduced = usePrefersReducedMotion();
+  const fire = level.fire;
+  const defs = fire ? level.stations.filter((s) => isHeatStation(s.kind)) : [];
+  useFrame(({ clock }) => {
+    const fm = flames.current;
+    const sm = smoke.current;
+    if (!fire || !fm || !sm) return;
+    const t = reduced ? 0 : clock.elapsedTime;
+    let f = 0;
+    let p = 0;
+    defs.forEach((d, s) => {
+      const st = host.state.stations[d.id];
+      const top = stationTop(d.kind);
+      if (st?.fire !== undefined) {
+        for (let i = 0; i < FLAMES_PER_STATION; i++) {
+          const a = (i / FLAMES_PER_STATION) * Math.PI * 2 + s;
+          const r = i === 0 ? 0 : 0.2;
+          const h = 0.34 + 0.12 * Math.sin(t * 11 + i * 2.1 + s) + (i === 0 ? 0.18 : 0);
+          tmpPos.set(d.pos.x + Math.cos(a) * r, top + h * 0.8, d.pos.y + Math.sin(a) * r);
+          fm.setMatrixAt(f, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale.set(0.3, h, 0.3)));
+          fm.setColorAt(f, FLAME_COLORS[i % FLAME_COLORS.length]!);
+          f++;
+        }
+      }
+      const level01 = smokeLevel(fire, st);
+      if (level01 > 0) {
+        for (let i = 0; i < SMOKE_PER_STATION; i++) {
+          // Each puff rises on its own phase; a stronger warning means bigger, higher puffs.
+          const phase = reduced ? (i + 1) / (SMOKE_PER_STATION + 1) : (t * 0.6 + i / SMOKE_PER_STATION) % 1;
+          const sway = reduced ? 0 : Math.sin(t * 7 + i * 1.7) * 0.05 * level01;
+          const size = (0.08 + 0.16 * phase) * (0.5 + level01);
+          tmpPos.set(d.pos.x + sway, top + 0.1 + phase * (0.5 + 0.7 * level01), d.pos.y + sway * 0.6);
+          sm.setMatrixAt(p, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale.setScalar(size)));
+          sm.setColorAt(p, SMOKE_COLOR);
+          p++;
+        }
+      }
+    });
+    fm.count = f;
+    sm.count = p;
+    fm.instanceMatrix.needsUpdate = true;
+    sm.instanceMatrix.needsUpdate = true;
+    if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
+    if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
+  });
+  useLayoutEffect(() => {
+    // instanceColor must exist before the first render, or the shader compiles without it.
+    for (const mesh of [flames.current, smoke.current]) {
+      if (!mesh) continue;
+      for (let i = 0; i < mesh.instanceMatrix.count; i++) {
+        mesh.setMatrixAt(i, hidden);
+        mesh.setColorAt(i, SMOKE_COLOR);
+      }
+      mesh.count = 0;
+    }
+  }, [defs.length]);
+  if (!fire || defs.length === 0) return null;
+  return (
+    <>
+      <instancedMesh ref={flames} args={[flameGeometry, glowMat, defs.length * FLAMES_PER_STATION]} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={smoke} args={[smokeGeometry, puffMat, defs.length * SMOKE_PER_STATION]} frustumCulled={false} raycast={() => null} />
+    </>
+  );
 }
