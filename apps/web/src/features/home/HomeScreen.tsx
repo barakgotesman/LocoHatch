@@ -190,7 +190,6 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
           <Button
             tone="primary"
             size="xl"
-            icon="play"
             block
             onClick={() => {
               // Audio may only start from a user gesture on mobile.
@@ -204,7 +203,6 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
         <div data-rise className="flex items-center gap-3">
           <Button
             tone="navy"
-            icon="together"
             block
             // Inviting even before co-op is wired: aria-disabled keeps the bright face (a native
             // disabled attribute would grey it out) while screen readers still hear it is unavailable.
