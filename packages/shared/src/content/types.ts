@@ -267,7 +267,7 @@ export interface LevelDef {
   /** Plates in the level. Leave out for the default: `maxOpenTickets` plus one per chef. */
   plates?: PlateSupply;
   /**
-   * Dirty plates (decision 0014-dirty-plates): a served or thrown-out plate returns dirty instead of clean and
+   * Dirty plates (decision 0015-dirty-plates): a served or thrown-out plate returns dirty instead of clean and
    * must be washed at a `sink` station. The level must have a sink. Leave out for clean-plate levels.
    */
   dirtyPlates?: boolean;

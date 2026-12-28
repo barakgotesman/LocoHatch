@@ -1,4 +1,4 @@
-# 0014: Dirty plates and the sink (level 7)
+# 0015: Dirty plates and the sink (level 7)
 
 **Date:** 2026-12-28
 **Status:** accepted (numbers to be tuned in playtests)
