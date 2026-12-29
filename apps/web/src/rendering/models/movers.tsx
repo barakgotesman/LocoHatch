@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { MOVER_WARN_TICKS, moverPose } from '@loco/shared';
 import type { MoverDef } from '@loco/shared';
-import type { GameHost } from '../../features/play/host';
+import type { GameHost } from '../host';
 import { matteMat } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
 import { ModelBuilder, cyl, rbox, sphere } from './build';
@@ -19,9 +19,6 @@ import { ModelBuilder, cyl, rbox, sphere } from './build';
 
 /** Milliseconds one engine tick lasts, for the in-between blend. */
 const TICK_MS = 50;
-
-/** Height of the cart's top, where the carried food sits (matches stationTop for kind cart). */
-export const CART_TOP = 0.5;
 
 /** Last tick a host was seen at, and when, so the pose can blend smoothly at 60 fps. */
 const seen = new WeakMap<object, { tick: number; at: number }>();
@@ -60,7 +57,7 @@ export function moverRenderPos(host: GameHost, mover: MoverDef, blend: boolean, 
  * A little hand cart on rails: a wooden bed with a rail, striped awning posts, and wheels.
  * @returns merged, vertex-coloured geometry centred on the tile
  */
-export function cartGeometry(): THREE.BufferGeometry {
+function cartGeometry(): THREE.BufferGeometry {
   const b = new ModelBuilder();
   b.add(rbox(0.9, 0.12, 0.8, 0.04), '#8A5A33', { pos: [0, 0.3, 0] });
   b.add(rbox(0.94, 0.07, 0.84, 0.03), '#C98B4E', { pos: [0, 0.4, 0] });
@@ -80,7 +77,7 @@ export function cartGeometry(): THREE.BufferGeometry {
  * A round, curled-up cat: body, head, ears, tail. A cat, nothing more.
  * @returns merged, vertex-coloured geometry centred on the tile
  */
-export function catGeometry(): THREE.BufferGeometry {
+function catGeometry(): THREE.BufferGeometry {
   const b = new ModelBuilder();
   const fur = '#E39A4B';
   const dark = '#B8681F';

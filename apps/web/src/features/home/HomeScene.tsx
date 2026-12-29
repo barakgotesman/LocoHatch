@@ -6,7 +6,7 @@ import type { ChefLook } from '@loco/shared';
 import * as THREE from 'three';
 import { SEAT_JACKET } from '../../rendering/jackets';
 import { LiveChef } from '../../rendering/LiveChef';
-import { ModelLights } from '../../rendering/models/showcase';
+import { ModelLights } from '../../rendering/models';
 import { usePrefersReducedMotion } from '../../rendering/motion';
 import { PostFx } from '../../rendering/postfx';
 import { QUALITY, deviceQuality } from '../../rendering/quality';

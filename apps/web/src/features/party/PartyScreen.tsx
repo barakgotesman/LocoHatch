@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CHEF_COLORS, MAX_PLAYERS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '@loco/shared';
 import type { ChefColor, ChefLook } from '@loco/shared';
-import { Button, Icon, IconButton, Pill, Toast, useMotion } from '../../components';
+import { Button, CHEF_LOOK, CloseGlyph, Icon, IconButton, LeaveGlyph, Pill, Toast, useMotion } from '../../components';
 import { loadLook } from '../../storage/progress';
 import { levelNumber } from '../map/unlocks';
 import { SeatLineup } from '../skins/SkinPicker';
-import { CHEF_LOOK, CloseGlyph, LeaveGlyph, RoomCode, Swatch, WaitingDots } from './partyParts';
+import { RoomCode, Swatch, WaitingDots } from './partyParts';
 import { PARTY_ERROR_TEXT, closeParty, createParty, joinParty, leaveParty, openConnection, releaseIfIdle, setColor, setReady } from './partyService';
 import { selectIsHost, usePartyStore } from './partyStore';
 

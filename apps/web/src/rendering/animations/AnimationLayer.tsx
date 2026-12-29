@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Color, MeshBasicMaterial, Object3D } from 'three';
 import type { BufferGeometry, Group, InstancedMesh, Mesh } from 'three';
 import type { StationDef } from '@loco/shared';
-import type { GameHost } from '../../features/play/host';
+import type { GameHost } from '../host';
 import { STATION } from '../ids';
 import { matteMat } from '../materials';
 import { stationTop } from '../models/stations';

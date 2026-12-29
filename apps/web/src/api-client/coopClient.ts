@@ -12,7 +12,7 @@ const DEV_API_PORT = 3001;
  * host the page came from, so a phone on the LAN reaches the PC's API too.
  * @returns base URL
  */
-export function serverUrl(): string {
+function serverUrl(): string {
   const fromEnv = import.meta.env.VITE_SERVER_URL as string | undefined;
   if (fromEnv) return fromEnv;
   return `${window.location.protocol}//${window.location.hostname}:${DEV_API_PORT}`;

@@ -1078,14 +1078,14 @@ function stackModel(items: readonly FoodItem[]): FoodModel {
 }
 
 /** Height of the plate's eating surface above its base. */
-export const PLATE_SURFACE = 0.03;
+const PLATE_SURFACE = 0.03;
 
 /**
  * Items served beside the stack instead of on it (a carton of fries next to a burger).
  * @param item - the ingredient
  * @returns true when it sits to the side of the plate
  */
-export function isSideItem(item: FoodItem): boolean {
+function isSideItem(item: FoodItem): boolean {
   return SIDE_ITEMS.has(item.id);
 }
 

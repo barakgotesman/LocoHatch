@@ -32,7 +32,7 @@ const REVEAL_DELAY_SEC = 0.35;
 const SHAKE_SEC = 0.45;
 /** Vertical squash of a cloud puff: low and flat, never a wall in front of the scenery. */
 const CLOUD_FLATNESS = 0.45;
-export const PAD_RADIUS = 0.72;
+const PAD_RADIUS = 0.72;
 /** Token body height; a starred token stands a bit taller, so "done" reads by shape too. */
 const PAD_HEIGHT = 0.28;
 const STARRED_SCALE_Y = 1.3;

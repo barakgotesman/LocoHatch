@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { LevelDef, StationDef, StationKind } from '@loco/shared';
 import { COOK, STATION, THING } from '../ids';
-import type { GameHost } from '../../features/play/host';
+import type { GameHost } from '../host';
 import { MAT_KEYS, MATERIALS, glowMat, lampMat, puffMat } from '../materials';
 import type { MatKey } from '../materials';
 import { usePrefersReducedMotion } from '../motion';

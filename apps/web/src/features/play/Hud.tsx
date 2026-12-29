@@ -3,8 +3,8 @@ import { getIngredient, getRecipe } from '@loco/shared';
 import type { Ticket, TicketModifier } from '@loco/shared';
 import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
 import { DishGlyph } from './DishGlyph';
-import { useHud } from './hudStore';
-import type { Pop } from './hudStore';
+import { useHud } from '../../rendering/hudStore';
+import type { Pop } from '../../rendering/hudStore';
 import { powerFeedback } from '../../services/feedback';
 
 /** Fraction of patience left under which a ticket counts as urgent. Presentation threshold only. */

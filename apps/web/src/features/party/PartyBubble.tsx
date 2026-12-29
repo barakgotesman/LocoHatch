@@ -1,8 +1,7 @@
 import { useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { MAX_PLAYERS } from '@loco/shared';
-import { Icon, useMotion } from '../../components';
-import { ChefChip } from './partyParts';
+import { ChefChip, Icon, useMotion } from '../../components';
 import { selectIsHost, usePartyStore } from './partyStore';
 
 /**

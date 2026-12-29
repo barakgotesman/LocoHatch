@@ -11,3 +11,5 @@ export { Card, Modal, Pill, Toast } from './Surfaces';
 export type { PlateTone } from './Surfaces';
 export { Badge, PageShell } from './PageShell';
 export { Slider } from './Slider';
+export { CHEF_LOOK, ChefChip } from './ChefChip';
+export { CloseGlyph, LeaveGlyph } from './glyphs';

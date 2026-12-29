@@ -1,8 +1,7 @@
 import { Suspense, lazy, useRef } from 'react';
 import { AWARDS, CHEF_COLORS, DEFAULT_LOOK } from '@loco/shared';
 import type { AwardDef, AwardResult, SeatLook } from '@loco/shared';
-import { Icon, useMotion } from '../../components';
-import { CHEF_LOOK } from '../party/partyParts';
+import { CHEF_LOOK, Icon, useMotion } from '../../components';
 import { AwardGlyph } from './awardIcons';
 
 // The 3D chefs share the lobby's one-canvas lineup; it is its own chunk, so the results screen

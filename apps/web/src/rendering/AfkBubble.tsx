@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { GameHost } from '../features/play/host';
+import type { GameHost } from './host';
 
 /** Texture size in pixels; small, it is one bubble. */
 const TEX = 128;

@@ -23,7 +23,7 @@ export interface LegalDoc {
 }
 
 /** Placeholder the owner must replace before publishing. Deliberately not a real address. */
-export const CONTACT_PLACEHOLDER = 'TODO(owner): contact email';
+const CONTACT_PLACEHOLDER = 'TODO(owner): contact email';
 
 const CONTACT: LegalSection = {
   heading: 'Contact',

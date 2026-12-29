@@ -225,7 +225,7 @@ export function buildFoodTruckChrome(lite: boolean, withWheels = true): THREE.Bu
  * @param lite - skip the treads
  * @returns the painted parts (tyre, hub, caps, treads), drawn with the body material
  */
-export function buildFoodTruckWheel(lite: boolean): THREE.BufferGeometry {
+function buildFoodTruckWheel(lite: boolean): THREE.BufferGeometry {
   const b = new ModelBuilder();
   b.add(cyl(0.36, 0.36, 0.26, 18), NAVY, { rot: [0, 0, Math.PI / 2] });
   b.add(cyl(0.17, 0.17, 0.28, 12), CREAM, { rot: [0, 0, Math.PI / 2] });
@@ -243,7 +243,7 @@ export function buildFoodTruckWheel(lite: boolean): THREE.BufferGeometry {
  * Build the chrome hubcap spokes of one wheel, centred on its axle, on both faces.
  * @returns the spokes, drawn with the metallic material (the lite truck has none)
  */
-export function buildFoodTruckWheelSpokes(): THREE.BufferGeometry {
+function buildFoodTruckWheelSpokes(): THREE.BufferGeometry {
   const b = new ModelBuilder();
   for (const side of [-1, 1]) {
     for (let k = 0; k < 5; k++) {

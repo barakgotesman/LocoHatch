@@ -1,16 +1,6 @@
 import { useRef } from 'react';
-import type { ReactNode } from 'react';
 import type { ChefColor } from '@loco/shared';
-import { Button, Icon, useMotion } from '../../components';
-import type { IconName } from '../../components';
-
-/** Each chef color also gets its own shape, so players never tell chefs apart by color alone. */
-export const CHEF_LOOK: Record<ChefColor, { face: string; icon: IconName; name: string }> = {
-  red: { face: 'var(--color-chef-red)', icon: 'chefCircle', name: 'Red' },
-  blue: { face: 'var(--color-chef-blue)', icon: 'chefSquare', name: 'Blue' },
-  green: { face: 'var(--color-chef-green)', icon: 'chefTriangle', name: 'Green' },
-  yellow: { face: 'var(--color-chef-yellow)', icon: 'chefDiamond', name: 'Yellow' },
-};
+import { Button, CHEF_LOOK, Icon, useMotion } from '../../components';
 
 /**
  * A chef color swatch with its shape: an arched tile in the chef's colour. The selected one lifts
@@ -68,24 +58,6 @@ export function RoomCode({ code, onShare }: { code: string; onShare: () => void 
   );
 }
 
-/** A door with an arrow leaving it: the "leave the party" glyph (the shared icon set has none). */
-export function LeaveGlyph({ className = 'size-6' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M13 5H6v22h7M13 16h14M22 10l6 6-6 6" />
-    </svg>
-  );
-}
-
-/** A plain cross: the "close the party" glyph. */
-export function CloseGlyph({ className = 'size-6' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" aria-hidden>
-      <path d="M8 8l16 16M24 8 8 24" />
-    </svg>
-  );
-}
-
 /**
  * Three dots that rise and fall in turn: "waiting". Static under reduced motion (the hourglass
  * and the words beside it carry the meaning).
@@ -106,27 +78,6 @@ export function WaitingDots({ className = '' }: { className?: string }) {
       {[0, 1, 2].map((i) => (
         <span key={i} data-dot className="size-2.5 rounded-full bg-current" />
       ))}
-    </span>
-  );
-}
-
-/**
- * One chef chip: the seat colour with its shape, dimmed with a dashed edge while the phone is away.
- * @param props.color - seat colour
- * @param props.connected - false while the player is reconnecting
- * @param props.size - Tailwind size classes
- * @param props.children - optional overlay (a crown or tick)
- */
-export function ChefChip({ color, connected, size = 'size-7', children }: { color: ChefColor; connected: boolean; size?: string; children?: ReactNode }) {
-  const look = CHEF_LOOK[color];
-  return (
-    <span
-      className={`relative grid place-items-center rounded-t-full rounded-b-[4px] text-navy-deep ${size} ${connected ? '' : 'opacity-45 outline-2 outline-dashed outline-offset-1 outline-navy-deep'}`}
-      style={{ background: look.face }}
-      title={look.name}
-    >
-      <Icon name={look.icon} className="size-[55%]" />
-      {children}
     </span>
   );
 }

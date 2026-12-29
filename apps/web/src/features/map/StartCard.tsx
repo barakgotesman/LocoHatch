@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import type { ChefColor } from '@loco/shared';
-import { Card, Icon, IconButton, Stars, useMotion } from '../../components';
-import { ChefChip, CloseGlyph } from '../party/partyParts';
+import { Card, ChefChip, CloseGlyph, Icon, IconButton, Stars, useMotion } from '../../components';
 import { GlyphButton } from '../postcard/postcardParts';
 
 /** How the card relates to an open party: the host starts for everybody, guests only look. */

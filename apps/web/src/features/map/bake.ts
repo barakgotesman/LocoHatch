@@ -38,7 +38,7 @@ const AO_STRENGTH = 0.26;
  * @param at - placement
  * @returns a shared matrix (copy it if you keep it)
  */
-export function placementMatrix(at: Placement = {}): THREE.Matrix4 {
+function placementMatrix(at: Placement = {}): THREE.Matrix4 {
   const [px, py, pz] = at.pos ?? [0, 0, 0];
   const [rx, ry, rz] = at.rot ?? [0, 0, 0];
   const [sx, sy, sz] = at.scale ?? [1, 1, 1];

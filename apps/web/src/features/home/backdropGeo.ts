@@ -30,11 +30,11 @@ export const GROUND_Y = -3.05;
 /** Camera height at rest: the sky's horizon line (eye level) sits at this world y. */
 export const EYE_Y = 1.3;
 /** The camera's usual distance, used to turn apparent sizes into world sizes. */
-export const REF_DIST = 21;
+const REF_DIST = 21;
 /** How far below the promenade the sea surface lies. */
 export const WATER_DROP = 0.3;
 /** Sunset palette from the study. */
-export const PAL = {
+const PAL = {
   skyTop: '#3F4E8C',
   skyUpper: '#6C5A9A',
   skyMid: '#C26A9C',

@@ -30,7 +30,7 @@ export interface RegionLook {
 }
 
 /** Looks of the shipped regions, by region id. */
-export const REGION_LOOKS: Readonly<Record<string, RegionLook>> = {
+const REGION_LOOKS: Readonly<Record<string, RegionLook>> = {
   [REGION.office]: { top: '#D9CFBA', sand: 0.95, height: 0, pad: '#F26B3A', accent: '#1D2B4F', padStyle: 'coin' },
   [REGION.beach]: { top: '#EBD3A0', sand: 2.3, height: -0.05, pad: '#2BB7C4', accent: '#D8392F', padStyle: 'coin' },
   [REGION.whiteCity]: { top: '#ECE7DC', sand: 0.7, height: 0.02, pad: '#2F63A8', accent: '#F2B93B', padStyle: 'sign' },
@@ -39,7 +39,7 @@ export const REGION_LOOKS: Readonly<Record<string, RegionLook>> = {
 };
 
 /** Look of a region id nobody has dressed yet: plain paving, a neutral token. */
-export const FALLBACK_LOOK: RegionLook = { top: '#D9CFBA', sand: 0.7, height: 0, pad: '#8A93B8', accent: '#1D2B4F', padStyle: 'coin' };
+const FALLBACK_LOOK: RegionLook = { top: '#D9CFBA', sand: 0.7, height: 0, pad: '#8A93B8', accent: '#1D2B4F', padStyle: 'coin' };
 
 /** One stop of the road trip (spec section 4), built from a district. Presentation only. */
 export interface MapStop extends RegionLook {
@@ -65,7 +65,7 @@ export const STOPS: readonly MapStop[] = DISTRICTS.map((d) => ({
 /** Total pads on the map. */
 export const SLOT_COUNT = STOPS.reduce((n, s) => n + s.levels, 0);
 /** Distance between consecutive pads along -z. */
-export const PAD_SPACING = 2.7;
+const PAD_SPACING = 2.7;
 /** How far the road swings left and right of its centre line. */
 const ROAD_SWING = 1.4;
 /** The road runs a little inland, so the sea has room on the left of the screen. */

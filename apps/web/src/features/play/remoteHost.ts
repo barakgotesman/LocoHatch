@@ -1,7 +1,7 @@
 import { TICK_MS, createGame, getLevel } from '@loco/shared';
 import type { Command, GameEvent, GameState, Intent, LevelDef, SeatLook, Vec } from '@loco/shared';
 import type { CoopClient } from '../../api-client/coopClient';
-import type { GameHost } from './host';
+import type { GameHost } from '../../rendering/host';
 
 /** The server snapshots every 2 ticks (10 Hz); movement is blended across that gap. */
 const SNAPSHOT_MS = TICK_MS * 2;

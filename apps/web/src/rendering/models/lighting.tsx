@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { lampMat, steelMat } from '../materials';
 import { usePrefersReducedMotion } from '../motion';
 import { QUALITY, deviceQuality } from '../quality';
+import { ACTIVE_THEME } from '../theme';
 import type { Theme } from '../theme';
 
 /** Distance in front of the camera where the vignette plane sits (any value inside near/far). */
@@ -124,6 +125,20 @@ export function Lighting({ theme, center, halfSize, sunOffset = [-4.5, 9, 3.5] }
           <pointLight position={[cx, 2.2, cz + 2]} intensity={l.bulbIntensity * 0.8} color={l.bulb} distance={9} />
         </>
       )}
+    </>
+  );
+}
+
+/**
+ * The daytime sun and sky used in the kitchen, without shadows: for the small canvases outside the
+ * kitchen (home screen, lobby chefs).
+ */
+export function ModelLights() {
+  const l = ACTIVE_THEME.light;
+  return (
+    <>
+      <hemisphereLight args={[l.hemiSky, l.hemiGround, l.hemiIntensity]} />
+      <directionalLight position={[-1.6, 11, 4.5]} intensity={l.sunIntensity} color={l.sun} />
     </>
   );
 }

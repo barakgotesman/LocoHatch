@@ -32,13 +32,13 @@ const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/How
 import { Button, Card, Modal } from '../../components';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
-import type { GameHost } from './host';
+import type { GameHost } from '../../rendering/host';
 import { PauseMenu } from './PauseMenu';
 import { ResultsScreen } from './ResultsScreen';
 import { ResultsPostcard } from '../postcard/PostcardEntry';
 import type { ResultData } from './ResultsScreen';
 import { parseAwards } from './parseAwards';
-import { useHud } from './hudStore';
+import { useHud } from '../../rendering/hudStore';
 
 /**
  * What a co-op run needs from the party beyond the host object: whether this phone is the party

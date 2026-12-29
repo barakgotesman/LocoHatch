@@ -1,7 +1,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import * as THREE from 'three';
-import type { GameHost } from '../features/play/host';
+import type { GameHost } from './host';
 
 /** What E2E tests may reach for. Exists only in dev builds. */
 export interface LocoDebug {

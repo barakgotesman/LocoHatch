@@ -177,7 +177,7 @@ if (typeof document !== 'undefined') {
 }
 
 /** Material slots a model can use; a merged model has one geometry per slot. */
-export const MAT = { matte: 'matte', steel: 'steel', wood: 'wood' } as const;
+const MAT = { matte: 'matte', steel: 'steel', wood: 'wood' } as const;
 export type MatKey = (typeof MAT)[keyof typeof MAT];
 /** Every slot, in draw order. */
 export const MAT_KEYS: readonly MatKey[] = [MAT.matte, MAT.steel, MAT.wood];

@@ -1,5 +1,5 @@
 import { DEFAULT_LOOK } from '@loco/shared';
-import type { ChefColor, ChefLook, ErrorCode, RoomView, ServerMessages } from '@loco/shared';
+import type { ChefColor, ChefLook, ErrorCode, ServerMessages } from '@loco/shared';
 import type { CoopClient } from '../../api-client/coopClient';
 import type { MapTarget } from '../map/roadPath';
 import { RemoteHost } from '../play/remoteHost';
@@ -298,14 +298,6 @@ export function setAfk(afk: boolean): void {
 /** Tell the server this phone closed the level intro, so the countdown can start once all have. */
 export function introDone(): void {
   client?.introDone();
-}
-
-/**
- * The party room, if any.
- * @returns the room view or null
- */
-export function currentRoom(): RoomView | null {
-  return usePartyStore.getState().room;
 }
 
 /**

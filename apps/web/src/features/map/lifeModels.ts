@@ -11,7 +11,7 @@ import { Baker } from './bake';
  */
 
 /** Paint that means "use the instance's color". */
-export const TINT = '#FFFFFF';
+const TINT = '#FFFFFF';
 
 const SKIN = '#E9B48A';
 const SKIN_DARK = '#B97C55';

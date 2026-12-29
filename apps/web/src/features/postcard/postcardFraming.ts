@@ -13,9 +13,9 @@ import type { ChefPose } from '@loco/shared';
 export const TRUCK_Z = -1.6;
 export const TRUCK_YAW = -1.22;
 /** Camera: field of view, distance and height from the truck, and where it looks (truck units). */
-export const POSTCARD_CAM = { fov: 34, back: 11.5, side: 3.2, height: 3.2, lookY: 1.25, lookDown: 0 };
+const POSTCARD_CAM = { fov: 34, back: 11.5, side: 3.2, height: 3.2, lookY: 1.25, lookDown: 0 };
 /** Chef rows: how far in front of the truck the front row stands, and the set-back of the second row. */
-export const CHEF_ROWS = { forward: 3.0, rowBack: 0.9 };
+const CHEF_ROWS = { forward: 3.0, rowBack: 0.9 };
 /**
  * Safe box in normalised device coordinates (-1..1) that every chef must fit inside. The sides leave
  * room for the thickest frame border plus a margin; the top stays under the title block; the bottom
@@ -69,7 +69,7 @@ export function postcardCamera(cx: number, aspect: number): THREE.PerspectiveCam
  * @param z - world z
  * @returns x and y in -1..1 (outside that range means off the picture)
  */
-export function toNdc(cam: THREE.PerspectiveCamera, x: number, y: number, z: number): { x: number; y: number } {
+function toNdc(cam: THREE.PerspectiveCamera, x: number, y: number, z: number): { x: number; y: number } {
   const v = new THREE.Vector3(x, y, z).project(cam);
   return { x: v.x, y: v.y };
 }

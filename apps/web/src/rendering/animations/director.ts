@@ -4,7 +4,7 @@
  * those times every frame. It never changes game state and never delays a command.
  */
 import type { GameEvent, GameState, LevelDef, StationDef, Thing } from '@loco/shared';
-import type { GameHost } from '../../features/play/host';
+import type { GameHost } from '../host';
 import { STATION, isHeatStation } from '../ids';
 import { stationTop } from '../models/stations';
 import { diffCues } from './cues';

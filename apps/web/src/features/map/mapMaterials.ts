@@ -216,7 +216,7 @@ export const cloudMat = new THREE.ShaderMaterial({
 });
 
 /** Atlas cells: 0-19 are the numbers 1-20 (one per campaign slot), LOCK_CELL is a padlock. */
-export const ATLAS_COLS = 7;
+const ATLAS_COLS = 7;
 export const LOCK_CELL = CAMPAIGN_SLOT_COUNT;
 /** First of the street-sign plate numbers (White City tokens): one per campaign slot after the padlock. */
 export const SIGN_CELL0 = LOCK_CELL + 1;

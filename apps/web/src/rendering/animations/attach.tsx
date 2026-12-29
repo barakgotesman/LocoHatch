@@ -9,7 +9,7 @@ import type { RefObject } from 'react';
 import type { Group, Mesh } from 'three';
 import { starsFor } from '@loco/shared';
 import type { ChefSkinId, StationDef, Thing } from '@loco/shared';
-import type { GameHost } from '../../features/play/host';
+import type { GameHost } from '../host';
 import { COOK, STATION, THING } from '../ids';
 import { applyLife } from '../ChefRig';
 import type { RigHandles } from '../ChefRig';

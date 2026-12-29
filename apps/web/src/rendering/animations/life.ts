@@ -20,7 +20,7 @@ const IDLE_BEFORE_VARIANT_MS = 5000;
 /** How long each kind of idle variant lasts, ms. */
 const VARIANT_MS = [1300, 1400, 1500, 1200, 1600] as const;
 /** Reactions, ms. */
-export const REACT_MS = { cheer: 750, wince: 700 } as const;
+const REACT_MS = { cheer: 750, wince: 700 } as const;
 /** Farthest the head may turn, radians, and how far the eyes may slide (model units). */
 const HEAD_YAW_MAX = 0.7;
 const EYE_SLIDE_X = 0.032;

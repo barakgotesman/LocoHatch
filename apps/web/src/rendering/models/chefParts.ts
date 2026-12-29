@@ -9,8 +9,8 @@ import type { Placement } from './build';
  */
 
 export const SKIN_TONE = '#F6CFA9';
-export const EYE = '#1A1A2A';
-export const CHEEK = '#FF8E8E';
+const EYE = '#1A1A2A';
+const CHEEK = '#FF8E8E';
 export const BOOT = '#3A2A55';
 /** Occlusion towards the feet, so bodies look round and grounded. */
 export const BODY_AO = { floor: 0, reach: 0.75, strength: 0.34, tint: '#7A5AB8' };
@@ -34,7 +34,7 @@ export const EYE_Y = HEAD_Y + 0.03;
  * @param y - head centre height
  * @param r - head radius
  */
-export function eyePair(b: Sink, y: number, r: number): void {
+function eyePair(b: Sink, y: number, r: number): void {
   for (const x of [-0.085, 0.085]) {
     b.add(sphere(0.058, 10, 8), '#FFFFFF', { pos: [x, y + 0.03, r * 0.86], scale: [1, 1.15, 0.6] });
     b.add(sphere(0.036, 8, 6), EYE, { pos: [x, y + 0.025, r * 0.86 + 0.028], scale: [1, 1.15, 0.6] });
@@ -49,7 +49,7 @@ export function eyePair(b: Sink, y: number, r: number): void {
  * @param r - head radius
  * @param open - draw an open (surprised or hungry) mouth instead of a smile
  */
-export function faceRest(b: Sink, y: number, r: number, open: boolean): void {
+function faceRest(b: Sink, y: number, r: number, open: boolean): void {
   for (const x of [-0.085, 0.085]) {
     // Brow and ear on each side.
     b.add(rbox(0.07, 0.018, 0.02, 0.006), '#5A3A28', { pos: [x, y + 0.11, r * 0.89], rot: [0, 0, x > 0 ? -0.12 : 0.12] });
