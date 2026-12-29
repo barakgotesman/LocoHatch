@@ -102,14 +102,21 @@ async function upload(sdk: Sdk, uid: string): Promise<void> {
  * @param uid - signed-in player id
  */
 async function syncDown(sdk: Sdk, uid: string): Promise<void> {
+  console.info('[cloud] sync: reading players doc');
   const snap = await sdk.fsMod.getDoc(sdk.fsMod.doc(sdk.db, 'players', uid));
+  console.info('[cloud] sync: read ok, cloud copy exists:', snap.exists());
   const merged = mergeCloud(localDoc(), snap.exists() ? parseCloudDoc(snap.data()) : null);
   applyCloudProgress(merged);
+  console.info('[cloud] sync: uploading merged progress');
   await upload(sdk, uid);
+  console.info('[cloud] sync: upload ok');
   onProgressSaved(() => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      upload(sdk, uid).catch(() => setStatus({ failed: true }));
+      upload(sdk, uid).catch((err: unknown) => {
+        console.warn('[cloud] upload failed:', (err as { code?: string }).code, err);
+        setStatus({ failed: true });
+      });
     }, UPLOAD_DEBOUNCE_MS);
   });
 }
@@ -127,7 +134,10 @@ async function watch(): Promise<void> {
     setStatus({ user: { name: user.displayName, photo: user.photoURL }, busy: true, failed: false });
     syncDown(sdk, user.uid)
       .then(() => setStatus({ busy: false }))
-      .catch(() => setStatus({ busy: false, failed: true }));
+      .catch((err: unknown) => {
+        console.warn('[cloud] sync failed:', (err as { code?: string }).code, err);
+        setStatus({ busy: false, failed: true });
+      });
   });
 }
 
@@ -153,8 +163,11 @@ export async function signInWithGoogle(): Promise<void> {
   if (!cloudConfigured()) return;
   setStatus({ busy: true, failed: false });
   try {
+    console.info('[cloud] sign-in: loading SDK');
     const sdk = await loadSdk();
+    console.info('[cloud] sign-in: SDK ready, opening Google popup');
     await sdk.authMod.signInWithPopup(sdk.auth, new sdk.authMod.GoogleAuthProvider());
+    console.info('[cloud] sign-in: popup finished, signed in');
     try {
       localStorage.setItem(FLAG, '1');
     } catch {
@@ -167,7 +180,8 @@ export async function signInWithGoogle(): Promise<void> {
   } catch (err) {
     // Closing the popup is a choice, not an error.
     const code = (err as { code?: string }).code;
-    if (import.meta.env.DEV) console.warn('[cloud] sign-in failed:', code, err);
+    // Logged in production too: the Settings message is generic, the code says which step failed.
+    console.warn('[cloud] sign-in failed:', code, err);
     setStatus({ busy: false, failed: code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request' });
   }
 }
