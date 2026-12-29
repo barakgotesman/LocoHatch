@@ -1,4 +1,5 @@
 import { getIngredient } from '../content/ingredients.js';
+import { WAVE_WARNING_SEC, nextWaveArrival, waveWarningAt } from '../content/waves.js';
 import { comboFinishBonus, comboPatienceMult } from '../content/combos.js';
 import { getModifier } from '../content/modifiers.js';
 import { getRecipe } from '../content/recipes.js';
@@ -6,7 +7,8 @@ import type { LevelDef, ModifierConfig, ModifierKind, RecipeDef, TicketModifier 
 import { TICKS_PER_SEC } from './constants.js';
 import { matchesOrder } from './layers.js';
 import { nextFloat, nextInt } from './rng.js';
-import type { IngredientItem, Ticket } from './types.js';
+import { pickCustomer, recordCustomerLeft } from './regulars.js';
+import type { GameEvent, GameState, IngredientItem, Ticket } from './types.js';
 
 /**
  * Ingredient ids a plate must hold (any order) to satisfy a recipe with a twist.
@@ -190,4 +192,78 @@ export function rollCombo(holder: { rng: number }, level: LevelDef, openTickets:
     if (roll < 0) return [...option.recipes];
   }
   return [...config.options[config.options.length - 1]!.recipes];
+}
+
+/**
+ * Run customer patience down, drop customers who gave up, and spawn new orders.
+ * @param s - working copy of the state
+ * @param level - level definition
+ * @param events - event sink
+ */
+export function updateTickets(s: GameState, level: LevelDef, events: GameEvent[]): void {
+  for (const ticket of s.tickets) ticket.remainingTicks -= 1;
+  const left = s.tickets.filter((t) => t.remainingTicks > 0);
+  for (const gone of s.tickets.filter((t) => t.remainingTicks <= 0)) {
+    s.streak = 0;
+    s.stats.expired += 1;
+    events.push({ type: 'ticketExpired', ticketId: gone.id });
+    recordCustomerLeft(gone, events);
+  }
+  s.tickets = left;
+
+  // Wave levels only: a short warning before a burst. No RNG, no state; the clients cue on it.
+  const waved = (level.waves?.length ?? 0) > 0;
+  if (waved) {
+    const incoming = waveWarningAt(level, s.tick);
+    if (incoming >= 0) events.push({ type: 'waveIncoming', wave: incoming, inSec: WAVE_WARNING_SEC });
+  }
+
+  if (s.tick < s.nextSpawnTick) {
+    // Never leave the player staring at an empty rail for long: pull the next order closer.
+    // (Not in a wave level: its calm gap is the point.)
+    if (!waved && s.tickets.length === 0 && s.nextSpawnTick - s.tick > 3 * TICKS_PER_SEC) {
+      s.nextSpawnTick = s.tick + 3 * TICKS_PER_SEC;
+    }
+    return;
+  }
+  if (s.tickets.length >= level.maxOpenTickets) {
+    s.nextSpawnTick = s.tick + TICKS_PER_SEC;
+    return;
+  }
+
+  const randomRecipeId = level.recipes[nextInt(s, level.recipes.length)] ?? '';
+  // Regulars and VIPs: null (and no RNG drawn) unless the level enables them.
+  const pick = pickCustomer(s, level);
+  const recipeId = pick?.recipeId ?? randomRecipeId;
+  // Only levels with a modifier config draw extra random numbers; plain levels keep their stream.
+  // A regular's or VIP's ticket is never twisted: a regular's favourite stays their exact order.
+  // Combos (levels with a `combos` block only) roll first; a combo ticket is never twisted.
+  const comboRecipes = !pick && level.combos ? rollCombo(s, level, s.tickets) : undefined;
+  const modifier = !pick && !comboRecipes && level.modifiers ? rollModifier(s, level, s.tickets, getRecipe(recipeId)) : undefined;
+  const patienceTicks = Math.round(ticketPatienceTicks(level, modifier, comboRecipes?.length) * (pick?.patienceMult ?? 1));
+  const ticket: Ticket = {
+    id: s.nextTicketId,
+    recipeId: comboRecipes?.[0] ?? recipeId,
+    patienceTicks,
+    remainingTicks: patienceTicks,
+    ...(pick ? { customer: pick.customer } : {}),
+  };
+  if (modifier) ticket.modifier = modifier;
+  if (comboRecipes) ticket.combo = { recipes: comboRecipes, done: comboRecipes.map(() => false) };
+  s.nextTicketId += 1;
+  s.tickets.push(ticket);
+  events.push({ type: 'ticketNew', ticketId: ticket.id, ...(modifier ? { modifier } : {}), ...(comboRecipes ? { combo: comboRecipes } : {}) });
+  if (pick) {
+    events.push({ type: 'customerArrived', ticketId: ticket.id, personaId: pick.customer.personaId, kind: pick.customer.kind });
+  }
+
+  if (waved) {
+    // Wave levels: the schedule is fixed data, no jitter and no extra random numbers.
+    s.nextSpawnTick = nextWaveArrival(level, s.tick);
+    return;
+  }
+  const rush = s.tick >= (level.durationSec - level.rushSec) * TICKS_PER_SEC;
+  const interval = rush ? level.rushSpawnIntervalSec : level.spawnIntervalSec;
+  // +-20% jitter so orders do not arrive on a metronome.
+  s.nextSpawnTick = s.tick + Math.round(interval * TICKS_PER_SEC * (0.8 + 0.4 * nextFloat(s)));
 }
