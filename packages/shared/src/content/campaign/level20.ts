@@ -1,14 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/**
- * Build a run of hatch tiles along the top wall.
- * @param xs - hatch columns
- * @returns the hatch stations
- */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 20, Jaffa Port: Drive to the Festival. The finale, and a remix: the truck is on its way
@@ -32,7 +23,7 @@ export const LEVEL_20: LevelDef = {
   cols: 9,
   rows: 11,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     // Left wall, top to bottom: cheese, pita and its toaster, plates, the dispensers, the bun
     // crate and its toaster, then sauce.
     { id: 'crate-cheese', kind: 'crate', pos: { x: 0, y: 1 }, ingredient: 'cheese' },

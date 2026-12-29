@@ -1,14 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/**
- * Build a run of hatch tiles along the top wall.
- * @param xs - hatch columns
- * @returns the hatch stations
- */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 17, Jaffa Port: the flea market cart (an arrival level, so a breather). The one new element
@@ -32,7 +23,7 @@ export const LEVEL_17: LevelDef = {
   cols: 9,
   rows: 11,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     // Left wall, top to bottom: pita and toaster, hummus, the plates, then the drinks corner.
     { id: 'crate-pita', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'pita' },
     { id: 'toaster-0', kind: 'toaster', pos: { x: 0, y: 3 } },

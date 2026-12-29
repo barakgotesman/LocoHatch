@@ -2,8 +2,6 @@ import { getIngredient } from '../../content/ingredients.js';
 import { getLevel } from '../../content/levels.js';
 import { getRecipe } from '../../content/recipes.js';
 import type { LevelDef, StationDef } from '../../content/types.js';
-import { createGame } from '../init.js';
-import { step } from '../step.js';
 import type { Command, GameState, IngredientItem, Thing } from '../types.js';
 
 /**
@@ -121,16 +119,4 @@ export function legacyBotCommands(s: GameState): Command[] {
     }
   }
   return tap(stations('plateRack')[0]!.id);
-}
-
-/**
- * Play a whole level with the bot.
- * @param levelId - level to play
- * @param seed - RNG seed
- * @returns the final state
- */
-export function legacyPlayLevel(levelId: string, seed: number): GameState {
-  let s = createGame(levelId, seed);
-  while (s.phase === 'playing') s = step(s, legacyBotCommands(s)).state;
-  return s;
 }

@@ -1,10 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/** Build a run of hatch tiles. */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 8, Beach: Sunset Rush, the gate of the Beach district. The whole beach menu on the level
@@ -19,7 +14,7 @@ export const LEVEL_8: LevelDef = {
   cols: 9,
   rows: 10,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     { id: 'crate-bun', kind: 'crate', pos: { x: 0, y: 0 }, ingredient: 'bun' },
     { id: 'crate-patty', kind: 'crate', pos: { x: 1, y: 0 }, ingredient: 'patty' },
     { id: 'plates-fries', kind: 'plateRack', pos: { x: 6, y: 0 } },

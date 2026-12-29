@@ -9,7 +9,7 @@ import type { IngredientItem } from './types.js';
  * @param item - the ingredient
  * @returns number of steps completed
  */
-export function stageOf(item: IngredientItem): number {
+function stageOf(item: IngredientItem): number {
   const def = getIngredient(item.id);
   if (def.steps) return item.stage ?? 0;
   let done = 0;

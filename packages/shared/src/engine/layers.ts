@@ -8,18 +8,8 @@ import type { IngredientItem } from './types.js';
  * @param recipe - a recipe
  * @returns its order when the recipe is ordered, otherwise null
  */
-export function layerOrder(recipe: RecipeDef): readonly string[] | null {
+function layerOrder(recipe: RecipeDef): readonly string[] | null {
   return recipe.ordered ? (recipe.order ?? recipe.items) : null;
-}
-
-/**
- * Whether a level has any ordered recipe on its menu. Levels without one skip every layer check,
- * so their plates behave exactly as before.
- * @param level - level definition
- * @returns true when ordered assembly is in play
- */
-export function hasOrderedRecipes(level: LevelDef): boolean {
-  return level.recipes.some((id) => getRecipe(id).ordered === true);
 }
 
 /**

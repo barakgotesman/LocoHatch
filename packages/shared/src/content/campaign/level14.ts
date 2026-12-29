@@ -1,14 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/**
- * Build a run of hatch tiles.
- * @param xs - columns of the hatch tiles on the top row
- * @returns the hatch stations
- */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 14, Market: Shuk Slices. Pizza gets its second step (cut a baked pizza into slices on a
@@ -25,7 +16,7 @@ export const LEVEL_14: LevelDef = {
   cols: 8,
   rows: 10,
   stations: [
-    ...hatches([2, 3, 4, 5]),
+    ...servingWall([2, 3, 4, 5]),
     { id: 'crate-dough', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'dough' },
     { id: 'board-0', kind: 'board', pos: { x: 0, y: 3 } },
     { id: 'table-0', kind: 'pizzaTable', pos: { x: 0, y: 4 } },

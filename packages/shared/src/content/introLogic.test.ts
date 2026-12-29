@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INGREDIENTS } from './ingredients.js';
-import { introCards, introKey, missingIntros, newInLevel } from './intro.js';
-import { INTRO_LESSONS, INTRO_MAX_STEPS, INTRO_TOKENS } from './intros.js';
+import { introCards, introKey, missingIntros, newInLevel } from './introLogic.js';
+import { INTRO_LESSONS, INTRO_MAX_STEPS, INTRO_TOKENS } from './introLessons.js';
 import { LEVEL_ORDER } from './levels.js';
 import { RECIPES } from './recipes.js';
 import type { StationKind } from './types.js';

@@ -1,10 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/** A run of hatch tiles along the top wall; a wide hatch is easier to tap on a phone. */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 15, Market: Allenby Wiring. The generator arrives: a pizza, fries and shake menu on a
@@ -21,7 +16,7 @@ export const LEVEL_15: LevelDef = {
   cols: 9,
   rows: 11,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     // Left wall: dough and its board, plates, sauce and the toppings that need no knife first.
     { id: 'crate-dough', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'dough' },
     { id: 'board-0', kind: 'board', pos: { x: 0, y: 3 } },

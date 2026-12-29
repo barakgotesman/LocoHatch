@@ -1,10 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/** Build a run of hatch tiles; a wide hatch is easier to tap on a phone. */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 16, Market: Florentin Flames. The district's gate level and the first with fire. A
@@ -27,7 +22,7 @@ export const LEVEL_16: LevelDef = {
   cols: 9,
   rows: 10,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     // Left wall, top to bottom: the extinguisher, the steak crate, the four heat stations in one
     // row (grill, toaster, fryer, oven), then the toast crate, the plates and the fries crate.
     { id: 'extinguisher-0', kind: 'extinguisher', pos: { x: 0, y: 1 } },

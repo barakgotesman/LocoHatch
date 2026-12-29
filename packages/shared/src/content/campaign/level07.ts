@@ -1,10 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/** A run of hatch tiles along the top wall. */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 7, Beach: the dish pit, on a tall 9 x 11 truck. New element: the sink. Plates are a
@@ -21,7 +16,7 @@ export const LEVEL_7: LevelDef = {
   cols: 9,
   rows: 11,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     // Left wall: the grill line, then plates and the cold ingredients.
     { id: 'crate-patty', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'patty' },
     { id: 'crate-steak', kind: 'crate', pos: { x: 0, y: 3 }, ingredient: 'steak' },

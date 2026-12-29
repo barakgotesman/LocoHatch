@@ -26,7 +26,7 @@ import type { ChefState, Command, GameState, IngredientItem, Ticket } from '../t
  */
 
 /** Tunables of the pipelined player. Test-only, so they live here rather than in content/. */
-export const PIPELINE = {
+const PIPELINE = {
   /** How many open tickets (oldest first) the bot prepares food for at once. */
   lookahead: 3,
   /** How many open tickets (oldest first) it may START heat items for ahead of time. */
@@ -659,7 +659,7 @@ function pullFrom(c: Ctx, need: Need, loc: Extract<Loc, { kind: 'ready' }>): Com
  * @param s - current state
  * @returns at most one command
  */
-export function pipelinedCommands(s: GameState): Command[] {
+function pipelinedCommands(s: GameState): Command[] {
   const chef = s.chefs[0];
   if (!chef || chef.queue.length > 0 || chef.path.length > 0) return [];
   const level: LevelDef = getLevel(s.levelId);

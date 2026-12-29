@@ -28,7 +28,7 @@ Pick exactly one of: a station, a food, a twist system, a customer behaviour, or
 ## 4. Build it (files to touch)
 1. A new file `packages/shared/src/content/campaign/levelNN.ts`: layout (`stations`, `chefSpawns`, recipes, timings), registered with one import and one entry in `LEVEL_LIST` (`content/levels.ts`). Levels 1-6 still live in `levels.ts` (roadmap housekeeping). Keep a walkable ring around islands; every station needs a free neighbour tile.
 2. Content it needs: `ingredients.ts`, `recipes.ts`, `machines.ts` (and the `StationKind` union in `types.ts` for a new kind).
-3. `content/intros.ts`: a lesson for every new station and ingredient, and for a mechanic with neither (waves, combos, ordered dishes and the truck are `twist` elements derived in `content/intro.ts`). `missingIntros` fails the tests if one is missing; "what's new" is derived from level data.
+3. `content/introLessons.ts`: a lesson for every new station and ingredient, and for a mechanic with neither (waves, combos, ordered dishes and the truck are `twist` elements derived in `content/introLogic.ts`). `missingIntros` fails the tests if one is missing; "what's new" is derived from level data.
 4. `content/envs.ts`: the level's environment (time of day, scenery, weather). Unknown ids fall back to level 1, which is not acceptable for a shipped level.
 5. Rendering: a model per new food (`rendering/models/food.tsx`, colours in `theme.ts`, ids in `ids.ts`), per new station kind (`rendering/models/stations.tsx`), an SVG ticket icon (`components/IngredientIcon.tsx`).
 6. Star thresholds: run the bot (`npm run difficulty` shows its share), set the 3-star score just under the bot's worst seed, 2 stars at about 50 %, 1 star at about 12-15 %. Tune after real playtests.

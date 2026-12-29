@@ -1,7 +1,7 @@
 // Re-exported here so content/index.ts needs a single line for the whole intro feature.
-export * from './intros.js';
-import { INTRO_LESSONS } from './intros.js';
-import type { IntroElement, IntroStep } from './intros.js';
+export * from './introLessons.js';
+import { INTRO_LESSONS } from './introLessons.js';
+import type { IntroElement, IntroStep } from './introLessons.js';
 import { LEVEL_ORDER, getLevel } from './levels.js';
 import { getRecipe } from './recipes.js';
 

@@ -42,7 +42,7 @@ export const POSTCARD_FRAMES: Record<PostcardFrameId, PostcardFrameDef> = {
 };
 
 /** Frame a stop gets when the player has not chosen one. A perfect run always gets the sunburst. */
-export const FRAME_BY_SCENERY: Record<SceneryKind, PostcardFrameId> = {
+const FRAME_BY_SCENERY: Record<SceneryKind, PostcardFrameId> = {
   officePark: 'stamp',
   boulevard: 'ticket',
   cityStreet: 'stamp',
@@ -51,17 +51,17 @@ export const FRAME_BY_SCENERY: Record<SceneryKind, PostcardFrameId> = {
 
 /** Emblem inside the stamp badge, by stop scenery. Drawn as simple shapes, no words. */
 export type StampEmblem = 'sun' | 'wave' | 'tower' | 'moon';
-export const EMBLEM_BY_SCENERY: Record<SceneryKind, StampEmblem> = { officePark: 'sun', boulevard: 'wave', cityStreet: 'tower', nightMarket: 'moon' };
+const EMBLEM_BY_SCENERY: Record<SceneryKind, StampEmblem> = { officePark: 'sun', boulevard: 'wave', cityStreet: 'tower', nightMarket: 'moon' };
 
 /**
  * Emblem by district region, so a whole district shares one badge. Regions not listed fall back
  * to the level's scenery emblem above (a new district needs no entry to work).
  */
-export const EMBLEM_BY_REGION: Readonly<Record<string, StampEmblem>> = { office: 'sun', beach: 'wave', whiteCity: 'tower', market: 'moon', festival: 'sun' };
+const EMBLEM_BY_REGION: Readonly<Record<string, StampEmblem>> = { office: 'sun', beach: 'wave', whiteCity: 'tower', market: 'moon', festival: 'sun' };
 
 /** Badge outline by stars earned: more stars, more points on the edge. */
 export type StampShape = 'plain' | 'round' | 'scallop' | 'burst';
-export const STAMP_SHAPE_BY_STARS: readonly StampShape[] = ['plain', 'round', 'scallop', 'burst'];
+const STAMP_SHAPE_BY_STARS: readonly StampShape[] = ['plain', 'round', 'scallop', 'burst'];
 
 /** What the stamp shows. */
 export interface StampData {

@@ -1,14 +1,5 @@
 import { servingWall } from '../servingWall.js';
-import type { LevelDef, StationDef } from '../types.js';
-
-/**
- * Build a run of hatch tiles along the top wall.
- * @param xs - hatch columns
- * @returns the hatch stations
- */
-function hatches(xs: number[]): StationDef[] {
-  return servingWall(xs);
-}
+import type { LevelDef } from '../types.js';
 
 /**
  * Level 11, White City: the sabich stand. The one new element is ORDERED assembly: a sabich is
@@ -24,7 +15,7 @@ export const LEVEL_11: LevelDef = {
   cols: 9,
   rows: 10,
   stations: [
-    ...hatches([3, 4, 5]),
+    ...servingWall([3, 4, 5]),
     { id: 'crate-pita', kind: 'crate', pos: { x: 0, y: 2 }, ingredient: 'pita' },
     { id: 'toaster-0', kind: 'toaster', pos: { x: 0, y: 3 } },
     { id: 'plates', kind: 'plateRack', pos: { x: 0, y: 4 } },
