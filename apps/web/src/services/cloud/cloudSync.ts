@@ -158,7 +158,32 @@ export function initCloudSync(): void {
   void watch();
 }
 
-/** Open Google's sign-in and, once signed in, sync. Does nothing when not configured. */
+/** Remember that this device signed in, so the next visit watches the session. */
+function rememberSignedIn(): void {
+  try {
+    localStorage.setItem(FLAG, '1');
+  } catch {
+    // Without storage the player simply signs in again next visit.
+  }
+}
+
+/**
+ * Load the SDK and finish Firebase's own start-up ahead of time. Browsers only allow a popup right
+ * after a tap; if the SDK downloaded and initialised after the tap, the popup was blocked
+ * (auth/popup-blocked). Called when the Settings screen opens so the tap can open it at once.
+ */
+export function preloadCloud(): void {
+  if (!cloudConfigured()) return;
+  loadSdk()
+    .then((sdk) => sdk.auth.authStateReady())
+    .catch(() => undefined);
+}
+
+/**
+ * Open Google's sign-in and, once signed in, sync. Does nothing when not configured. When the
+ * browser blocks the popup (common on phones) it falls back to a full-page redirect, which no
+ * popup blocker can stop; the session is picked up on return by initCloudSync.
+ */
 export async function signInWithGoogle(): Promise<void> {
   if (!cloudConfigured()) return;
   setStatus({ busy: true, failed: false });
@@ -166,13 +191,18 @@ export async function signInWithGoogle(): Promise<void> {
     console.info('[cloud] sign-in: loading SDK');
     const sdk = await loadSdk();
     console.info('[cloud] sign-in: SDK ready, opening Google popup');
-    await sdk.authMod.signInWithPopup(sdk.auth, new sdk.authMod.GoogleAuthProvider());
-    console.info('[cloud] sign-in: popup finished, signed in');
+    const provider = new sdk.authMod.GoogleAuthProvider();
     try {
-      localStorage.setItem(FLAG, '1');
-    } catch {
-      // Without storage the player simply signs in again next visit.
+      await sdk.authMod.signInWithPopup(sdk.auth, provider);
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'auth/popup-blocked') throw err;
+      console.info('[cloud] sign-in: popup blocked, redirecting instead');
+      rememberSignedIn();
+      await sdk.authMod.signInWithRedirect(sdk.auth, provider);
+      return;
     }
+    console.info('[cloud] sign-in: popup finished, signed in');
+    rememberSignedIn();
     if (!started) {
       started = true;
       await watch();

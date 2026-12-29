@@ -7,7 +7,7 @@ import { setMaster, toggleMute } from '../../services/masterVolume';
 import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
 import { loadProgress, resetProgress, saveSettings } from '../../storage/progress';
 import type { MotionChoice, QualityChoice, Settings } from '../../storage/settingsModel';
-import { cloudConfigured, signInWithGoogle, signOutOfCloud, useCloudStatus } from '../../services/cloud/cloudSync';
+import { cloudConfigured, preloadCloud, signInWithGoogle, signOutOfCloud, useCloudStatus } from '../../services/cloud/cloudSync';
 import { Row, Segmented, Switch } from './controls';
 
 const MOTION_OPTIONS: readonly { value: MotionChoice; label: string }[] = [
@@ -42,6 +42,7 @@ function GoogleG() {
  */
 function AccountCard() {
   const cloud = useCloudStatus();
+  useEffect(preloadCloud, []);
   if (!cloudConfigured()) return null;
   return (
     <Card className="flex flex-col gap-3 px-5 py-4">
