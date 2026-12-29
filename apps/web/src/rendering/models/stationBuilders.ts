@@ -1,15 +1,10 @@
-import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import type { LevelDef, StationDef, StationKind } from '@loco/shared';
-import { COOK, STATION, THING } from '../ids';
-import type { GameHost } from '../host';
-import { MAT_KEYS, MATERIALS, glowMat, lampMat, puffMat } from '../materials';
+import type * as THREE from 'three';
+import type { StationKind } from '@loco/shared';
+import { STATION } from '../ids';
 import type { MatKey } from '../materials';
-import { usePrefersReducedMotion } from '../motion';
 import { FOOD, STATION_COLOR } from '../theme';
 import type { Theme } from '../theme';
-import { ModelBuilder, cyl, lathe, rbox, ring, shade, sphere } from './build';
+import { ModelBuilder, cyl, lathe, rbox, ring, sphere } from './build';
 
 /**
  * Station models, one builder per `StationDef['kind']`. All stations of one kind are drawn as an
@@ -54,18 +49,18 @@ export function stationTop(kind: string): number {
 }
 
 /** Hot surface drawn with the glow material, tinted per station by what is on it. */
-const HEAT = { grill: 'grill', oil: 'oil' } as const;
-type HeatKind = (typeof HEAT)[keyof typeof HEAT];
+export const HEAT = { grill: 'grill', oil: 'oil' } as const;
+export type HeatKind = (typeof HEAT)[keyof typeof HEAT];
 
 /** A built station model: merged geometry per material slot, plus an optional hot surface. */
-interface StationModel {
+export interface StationModel {
   parts: Partial<Record<MatKey, THREE.BufferGeometry>>;
   heat?: { geometry: THREE.BufferGeometry; kind: HeatKind };
   lamp?: THREE.BufferGeometry;
 }
 
 /** One builder per material slot, so a model can mix steel, wood and paint. */
-interface Builders {
+export interface Builders {
   matte: ModelBuilder;
   steel: ModelBuilder;
   wood: ModelBuilder;
@@ -124,7 +119,7 @@ function cabinet(b: Builders, t: Theme, top: number): void {
 
 /** Builders keyed by station kind. */
 /** Plates drawn in a rack when nothing says otherwise (menus, tutorial pictures): the original full look. */
-const FULL_RACK = 8;
+export const FULL_RACK = 8;
 /** Most plates a rack stack can show; a bigger pool is drawn as a full rack. */
 export const MAX_RACK_PLATES = 12;
 
@@ -137,7 +132,7 @@ export const MAX_RACK_PLATES = 12;
  * @param count - plates to show, split over the two stacks (left first)
  * @returns nothing: a rack has no hot surface (the type matches the other builders)
  */
-function plateRack(b: Builders, t: Theme, count: number): undefined {
+export function plateRack(b: Builders, t: Theme, count: number): undefined {
   cabinet(b, t, 0.5);
   const shown = Math.max(0, Math.min(MAX_RACK_PLATES, count));
   const left = Math.ceil(shown / 2);
@@ -165,7 +160,7 @@ export const MAX_DIRTY_PLATES = 8;
  * @param count - dirty plates to show
  * @returns nothing: a sink has no hot surface
  */
-function sink(b: Builders, t: Theme, count: number): undefined {
+export function sink(b: Builders, t: Theme, count: number): undefined {
   cabinet(b, t, TOPS[STATION.sink]);
   // Basin: a dark recess in a steel rim, filled with soapy water and bubbles, and a gooseneck tap.
   b.steel.add(rbox(0.5, 0.04, 0.5, 0.015), t.steel, { pos: [0.2, 0.56, 0.0] });
@@ -185,7 +180,7 @@ function sink(b: Builders, t: Theme, count: number): undefined {
   return undefined;
 }
 
-const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
+export const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat'] | undefined> = {
   // The rail cart moves, so it is drawn by MoversLayer (models/movers.tsx), not as a fixed station.
   [STATION.cart]: () => undefined,
 
@@ -506,268 +501,7 @@ const BUILDERS: Record<StationKind,(b: Builders, t: Theme) => StationModel['heat
  * @param b - builders
  * @param t - theme
  */
-function fallback(b: Builders, t: Theme): void {
+export function fallback(b: Builders, t: Theme): void {
   b.matte.add(rbox(0.94, 0.62, 0.94, 0.05), t.steelDark, { pos: [0, 0.31, 0] });
 }
 
-const modelCache = new WeakMap<Theme, Map<string, StationModel>>();
-
-/**
- * Get the model for a station kind under a theme, building it on first use.
- * @param kind - station kind
- * @param theme - active theme
- * @param plates - plate racks only: how many plates to draw in the stacks (default: a full rack)
- * @returns cached model
- */
-export function stationModel(kind: string, theme: Theme, plates?: number): StationModel {
-  let byKind = modelCache.get(theme);
-  if (!byKind) {
-    byKind = new Map();
-    modelCache.set(theme, byKind);
-  }
-  // Racks are cached per plate count, so changing the count swaps geometry and nothing else.
-  const shown =
-    (kind === STATION.plateRack || kind === STATION.sink) && plates !== undefined
-      ? Math.max(0, Math.min(kind === STATION.sink ? MAX_DIRTY_PLATES : MAX_RACK_PLATES, plates))
-      : undefined;
-  const key = shown === undefined ? kind : `${kind}#${shown}`;
-  let model = byKind.get(key);
-  if (!model) {
-    const b: Builders = { matte: new ModelBuilder(), steel: new ModelBuilder(), wood: new ModelBuilder(), lamp: new ModelBuilder() };
-    const builder =
-      shown !== undefined
-        ? (bb: Builders, t: Theme) => (kind === STATION.sink ? sink(bb, t, shown) : plateRack(bb, t, shown))
-        : Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind as StationKind] : undefined;
-    let heat: StationModel['heat'];
-    if (builder) heat = builder(b, theme);
-    else fallback(b, theme);
-    const parts: StationModel['parts'] = {};
-    const ao = { floor: 0, reach: stationTop(kind), strength: 0.34, tint: theme.shadowTint };
-    for (const slot of MAT_KEYS) if (!b[slot].empty) parts[slot] = shade(b[slot].build(), ao);
-    model = { parts, heat, lamp: b.lamp.empty ? undefined : b.lamp.build() };
-    byKind.set(key, model);
-  }
-  return model;
-}
-
-/**
- * Place one instance per station of a kind.
- * @param mesh - instanced mesh
- * @param defs - stations of that kind
- */
-function placeInstances(mesh: THREE.InstancedMesh, defs: readonly StationDef[]): void {
-  const m = new THREE.Matrix4();
-  defs.forEach((d, i) => mesh.setMatrixAt(i, m.makeTranslation(d.pos.x, 0, d.pos.y)));
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-}
-
-/**
- * One material slot of one station kind, drawn for every station of that kind at once.
- * @param props.geometry - merged geometry
- * @param props.material - shared material
- * @param props.defs - stations of that kind
- */
-function KindPart({ geometry, material, defs }: { geometry: THREE.BufferGeometry; material: THREE.Material; defs: readonly StationDef[] }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    if (ref.current) placeInstances(ref.current, defs);
-  }, [defs]);
-  return <instancedMesh ref={ref} args={[geometry, material, defs.length]} castShadow receiveShadow raycast={() => null} />;
-}
-
-/**
- * Every plate rack of the level. The racks share one pool, so they all show the same stack: its
- * height is the number of plates left (shape, not colour). When the count changes the parts are
- * rebuilt from a cached geometry for that count; the number of meshes, and so draw calls, stays the
- * same. Display only: it reads the pool, it never changes it.
- * @param props.defs - the rack stations
- * @param props.host - running game
- * @param props.theme - active theme
- */
-function RackKind({ defs, host, theme }: { defs: readonly StationDef[]; host: GameHost; theme: Theme }) {
-  // A state from an older server may not carry the pool: draw the full rack then.
-  const read = (): number => (typeof host.state.plates === 'number' ? host.state.plates : FULL_RACK);
-  const [count, setCount] = useState(read);
-  useFrame(() => {
-    const now = read();
-    if (now !== count) setCount(now);
-  });
-  const model = stationModel(STATION.plateRack, theme, count);
-  return (
-    <group>
-      {(Object.keys(model.parts) as MatKey[]).map((slot) => (
-        <KindPart key={`${slot}-${count}`} geometry={model.parts[slot]!} material={MATERIALS[slot]} defs={defs} />
-      ))}
-    </group>
-  );
-}
-
-/**
- * Every sink of the level. They share one dirty pile (the level's count), drawn as a leaning stack
- * of stained plates whose height is the count. Display only: it reads the count.
- * @param props.defs - the sink stations
- * @param props.host - running game
- * @param props.theme - active theme
- */
-function SinkKind({ defs, host, theme }: { defs: readonly StationDef[]; host: GameHost; theme: Theme }) {
-  const read = (): number => host.state.dirty ?? 0;
-  const [count, setCount] = useState(read);
-  useFrame(() => {
-    const now = read();
-    if (now !== count) setCount(now);
-  });
-  const model = stationModel(STATION.sink, theme, count);
-  return (
-    <group>
-      {(Object.keys(model.parts) as MatKey[]).map((slot) => (
-        <KindPart key={`${slot}-${count}`} geometry={model.parts[slot]!} material={MATERIALS[slot]} defs={defs} />
-      ))}
-    </group>
-  );
-}
-
-const HOT: Record<HeatKind, THREE.Color> = { [HEAT.grill]: new THREE.Color(STATION_COLOR.heatHot), [HEAT.oil]: new THREE.Color(STATION_COLOR.oilHot) };
-const IDLE: Record<HeatKind, THREE.Color> = { [HEAT.grill]: new THREE.Color(STATION_COLOR.heatIdle), [HEAT.oil]: new THREE.Color(STATION_COLOR.oilIdle) };
-const tmpHeat = new THREE.Color();
-
-/**
- * The hot surface of every grill or fryer: dim when empty, bright (and gently pulsing unless the
- * player prefers reduced motion) while something is on it. Display only: it reads state, it
- * never decides anything.
- * @param props.geometry - hot surface geometry
- * @param props.kind - grill plate or fryer oil
- * @param props.defs - stations of that kind
- * @param props.host - running game
- */
-function KindHeat({ geometry, kind, defs, host }: { geometry: THREE.BufferGeometry; kind: HeatKind; defs: readonly StationDef[]; host: GameHost }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const reduced = usePrefersReducedMotion();
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    placeInstances(mesh, defs);
-    // instanceColor must exist before the first render, or the shader compiles without it.
-    defs.forEach((_, i) => mesh.setColorAt(i, IDLE[kind]));
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [defs, kind]);
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    defs.forEach((d, i) => {
-      const busy = !!host.state.stations[d.id]?.thing;
-      if (busy) {
-        const pulse = reduced ? 1 : 0.85 + 0.15 * Math.sin(clock.elapsedTime * 6 + i);
-        tmpHeat.copy(HOT[kind]).multiplyScalar(pulse);
-      } else tmpHeat.copy(IDLE[kind]);
-      mesh.setColorAt(i, tmpHeat);
-    });
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  });
-  return <instancedMesh ref={ref} args={[geometry, glowMat, defs.length]} raycast={() => null} />;
-}
-
-const PUFFS_PER_STATION = 3;
-const puffGeometry = new THREE.IcosahedronGeometry(1, 1);
-const STEAM = new THREE.Color('#FFFFFF');
-const SMOKE = new THREE.Color('#2A2A30');
-const tmpMatrix = new THREE.Matrix4();
-const tmpPos = new THREE.Vector3();
-const tmpScale = new THREE.Vector3();
-const tmpQuat = new THREE.Quaternion();
-
-/**
- * Steam over every busy grill or fryer, turning into dark smoke once the food has burnt. Puffs
- * are a shape signal as well as a color one: rising round puffs mean "cooking"; smoke puffs are
- * bigger. With reduced motion the puffs hold still instead of rising.
- * @param props.defs - all heat stations
- * @param props.host - running game
- */
-function HeatPuffs({ defs, host }: { defs: readonly StationDef[]; host: GameHost }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const reduced = usePrefersReducedMotion();
-  const count = defs.length * PUFFS_PER_STATION;
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    for (let i = 0; i < count; i++) {
-      mesh.setMatrixAt(i, tmpMatrix.makeScale(0, 0, 0));
-      mesh.setColorAt(i, STEAM);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [count]);
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    defs.forEach((d, s) => {
-      const thing = host.state.stations[d.id]?.thing;
-      const burnt = thing?.kind === THING.ingredient && thing.item.cook === COOK.burnt;
-      const top = stationTop(d.kind);
-      for (let p = 0; p < PUFFS_PER_STATION; p++) {
-        const i = s * PUFFS_PER_STATION + p;
-        if (!thing) {
-          mesh.setMatrixAt(i, tmpMatrix.makeScale(0, 0, 0));
-          continue;
-        }
-        // Each puff loops 0 -> 1: rises, swells, then shrinks away. Offsets stagger the three.
-        const phase = reduced ? 0.35 + p * 0.2 : (clock.elapsedTime * 0.7 + p / PUFFS_PER_STATION + s * 0.37) % 1;
-        const size = (burnt ? 0.13 : 0.08) * Math.sin(phase * Math.PI);
-        tmpPos.set(d.pos.x + Math.sin(phase * 5 + p * 2) * 0.12, top + 0.25 + phase * 0.7, d.pos.y + (p - 1) * 0.12);
-        mesh.setMatrixAt(i, tmpMatrix.compose(tmpPos, tmpQuat, tmpScale.setScalar(size)));
-        mesh.setColorAt(i, burnt ? SMOKE : STEAM);
-      }
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  });
-  if (count === 0) return null;
-  return <instancedMesh ref={ref} args={[puffGeometry, puffMat, count]} frustumCulled={false} raycast={() => null} />;
-}
-
-/**
- * Every station body in the level, instanced by kind, plus heat glow and steam.
- * @param props.level - level whose stations to draw
- * @param props.host - running game (read only, for heat and steam)
- * @param props.theme - active theme
- */
-export function StationModels({ level, host, theme }: { level: LevelDef; host: GameHost; theme: Theme }) {
-  const groups = useMemo(() => {
-    const byKind = new Map<string, StationDef[]>();
-    for (const s of level.stations) {
-      const list = byKind.get(s.kind) ?? [];
-      list.push(s);
-      byKind.set(s.kind, list);
-    }
-    return [...byKind.entries()];
-  }, [level]);
-  const heatDefs = useMemo(() => level.stations.filter((s) => stationModel(s.kind, theme).heat), [level, theme]);
-  // Every station's unlit accents in one mesh.
-  const lamps = useMemo(() => {
-    const b = new ModelBuilder();
-    for (const s of level.stations) {
-      const lamp = stationModel(s.kind, theme).lamp;
-      if (lamp) b.addBaked(lamp, { pos: [s.pos.x, 0, s.pos.y] });
-    }
-    return b.empty ? null : b.build();
-  }, [level, theme]);
-  return (
-    <group>
-      {lamps && <mesh geometry={lamps} material={lampMat} raycast={() => null} />}
-      {groups.map(([kind, defs]) => {
-        if (kind === STATION.plateRack) return <RackKind key={kind} defs={defs} host={host} theme={theme} />;
-        if (kind === STATION.sink) return <SinkKind key={kind} defs={defs} host={host} theme={theme} />;
-        const model = stationModel(kind, theme);
-        return (
-          <group key={kind}>
-            {(Object.keys(model.parts) as MatKey[]).map((slot) => (
-              <KindPart key={slot} geometry={model.parts[slot]!} material={MATERIALS[slot]} defs={defs} />
-            ))}
-            {model.heat && <KindHeat geometry={model.heat.geometry} kind={model.heat.kind} defs={defs} host={host} />}
-          </group>
-        );
-      })}
-      <HeatPuffs defs={heatDefs} host={host} />
-    </group>
-  );
-}

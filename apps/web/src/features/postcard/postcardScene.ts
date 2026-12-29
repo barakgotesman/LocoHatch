@@ -5,7 +5,7 @@ import { lampMat, matteMat } from '../../rendering/materials';
 import { levelTheme } from '../../rendering/env/levelTheme';
 import { envLayout } from '../../rendering/env/layout';
 import { buildScenery } from '../../rendering/env/scenery';
-import { buildFoodTruckBody, buildFoodTruckChrome, buildFoodTruckGlass, buildFoodTruckLamps, truckMaterials } from '../../rendering/models/foodTruck';
+import { buildFoodTruckBody, buildFoodTruckChrome, buildFoodTruckGlass, buildFoodTruckLamps, truckMaterials } from '../../rendering/models/foodTruckGeo';
 import { chefGeometry } from '../../rendering/models/characters';
 import { ensureFont, paintPostcard } from './postcardPaint';
 import { DEFAULT_CHEF_EXTENT, TRUCK_YAW, TRUCK_Z, placeChefs, postcardCamera } from './postcardFraming';

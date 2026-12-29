@@ -8,46 +8,34 @@ import type { LevelDef, StationDef } from '@loco/shared';
 import type { GameHost } from './host';
 import { useHud } from './hudStore';
 import { haptic, tapFeedback } from '../services/feedback';
-import { SEAT_JACKET } from './jackets';
-import { ACTIVE_THEME as THEME } from './theme';
+import { Chef, Customers, customerModel, slotX } from './scene/Actors';
+import { ChefLongPress, DOUBLE_TAP_MS, Marker, stationNearTap } from './scene/tapping';
 import { AnimationLayer, CUSTOMER_Z } from './animations/AnimationLayer';
-import { HeldItem, StationItem, arrivalOffset, useChefMotion } from './animations/attach';
+import { StationItem } from './animations/attach';
 import { CAMERA_FIT, fitCamera } from './cameraFit';
 import { DevHooks } from './DevHooks';
 import { LevelEnvironment } from './env/LevelEnvironment';
 import { levelTheme } from './env/levelTheme';
 import { FireEffects, HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
-import { matteMat } from './materials';
-import { AfkBubble } from './AfkBubble';
-import { ChefRig } from './ChefRig';
-import { customerGeometry } from './models/characters';
 import { AllCrateContents } from './models/food';
 import { Lighting } from './models/lighting';
 import { PostFx } from './postfx';
-import { StationModels, stationTop } from './models/stations';
+import { StationModels } from './models/StationModels';
+import { stationTop } from './models/stationBuilders';
 import { MoversLayer, moverRenderPos } from './models/movers';
-import { TruckDressing } from './models/truck';
+import { TruckDressing } from './models/kitchenShell';
 import { usePrefersReducedMotion } from './motion';
 import { BLOOM_NIGHT_GAIN, QUALITY, deviceQuality } from './quality';
 import { READ_SCALE } from './sizes';
-import { pickStationNearTap } from './tapPick';
 import { ChopBar, CookBar, IngredientMesh, WashBar, WorkBar } from './Things';
 
-const HOLD_MS = 450;
 /**
  * Pixel ratio range. Capped at 1.5: the soft diorama look survives it, and it shades ~45% fewer
  * pixels than 2x on high-density phones, which is the difference between 60 and 30 fps on
  * mid-range GPUs.
  */
 const MAX_DPR: [number, number] = [1, 1.5];
-/** Jacket color per chef, so each player is distinct (and not by color alone: index = spawn). */
-const CHEF_COLORS = ['#E8432E', '#2BA84A', '#7B4FD6', '#F28C28'];
-/** Customer coats and hair, cycled by ticket id so the queue looks varied. */
-const CUSTOMER_COATS = ['#8E7DBE', '#E07A5F', '#81B29A', '#F2CC8F', '#6D9DC5'];
-const CUSTOMER_HAIR = ['#3B2A20', '#C98B4E', '#1E1E24', '#8A4B2A'];
-/** Two floor taps on the same tile within this window make a dash. */
-const DOUBLE_TAP_MS = 320;
 
 /**
  * Fit the whole truck on any portrait or landscape screen, looking down at a diorama angle.
@@ -89,49 +77,6 @@ function Clock({ host }: { host: GameHost }) {
   return null;
 }
 
-/**
- * Long-press on your chef clears the action queue. Done with native pointer events and a
- * screen-space distance check, because the chef itself must not intercept taps that are
- * meant for the station standing behind it.
- * @param props.host - running game
- * @param props.id - chef index
- */
-function ChefLongPress({ host, id }: { host: GameHost; id: number }) {
-  const { camera, gl } = useThree();
-  useEffect(() => {
-    const el = gl.domElement;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const cancel = () => {
-      if (timer) clearTimeout(timer);
-      timer = null;
-    };
-    const down = (e: PointerEvent) => {
-      cancel();
-      const p = host.chefPos(id);
-      const v = new THREE.Vector3(p.x, 0.6, p.y).project(camera);
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + ((v.x + 1) / 2) * rect.width;
-      const cy = rect.top + ((1 - v.y) / 2) * rect.height;
-      if (Math.hypot(e.clientX - cx, e.clientY - cy) > 48) return;
-      timer = setTimeout(() => {
-        host.send({ type: 'clearQueue', chef: id });
-        haptic(20);
-      }, HOLD_MS);
-    };
-    el.addEventListener('pointerdown', down);
-    el.addEventListener('pointerup', cancel);
-    el.addEventListener('pointercancel', cancel);
-    el.addEventListener('pointerleave', cancel);
-    return () => {
-      cancel();
-      el.removeEventListener('pointerdown', down);
-      el.removeEventListener('pointerup', cancel);
-      el.removeEventListener('pointercancel', cancel);
-      el.removeEventListener('pointerleave', cancel);
-    };
-  }, [camera, gl, host, id]);
-  return null;
-}
 
 // Invisible hit box shared by every station: invisible materials are skipped by the renderer
 // (no draw call, no shadow) but still raycast, so taps keep working while the visible model is
@@ -215,169 +160,6 @@ function Stations({ host, onTap }: { host: GameHost; onTap: (def: StationDef) =>
   );
 }
 
-/**
- * The player's chef: movement and body motion (see animations), held item, queue dots.
- * @param props.host - running game
- * @param props.id - chef index
- */
-function Chef({ host, id }: { host: GameHost; id: number }) {
-  useHud((s) => s.tick);
-  const group = useRef<THREE.Group>(null);
-  const body = useRef<THREE.Group>(null);
-  const carry = useRef<THREE.Group>(null);
-  const chef = host.state.chefs[id];
-  const look = host.looks?.[id];
-  const rig = { head: useRef<THREE.Group>(null), eyes: useRef<THREE.Mesh>(null), app: useRef<THREE.Group>(null) };
-  // Big teams and weak phones share one mesh between head and appendage: fewer draw calls (see ChefRig).
-  const lowEnd = deviceQuality() === 'low';
-  const lite = lowEnd || host.state.chefs.length > 2;
-  useChefMotion(host, id, group, body, carry, rig, look?.skin ?? 'classic', lowEnd);
-
-  if (!chef) return null;
-  return (
-    <group ref={group}>
-      {/* Slightly oversized so the chef reads on a phone (READ_SCALE). */}
-      <group scale={READ_SCALE.chef}>
-        {/* The body ignores pointers: a chef standing in front of a station must not swallow its taps. */}
-        <group ref={body} raycast={() => null}>
-          <ChefRig skin={look?.skin ?? 'classic'} hat={look?.hat ?? 'white'} jacket={look ? SEAT_JACKET[look.color] : CHEF_COLORS[id % CHEF_COLORS.length]!} lite={lite} handles={rig} />
-        </group>
-        {chef.held && (
-          <group ref={carry} position={[0, 1.6, 0]} scale={READ_SCALE.held} raycast={() => null}>
-            <HeldItem host={host} chefId={id} thing={chef.held} />
-          </group>
-        )}
-      </group>
-      {/* In co-op, a ring under your own chef (a shape cue, not only colour) shows which one you drive. */}
-      {id === host.seat && host.state.chefs.length > 1 && (
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-          <ringGeometry args={[0.36, 0.46, 28]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthWrite={false} />
-        </mesh>
-      )}
-      {host.afk && <AfkBubble host={host} id={id} />}
-      {chef.queue.map((_, i) => (
-        <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 2.3, 0]}>
-          <sphereGeometry args={[0.09, 10, 10]} />
-          <meshBasicMaterial color={THEME.trim} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/**
- * Customers lined up outside the hatch, one per open ticket, so waiting has a face.
- * @param props.host - running game (for arrivals and hatch positions)
- */
-function Customers({ host }: { host: GameHost }) {
-  const tickets = useHud((s) => s.tickets);
-  const refs = useRef<(THREE.Group | null)[]>([]);
-  const reduced = usePrefersReducedMotion();
-  useFrame(({ clock }) => {
-    // Idle shifting in line; held still for players who prefer reduced motion.
-    refs.current.forEach((g, i) => {
-      if (!g) return;
-      g.position.y = reduced ? 0 : Math.abs(Math.sin(clock.elapsedTime * 2 + i * 1.7)) * 0.04;
-      const ticket = tickets[i];
-      if (ticket) g.position.z = arrivalOffset(host, ticket.id, reduced);
-    });
-  });
-  return (
-    <>
-      {tickets.map((t, i) => (
-        <group key={t.id} position={[slotX(host.level, i), 0, CUSTOMER_Z]}>
-          <group ref={(el) => (refs.current[i] = el)}>
-            <mesh geometry={customerModel(t.id)} material={matteMat} castShadow raycast={() => null} />
-          </group>
-        </group>
-      ))}
-    </>
-  );
-}
-
-/**
- * The model of the customer who placed a ticket.
- * @param ticketId - its order
- * @returns the shared geometry
- */
-function customerModel(ticketId: number) {
-  return customerGeometry(CUSTOMER_COATS[ticketId % CUSTOMER_COATS.length]!, CUSTOMER_HAIR[ticketId % CUSTOMER_HAIR.length]!);
-}
-
-/**
- * Where a place in the queue is: one per hatch tile.
- * @param level - level layout
- * @param slot - ticket index
- * @returns x in tiles
- */
-function slotX(level: LevelDef, slot: number): number {
-  const xs = level.stations.filter((s) => s.kind === STATION.hatch).map((s) => s.pos.x);
-  return xs[slot % xs.length] ?? 3;
-}
-
-/**
- * Expanding ring that appears the instant the player taps, hiding any network or tick delay.
- * @param props.x - tile x
- * @param props.z - tile y
- * @param props.onDone - called when the animation ends
- */
-function Marker({ x, z, onDone }: { x: number; z: number; onDone: () => void }) {
-  const mesh = useRef<THREE.Mesh>(null);
-  const born = useRef<number | null>(null);
-  useFrame(({ clock }) => {
-    born.current ??= clock.elapsedTime;
-    const t = (clock.elapsedTime - born.current) / 0.4;
-    if (t >= 1) return onDone();
-    if (!mesh.current) return;
-    mesh.current.scale.setScalar(0.5 + t * 0.7);
-    (mesh.current.material as THREE.MeshBasicMaterial).opacity = 1 - t;
-  });
-  return (
-    <mesh ref={mesh} position={[x, 0.02, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-      <ringGeometry args={[0.32, 0.42, 28]} />
-      <meshBasicMaterial color={THEME.trim} transparent depthWrite={false} />
-    </mesh>
-  );
-}
-
-/**
- * Project every station's box to the screen and ask the picking rule whether a floor tap was
- * really meant for one of them.
- * @param level - level layout
- * @param e - the floor pointer event (carries the camera and the native pixel position)
- * @returns the station to treat as tapped, or null for a plain walk
- */
-function stationNearTap(level: LevelDef, e: ThreeEvent<PointerEvent>): StationDef | null {
-  const canvas = e.nativeEvent.target as HTMLElement | null;
-  if (!canvas?.getBoundingClientRect) return null;
-  const rect = canvas.getBoundingClientRect();
-  const v = new THREE.Vector3();
-  // A cart on rails moves, so its fixed home tile would be a false target; its own hit box catches taps.
-  const targets = level.stations.filter((def) => !riderMover(level, def.id)).map((def) => {
-    const height = stationTop(def.kind);
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const dx of [-0.47, 0.47]) {
-      for (const dy of [0, height]) {
-        for (const dz of [-0.47, 0.47]) {
-          v.set(def.pos.x + dx, dy, def.pos.y + dz).project(e.camera);
-          const sx = rect.left + ((v.x + 1) / 2) * rect.width;
-          const sy = rect.top + ((1 - v.y) / 2) * rect.height;
-          minX = Math.min(minX, sx);
-          maxX = Math.max(maxX, sx);
-          minY = Math.min(minY, sy);
-          maxY = Math.max(maxY, sy);
-        }
-      }
-    }
-    return { id: def.id, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
-  });
-  const id = pickStationNearTap({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY }, targets);
-  return id ? (level.stations.find((d) => d.id === id) ?? null) : null;
-}
 
 /**
  * The 3D game view. Renders engine state and turns pointer taps into intents; holds no rules.

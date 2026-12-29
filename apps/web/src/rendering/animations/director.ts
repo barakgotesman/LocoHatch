@@ -6,7 +6,7 @@
 import type { GameEvent, GameState, LevelDef, StationDef, Thing } from '@loco/shared';
 import type { GameHost } from '../host';
 import { STATION, isHeatStation } from '../ids';
-import { stationTop } from '../models/stations';
+import { stationTop } from '../models/stationBuilders';
 import { diffCues } from './cues';
 import type { Cue, TransferCue } from './cues';
 import { SHAPE, createPool, emit } from './particles';

@@ -8,7 +8,7 @@ import { useHud } from './hudStore';
 import { addMat, blobMat, decalGeometry } from './decals';
 import { STATION, isHeatStation } from './ids';
 import { glowMat, puffMat } from './materials';
-import { stationTop } from './models/stations';
+import { stationTop } from './models/stationBuilders';
 import { usePrefersReducedMotion } from './motion';
 import type { Theme } from './theme';
 

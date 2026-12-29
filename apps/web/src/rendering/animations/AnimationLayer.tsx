@@ -11,7 +11,7 @@ import type { StationDef } from '@loco/shared';
 import type { GameHost } from '../host';
 import { STATION } from '../ids';
 import { matteMat } from '../materials';
-import { stationTop } from '../models/stations';
+import { stationTop } from '../models/stationBuilders';
 import { usePrefersReducedMotion } from '../motion';
 import { ThingMesh } from '../Things';
 import { BURSTS, getDirector } from './director';

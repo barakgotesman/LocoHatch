@@ -30,7 +30,7 @@ const SettingsScreen = lazy(async () => ({ default: (await import('../settings/S
 const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/HowToPlayScreen')).HowToPlayScreen }));
 
 import { Button, Card, Modal } from '../../components';
-import { Hud } from './Hud';
+import { Hud } from './hud/Hud';
 import { LocalHost } from './host';
 import type { GameHost } from '../../rendering/host';
 import { PauseMenu } from './PauseMenu';
