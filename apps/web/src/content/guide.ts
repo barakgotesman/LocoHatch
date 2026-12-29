@@ -19,13 +19,13 @@ export interface GuideSection {
 export const GUIDE_SECTIONS: readonly GuideSection[] = [
   { id: 'move', icon: 'hand', title: 'Walk', lines: ['Tap to walk and act.', 'Queue up to 3 taps.', 'Double-tap to dash.', 'Hold your chef to clear.'] },
   { id: 'cook', icon: 'flame', title: 'Cook', lines: ['Grab from a crate.', 'Grill and fry on their own.', 'Chop at the board: stay there.'] },
-  { id: 'serve', icon: 'bell', title: 'Serve', lines: ['One thing in hand.', 'Build the dish on a plate.', 'Carry it to the hatch.'] },
-  { id: 'tickets', icon: 'receipt', title: 'Tickets', lines: ['Each ticket is an order.', 'The bar is their patience.', 'Fast service, bigger tip.'] },
+  { id: 'serve', icon: 'bell', title: 'Serve', lines: ['One thing in hand.', 'Build the dish on a plate.', 'Plates take only what a dish needs.', 'Carry it to the one hatch.'] },
+  { id: 'tickets', icon: 'receipt', title: 'Tickets', lines: ['Each ticket is one dish.', 'The bar is their patience.', 'Fast service, bigger tip.'] },
   { id: 'streak', icon: 'crown', title: 'Streak', lines: ['Serve the oldest ticket first.', 'Each one raises the bonus.', 'Another ticket, or a walk-out, resets it.'] },
   { id: 'stars', icon: 'star', title: 'Stars', lines: ['Score fills the stars.', 'One star is always in reach.', 'Replay to get all three.'] },
   { id: 'burn', icon: 'alert', title: 'Burnt', lines: ['Too long on the heat burns it.', 'Burnt food goes in the trash.', 'The streak stays safe.'] },
   { id: 'stations', icon: 'chefHat', title: 'Kitchen', lines: [] },
-  { id: 'together', icon: 'together', title: 'Together', lines: ['Share a room code.', 'Same kitchen, same orders.', 'Split the work.'] },
+  { id: 'together', icon: 'together', title: 'Together', lines: ['Share a room code.', 'Same kitchen, same orders.', 'Split the work.', 'The host can pause for all.'] },
 ];
 
 /** One station in the kitchen showcase. */
@@ -38,12 +38,12 @@ export interface StationNote {
 
 export const STATION_NOTES: readonly StationNote[] = [
   { station: 'crate', name: 'Crate', does: 'Endless fresh ingredients' },
-  { station: 'counter', name: 'Counter', does: 'Build your plate here' },
+  { station: 'counter', name: 'Counter', does: 'Set food down, stage plates' },
   { station: 'grill', name: 'Grill', does: 'Cooks patties, then burns them' },
   { station: 'board', name: 'Board', does: 'Chop veg while you stay' },
   { station: 'fryer', name: 'Fryer', does: 'Crisp fries, watch the clock' },
-  { station: 'plateRack', name: 'Plates', does: 'A few plates, return spares' },
-  { station: 'hatch', name: 'Hatch', does: 'Serve finished orders here' },
+  { station: 'plateRack', name: 'Plates', does: 'Only what a dish needs fits' },
+  { station: 'hatch', name: 'Hatch', does: 'The only serving window' },
   { station: 'trash', name: 'Trash', does: 'Bin burnt or wrong food' },
 ];
 

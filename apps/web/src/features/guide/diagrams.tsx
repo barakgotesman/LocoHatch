@@ -133,22 +133,20 @@ export function HoldDiagram() {
   );
 }
 
-/** Ticket anatomy: ingredients on a slip and a patience bar that shrinks. */
+/** Ticket anatomy: one simple dish picture on a slip and a patience bar that shrinks. */
 export function TicketsDiagram() {
   const slips = [
-    { items: ['bun', 'patty'], patience: 86 },
-    { items: ['bun', 'patty', 'cheese'], patience: 48 },
-    { items: ['fries'], patience: 18 },
+    { dish: 'bun', patience: 86 },
+    { dish: 'fries', patience: 48 },
+    { dish: 'tomato', patience: 18 },
   ];
   return (
-    <div role="img" aria-label="Order tickets in a row. Each shows its dish and a patience bar that runs down." className="grid grid-cols-3 gap-2 rounded-[14px] rounded-tr-[36px] bg-sand p-3">
-      {slips.map((slip, i) => (
-        <div key={i} className="flex flex-col overflow-hidden rounded-xl bg-white shadow-[0_8px_12px_-8px_rgb(17_26_51/0.7)]">
+    <div role="img" aria-label="Order tickets in a row. Each shows one picture of its dish and a patience bar that runs down." className="grid grid-cols-3 gap-2 rounded-[14px] rounded-tr-[36px] bg-sand p-3">
+      {slips.map((slip) => (
+        <div key={slip.dish} className="flex flex-col overflow-hidden rounded-xl bg-white shadow-[0_8px_12px_-8px_rgb(17_26_51/0.7)]">
           <span className="h-2.5 bg-coral" aria-hidden />
-          <div className="flex min-h-14 flex-wrap items-center justify-center gap-0.5 p-1.5" aria-hidden>
-            {slip.items.map((id) => (
-              <IngredientIcon key={id} id={id} className="size-7" />
-            ))}
+          <div className="grid min-h-14 place-items-center p-1.5" aria-hidden>
+            <IngredientIcon id={slip.dish} className="size-10" />
           </div>
           <div className="mx-2 mb-2 flex items-center gap-1" aria-hidden>
             <Icon name="clock" className={`size-4 shrink-0 ${slip.patience < 25 ? 'text-red' : 'text-sea'}`} />
@@ -312,6 +310,73 @@ export function ServeDiagram() {
         <Icon name="bell" className="size-9 text-gold" />
       </Step>
       <Icon name="check" className="size-8 text-palm" />
+    </div>
+  );
+}
+
+/** The one serving hatch: a row of plain counters with a single hatch among them, a plate heading to it. */
+export function OneHatchDiagram() {
+  const hatch = at(3, 0);
+  const plate = at(1, 1);
+  return (
+    <Panel label="The top wall is plain counters with exactly one serving hatch. The plate is carried to that hatch.">
+      {[0, 1, 2, 3, 4].map((c) => (
+        <Tile key={c} col={c} row={0} fill={c === 3 ? NAVY : TILE} />
+      ))}
+      {[0, 1, 2, 3, 4].flatMap((c) => [1, 2].map((r) => <Tile key={`f${c}${r}`} col={c} row={r} fill="var(--color-stucco)" />))}
+      <g transform={`translate(${hatch.x} ${hatch.y})`}>
+        <circle r="11" fill={GOLD} />
+        <path d="M-6 3h12M0-6v3M-4 3a4 4 0 0 1 8 0" fill="none" stroke={NAVY} strokeWidth="2.500" strokeLinecap="round" />
+      </g>
+      <path d={`M${plate.x + 14} ${plate.y}H${hatch.x - 8}V${hatch.y + 16}`} fill="none" stroke={SEA} strokeWidth="3.500" strokeDasharray="2 7" strokeLinecap="round" />
+      <Chef x={plate.x} y={plate.y} />
+      <circle cx={plate.x + 14} cy={plate.y + 9} r="8" fill="#fff" stroke={NAVY} strokeWidth="2.500" />
+      <circle cx={plate.x + 14} cy={plate.y + 9} r="3" fill={GOLD} />
+    </Panel>
+  );
+}
+
+/** A plate takes only what the menu asks for: a spare copy of an ingredient is turned away. */
+export function PlateRefuseDiagram() {
+  return (
+    <div role="img" aria-label="A plate holding a bun and a patty. A second patty is refused with a cross, because no dish asks for two." className="flex items-center justify-center gap-2 rounded-[14px] rounded-tr-[36px] bg-sand p-4">
+      <span className="flex size-20 shrink-0 flex-wrap content-center items-center justify-center gap-0.5 rounded-full bg-white p-2" aria-hidden>
+        <IngredientIcon id="bun" className="size-7" />
+        <IngredientIcon id="patty" className="size-7" />
+      </span>
+      <Icon name="chevron" className="size-5 text-navy" />
+      <span className="relative grid size-16 place-items-center rounded-2xl bg-white" aria-hidden>
+        <IngredientIcon id="patty" className="size-10" />
+        <span className="absolute -right-2 -top-2 grid size-8 place-items-center rounded-full bg-red text-white">
+          <svg viewBox="0 0 32 32" className="size-5" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
+            <path d="M8 8l16 16M24 8L8 24" />
+          </svg>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** Co-op pause: the host's pause button stops the clock for every chef at once. */
+export function PauseDiagram() {
+  return (
+    <div role="img" aria-label="In a party the host can pause. Every chef's game stops together." className="flex items-center justify-center gap-3 rounded-[14px] rounded-tr-[36px] bg-sand p-4">
+      <span className="grid size-14 place-items-center rounded-full bg-navy text-gold" aria-hidden>
+        <Icon name="pause" className="size-8" />
+      </span>
+      <Icon name="next" className="size-6 text-navy" />
+      <svg viewBox="0 0 120 50" className="h-14 w-32" aria-hidden>
+        <g transform="translate(30 27)">
+          <circle r="16" fill="var(--color-chef-red)" />
+          <Chef x={0} y={0} />
+        </g>
+        <g transform="translate(90 27)">
+          <rect x="-16" y="-16" width="32" height="32" rx="4" fill="var(--color-chef-blue)" />
+          <path d="M-7-3.500a4.500 4.500 0 0 1 2.500-8 5 5 0 0 1 9 0 4.500 4.500 0 0 1 2.500 8Z" fill="#fff" />
+          <rect x="-7" y="-4" width="14" height="3.500" fill="#fff" />
+        </g>
+      </svg>
+      <Icon name="hourglass" className="size-8 text-navy" />
     </div>
   );
 }

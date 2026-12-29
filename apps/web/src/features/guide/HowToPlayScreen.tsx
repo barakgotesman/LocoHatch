@@ -4,7 +4,7 @@ import { Badge, Icon, PageShell } from '../../components';
 import { GUIDE_SECTIONS } from '../../content/guide';
 import type { GuideId, GuideSection } from '../../content/guide';
 import { prefersReducedMotion } from '../../services/motionPref';
-import { BurnDiagram, CookDiagram, DashDiagram, HoldDiagram, ServeDiagram, StarsDiagram, StreakDiagram, TapDiagram, TicketsDiagram, TogetherDiagram } from './diagrams';
+import { BurnDiagram, CookDiagram, DashDiagram, HoldDiagram, OneHatchDiagram, PauseDiagram, PlateRefuseDiagram, ServeDiagram, StarsDiagram, StreakDiagram, TapDiagram, TicketsDiagram, TogetherDiagram } from './diagrams';
 
 // The 3D kitchen models come from the tutorial's picture maker (three.js): only fetched on arrival.
 const StationShowcase = lazy(() => import('./StationShowcase'));
@@ -137,7 +137,19 @@ export function HowToPlayScreen({ onBack }: { onBack: () => void }) {
       case 'cook':
         return <CookDiagram />;
       case 'serve':
-        return <ServeDiagram />;
+        return (
+          <>
+            <ServeDiagram />
+            <div className="grid gap-4 md:grid-cols-2">
+              <Captioned caption="One hatch">
+                <OneHatchDiagram />
+              </Captioned>
+              <Captioned caption="No extras">
+                <PlateRefuseDiagram />
+              </Captioned>
+            </div>
+          </>
+        );
       case 'tickets':
         return <TicketsDiagram />;
       case 'streak':
@@ -153,7 +165,14 @@ export function HowToPlayScreen({ onBack }: { onBack: () => void }) {
           </Suspense>
         );
       case 'together':
-        return <TogetherDiagram />;
+        return (
+          <>
+            <TogetherDiagram />
+            <Captioned caption="Host pauses">
+              <PauseDiagram />
+            </Captioned>
+          </>
+        );
     }
   };
 
