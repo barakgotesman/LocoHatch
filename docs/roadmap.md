@@ -22,7 +22,7 @@ To do, in this order:
 2. **Look at it on a phone** (owner): `npm run dev:lan`, then `?unlock=all`. Never seen yet: levels 7-20, the White City map region, the combo ticket, and the wave, fire, power, truck and cart cues. Fix what is wrong; everything else below is reprioritised by it.
 3. **Lesson cards and ticket UI** for regulars/VIPs (L10: a face or name on the ticket, a VIP cue, a results line) and order twists (L14: a ticket badge for extra / hold / well done). Cards exist for stations, ingredients, waves, combos, ordered dishes and the truck.
 4. **Difficulty of levels 12-20**: structural changes (bigger menus, layouts, extra twists), not tighter timers (see "Then: content"). Re-derive stars for 18-20 with the pipelined bot. Remove the temporary `breather: true` on levels 12 and 18 when the numbers allow.
-5. **Housekeeping**: move levels 1-6 from `content/levels.ts` into `content/campaign/level0N.ts` (golden tests prove nothing changed); add a sign or guide entry for the `cart` station; decide on shooing the cat (needs a protocol command).
+5. **Housekeeping**: add a sign or guide entry for the `cart` station; decide on shooing the cat (needs a protocol command).
 6. **Git cleanup**: about 27 stale agent worktrees and `worktree-agent-*` branches are left over (all merged). Remove them with `git worktree remove` and `git branch -d` after checking nothing is unmerged.
 7. Then the older list below: performance, co-op polish, deploys (ask first), art pass, Chill mode and upgrades.
 

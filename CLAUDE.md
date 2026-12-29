@@ -19,7 +19,9 @@ React + TypeScript (pinned to 6.x until typescript-eslint supports 7) + Vite + T
 ```
 apps/web/src/     app/ features/ rendering/ api-client/ storage/ services/ components/
 apps/api/src/     routes/ services/ repositories/ config/ server.ts
-packages/shared/  engine/ (pure rules) · content/ (levels, recipes, districts as data) · protocol/ (Zod messages)
+packages/shared/  engine/ (pure rules, split by concern: step.ts orchestrates; commands, interact, stations/, serving, tickets...)
+                  content/ (campaign/ one file per level, recipes/ dish families, districts, progression rules as data)
+                  protocol/ (Zod messages)
 tests/            E2E and integration
 docs/             spec.md, roadmap.md, protocol.md, level-design-playbook.md, decisions/
 ```
@@ -46,6 +48,8 @@ Never add energy, lives, wait timers, paywalls, ads or purchases. No versus mode
 - Strict TypeScript, no `any`. JSDoc on every function; "why" comments on non-trivial logic.
 - Engine tests are written with the engine code, not after.
 - Colocate in the feature folder first; promote to shared folders only when a second feature needs it.
+- Dependencies point one way: `features/` -> `rendering/` and `components/` -> `@loco/shared`. `rendering/` never imports `features/`; 3D helpers two screens share live in `rendering/geo/`. Game rules (even small ones like when a level opens) live in `packages/shared`, not in the web app.
+- Keep files focused: split by concern before a file passes about 600 lines; one station or system per engine module.
 - Tunables (timings, patience, power draw, scores) live in `content/` or engine config, never as magic numbers in components.
 - Storage is versioned; never silently change a persisted shape, add a migration.
 - No new dependency without a stated reason.

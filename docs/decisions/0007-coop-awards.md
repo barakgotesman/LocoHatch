@@ -4,7 +4,7 @@ Status: built. Celebratory only: no "worst player" award exists or may be added.
 
 ## What was built
 
-- **Engine tallies** (`packages/shared/src/engine/step.ts`, `tally()`): `GameState.chefStats[chef]` holds small integers per chef: `chops`, `plated`, `served`, `perfect`, `passed`, `burntTrashed`, plus optional `fires`. They are derived from the tick's events after all rules ran, so they never affect gameplay, use no RNG or timers, and allocate nothing per tick beyond the events already produced. `GameState.placedBy` (counter id -> chef who left something there) lets a teammate's pickup count as a pass for the giver. Chops are counted at the board (the `chopped` event carries no chef).
+- **Engine tallies** (`packages/shared/src/engine/serving.ts`, `tally()`): `GameState.chefStats[chef]` holds small integers per chef: `chops`, `plated`, `served`, `perfect`, `passed`, `burntTrashed`, plus optional `fires`. They are derived from the tick's events after all rules ran, so they never affect gameplay, use no RNG or timers, and allocate nothing per tick beyond the events already produced. `GameState.placedBy` (counter id -> chef who left something there) lets a teammate's pickup count as a pass for the giver. Chops are counted at the board (the `chopped` event carries no chef).
 - **Content** (`packages/shared/src/content/awards.ts`): award definitions as data.
 - **`computeAwards(stats, defs)`** (`engine/results.ts`): pure and deterministic, unit-tested in `engine/awards.test.ts`.
 - **Level end**: `step` attaches `awards` to the `levelEnd` event. In co-op the server runs `step`, so the server is the authority; clients never send stats.

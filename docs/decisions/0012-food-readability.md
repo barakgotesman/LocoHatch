@@ -15,7 +15,7 @@ patty cooked, `perfect` false vs true; shots in `design-refs/shots/before-L1/`).
 
 - (a) CONFIRMED, main cause. `foodPerfectMat` (materials.ts) added a gold emissive (`#FFC857`, 0.35)
   to every item with `perfect: true`. The engine sets `perfect` at the moment the food is pulled
-  inside its golden window (`step.ts`, `isPerfect`), so the patty is brown on the grill and turns
+  inside its golden window (`engine/stations/heat.ts`, `isPerfect`), so the patty is brown on the grill and turns
   pale gold in the hand, on the counter and on the plate. The brown cooked patty and the gold
   perfect patty are visibly different colours of the same meat, with no explanation.
 - (b) Real but minor. `HeatGlow` (effects.tsx) lays an additive orange decal at grill height plus

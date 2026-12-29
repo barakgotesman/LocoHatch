@@ -8,7 +8,7 @@ Engine and content support only. No level uses it, and there is no UI or art.
 
 - `LevelDef.regulars?: RegularsConfig` (`content/types.ts`). Present means on; absent means the engine does nothing extra.
 - `content/regulars.ts`: the roster (`REGULAR_PERSONAS`, `VIP_PERSONAS`, plain data with a `look` id for the future renderer), the tunables (`REGULARS_TUNING`) and `validateRegularsConfig(level)`.
-- `engine/regulars.ts`: spawn choice, tip bonus, loyalty and events. `step.ts` only has small hook calls.
+- `engine/regulars.ts`: spawn choice, tip bonus, loyalty and events. `step.ts` and the station modules only have small hook calls.
 - Tickets get an optional `customer: { personaId, kind: 'regular' | 'vip' }`.
 - `GameState.customers?: { loyalty, vipsArrived }` and `stats.regularsServed?` / `stats.vipsServed?` exist only on levels that enable the feature.
 - Events: `customerArrived`, `regularServed`, `vipServed`, `vipLeft`. The existing `served` event still fires; its `tip` includes the bonus.
@@ -39,7 +39,7 @@ All in `content/regulars.ts` / level data:
 ## Enabling it in a level
 
 ```ts
-// in a LevelDef in content/levels.ts (recipes must include each regular's favourite)
+// in a LevelDef in content/campaign/levelNN.ts (recipes must include each regular's favourite)
 recipes: ['burger', 'cheeseburger', 'fries'],
 regulars: {
   regulars: ['mrBen', 'dana'],      // favourites: burger, cheeseburger
