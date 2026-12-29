@@ -7,6 +7,7 @@ import { setMaster, toggleMute } from '../../services/masterVolume';
 import { hapticsSupported, previewSfx, tapFeedback, unlockAudio } from '../../services/feedback';
 import { loadProgress, resetProgress, saveSettings } from '../../storage/progress';
 import type { MotionChoice, QualityChoice, Settings } from '../../storage/settingsModel';
+import { cloudConfigured, signInWithGoogle, signOutOfCloud, useCloudStatus } from '../../services/cloud/cloudSync';
 import { Row, Segmented, Switch } from './controls';
 
 const MOTION_OPTIONS: readonly { value: MotionChoice; label: string }[] = [
@@ -20,6 +21,67 @@ const QUALITY_OPTIONS: readonly { value: QualityChoice; label: string }[] = [
   { value: 'low', label: 'Low' },
   { value: 'high', label: 'High' },
 ];
+
+
+/** Google's four-colour "G", so the sign-in button is recognisable without reading it. */
+function GoogleG() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z" />
+      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.5 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.4 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.4a12 12 0 0 0 0 10.8l4-3.1Z" />
+      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.5 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8Z" />
+    </svg>
+  );
+}
+
+/**
+ * The account card: sign in with Google to keep level stars, best scores and the chef look in sync
+ * between phones. Settings and everything else stay on the device. Hidden when the build has no
+ * Firebase config. Progress is never lost: signing in merges, signing out keeps it on the device.
+ */
+function AccountCard() {
+  const cloud = useCloudStatus();
+  if (!cloudConfigured()) return null;
+  return (
+    <Card className="flex flex-col gap-3 px-5 py-4">
+      {cloud.user ? (
+        <div className="flex items-center gap-3">
+          {cloud.user.photo ? (
+            <img src={cloud.user.photo} alt="" referrerPolicy="no-referrer" className="size-12 rounded-full border-2 border-navy/20" />
+          ) : (
+            <span className="grid size-12 place-items-center rounded-full bg-sea text-stucco">
+              <Icon name="chefHat" className="size-7" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-lg leading-tight">{cloud.user.name ?? 'Signed in'}</p>
+            <p className="flex items-center gap-1 text-sm opacity-70">
+              <GoogleG />
+              {cloud.busy ? 'Syncing…' : 'Synced'}
+            </p>
+          </div>
+          <Button size="md" tone="secondary" disabled={cloud.busy} onClick={() => void signOutOfCloud()}>
+            Sign out
+          </Button>
+        </div>
+      ) : (
+        <Button block tone="secondary" disabled={cloud.busy} onClick={() => void signInWithGoogle()}>
+          <span className="inline-flex items-center gap-2">
+            <GoogleG />
+            Sign in with Google
+          </span>
+        </Button>
+      )}
+      {cloud.failed && (
+        <p role="alert" className="flex items-center gap-1 text-sm font-bold text-red">
+          <Icon name="alert" className="size-4" />
+          Could not sync. Try again.
+        </p>
+      )}
+    </Card>
+  );
+}
 
 /** Face of the destructive button (red carries white at 4.5:1). */
 const DANGER = { '--face': 'var(--color-red)', '--label': '#fff' } as CSSProperties;
@@ -63,6 +125,7 @@ export function SettingsScreen({ onBack, onHowTo, onTerms, onPrivacy }: { onBack
   return (
     <PageShell title="Settings" icon="gear" onBack={onBack} escapeBack={!confirming}>
       <div className="flex flex-col gap-5">
+        <AccountCard />
         <Card className="px-5 py-2 divide-y-2 divide-navy/10">
           <div className="flex flex-col gap-3 py-3">
             <div className="flex items-center gap-3">

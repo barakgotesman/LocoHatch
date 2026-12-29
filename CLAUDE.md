@@ -60,6 +60,6 @@ Never add energy, lives, wait timers, paywalls, ads or purchases. No versus mode
 
 ## Deployment
 - Railway: single instance, rooms in memory (restart ends games), `/health`. Env: `PORT`, `ALLOWED_ORIGINS`, `TRUST_PROXY=true`.
-- Vercel: builds `apps/web`. Env: `VITE_SERVER_URL`.
-- No database in v1. Progress lives on the device.
+- Vercel: builds `apps/web`. Env: `VITE_SERVER_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` (Google sign-in; add the site domain to Firebase Authentication's authorised domains).
+- Progress lives on the device. A player who signs in with Google (Settings) also syncs stars, best scores and chef look to Firestore (decision 0016); the co-op server holds no player data.
 - Ask before any deploy or other outward-facing action.

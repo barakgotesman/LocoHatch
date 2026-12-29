@@ -13,12 +13,15 @@ import { HomeScreen } from '../features/home/HomeScreen';
 import { newlyUnlocked, unlockedLevels } from '../features/map/unlocks';
 import { loadMotion } from '../components';
 import { applySettings } from '../services/applySettings';
+import { initCloudSync } from '../services/cloud/cloudSync';
 import { loadProgress } from '../storage/progress';
 import { ScreenWipe } from './ScreenWipe';
 import type { WipeHandle } from './ScreenWipe';
 
 // Apply the saved settings (sound, volumes, vibration, motion, quality) before any screen asks for music.
 applySettings(loadProgress().settings);
+// A device that was signed in before picks its sync back up (the SDK loads only then).
+initCloudSync();
 
 /**
  * The map and the play screen both pull in Three.js, by far the biggest part of the app.

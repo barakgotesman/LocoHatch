@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per signed-in player, readable and writable only by that player.
+    match /players/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['levels', 'look', 'updatedAt'])
+        && request.resource.data.levels is map
+        && request.resource.data.levels.size() <= 100
+        && request.resource.data.look is map
+        && request.resource.data.look.keys().hasOnly(['skin', 'hat'])
+        && request.resource.data.look.skin is string
+        && request.resource.data.look.hat is string;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
