@@ -119,7 +119,8 @@ function TicketCard({ ticket, oldest, leaving, onGone, onSelect }: { ticket: Tic
   return (
     <li
       ref={outer}
-      className="pointer-events-auto min-w-0 max-w-[84px] flex-1"
+      // On a wide or landscape screen the slips shrink: there is plenty of room, so a phone-sized slip looks oversized.
+      className="pointer-events-auto min-w-0 max-w-[84px] flex-1 origin-top landscape:max-w-[84px] landscape:scale-[0.68]"
       aria-hidden={leaving || undefined}
     >
       <div
