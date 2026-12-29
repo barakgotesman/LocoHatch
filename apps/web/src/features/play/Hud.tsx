@@ -65,8 +65,9 @@ function ModifierBadge({ modifier }: { modifier: TicketModifier }) {
  * @param props.oldest - whether it is the oldest open order
  * @param props.leaving - the order is gone from the game and this is only its exit animation
  * @param props.onGone - the exit animation finished
+ * @param props.onSelect - the slip was tapped: show its info card
  */
-function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldest: boolean; leaving: boolean; onGone: (id: number) => void }) {
+function TicketCard({ ticket, oldest, leaving, onGone, onSelect }: { ticket: Ticket; oldest: boolean; leaving: boolean; onGone: (id: number) => void; onSelect: (id: number) => void }) {
   const recipe = getRecipe(ticket.recipeId);
   const frac = Math.max(0, Math.min(1, ticket.remainingTicks / ticket.patienceTicks));
   const urgent = frac < URGENT_FRAC && !leaving;
@@ -118,11 +119,23 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
   return (
     <li
       ref={outer}
-      className="min-w-0 max-w-[84px] flex-1"
+      className="pointer-events-auto min-w-0 max-w-[84px] flex-1"
       aria-hidden={leaving || undefined}
-      aria-label={leaving ? undefined : `${name}${twist}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
     >
-      <div ref={slip} className={`relative origin-top ${oldest ? 'scale-[1.08]' : ''}`}>
+      <div
+        ref={slip}
+        role={leaving ? undefined : 'button'}
+        tabIndex={leaving ? undefined : 0}
+        aria-label={leaving ? undefined : `${name}${twist}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}. Show details`}
+        onClick={() => !leaving && onSelect(ticket.id)}
+        onKeyDown={(e) => {
+          if (!leaving && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            onSelect(ticket.id);
+          }
+        }}
+        className={`relative origin-top cursor-pointer ${oldest ? 'scale-[1.08]' : ''}`}
+      >
         <div className="overflow-hidden rounded-[6px] rounded-br-[22px] bg-stucco text-navy shadow-[0_10px_16px_-8px_rgb(17_26_51/0.75)]">
           {/* Head band: coral with a crown for the order to serve first. */}
           <div className={`flex h-4 items-center justify-center ${oldest ? 'bg-coral text-navy-deep' : 'bg-navy text-stucco'}`}>
@@ -237,6 +250,72 @@ function TruckCue() {
 }
 
 /**
+ * What the info card shows for one recipe: its picture, its name and every ingredient with its
+ * name, numbered bottom to top when the build order matters.
+ * @param props.recipeId - the dish
+ * @param props.served - the part of a combo is already served
+ */
+function RecipeInfo({ recipeId, served = false }: { recipeId: string; served?: boolean }) {
+  const recipe = getRecipe(recipeId);
+  const ids = recipe.ordered ? (recipe.order ?? recipe.items) : recipe.items;
+  return (
+    <div className={`flex items-center gap-3 ${served ? 'opacity-50' : ''}`}>
+      <DishGlyph items={ids} ordered={recipe.ordered} size="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-base leading-tight">
+          {recipe.name}
+          {served && <Icon name="check" className="ml-1 inline size-4 align-text-bottom text-palm" />}
+        </p>
+        <ul className="mt-1 flex flex-wrap gap-1">
+          {ids.map((id, i) => (
+            <li key={i} className="flex items-center gap-0.5 rounded-full bg-stucco-shade py-0.5 pl-0.5 pr-2 text-xs">
+              {recipe.ordered && <span className="grid size-4 place-items-center rounded-full bg-navy text-[10px] text-stucco">{i + 1}</span>}
+              <IngredientIcon id={id} className="size-5" />
+              {getIngredient(id).name}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The card a tapped order slip opens under the rail: the dish, its ingredients and any twist. It
+ * never pauses the game; it closes on a tap, or by itself after a few seconds, or when the order
+ * is gone.
+ * @param props.ticket - the order
+ * @param props.onClose - dismiss the card
+ */
+function TicketInfo({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onClose, INFO_MS);
+    return () => window.clearTimeout(t);
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-label="Order details"
+      onClick={onClose}
+      className="pointer-events-auto absolute inset-x-0 top-full z-30 mx-auto mt-1 flex max-w-sm flex-col gap-2 rounded-2xl bg-stucco p-3 text-navy shadow-[0_14px_28px_-10px_rgb(17_26_51/0.8)]"
+    >
+      {ticket.combo ? ticket.combo.recipes.map((id, i) => <RecipeInfo key={i} recipeId={id} served={ticket.combo!.done[i] === true} />) : <RecipeInfo recipeId={ticket.recipeId} />}
+      {ticket.modifier && (
+        <p className="flex items-center gap-2 text-sm">
+          <span className="relative inline-flex h-5 w-9 shrink-0 items-center justify-center">
+            <ModifierBadge modifier={ticket.modifier} />
+          </span>
+          {modifierLabel(ticket.modifier)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** How long a tapped order's info card stays open by itself. Presentation only. */
+const INFO_MS = 6000;
+
+/**
  * The order rail. Orders that leave the game stay mounted just long enough to animate out; under
  * reduced motion (or before GSAP has loaded) they are removed at once.
  */
@@ -251,15 +330,21 @@ function TicketRail() {
     if (gone.length > 0 && motion()) setLeaving((l) => [...l, ...gone.filter((g) => !l.some((x) => x.id === g.id))]);
   }
   const onGone = useCallback((id: number) => setLeaving((l) => l.filter((t) => t.id !== id)), []);
+  // The slip whose info card is open; tapping the same slip again closes it.
+  const [openId, setOpenId] = useState<number | null>(null);
+  const onSelect = useCallback((id: number) => setOpenId((cur) => (cur === id ? null : id)), []);
+  const onCloseInfo = useCallback(() => setOpenId(null), []);
+  const openTicket = tickets.find((t) => t.id === openId);
   const ghosts = leaving.filter((g) => !tickets.some((t) => t.id === g.id));
   const rail = [...tickets, ...ghosts].sort((a, b) => a.id - b.id);
   return (
     <div className="relative w-full">
       <ul className="flex min-h-[86px] items-start justify-center gap-2 pt-1" aria-label="Orders">
         {rail.map((t) => (
-          <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} />
+          <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} onSelect={onSelect} />
         ))}
       </ul>
+      {openTicket && <TicketInfo key={openTicket.id} ticket={openTicket} onClose={onCloseInfo} />}
       <WaveCue />
       <TruckCue />
     </div>
