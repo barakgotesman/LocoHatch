@@ -167,6 +167,7 @@ export async function signInWithGoogle(): Promise<void> {
   } catch (err) {
     // Closing the popup is a choice, not an error.
     const code = (err as { code?: string }).code;
+    if (import.meta.env.DEV) console.warn('[cloud] sign-in failed:', code, err);
     setStatus({ busy: false, failed: code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request' });
   }
 }
