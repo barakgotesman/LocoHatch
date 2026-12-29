@@ -22,6 +22,17 @@ export const CAMERA_FIT = {
   hudBottomPx: 140,
   /** Screen pixels at the top kept free for the order rail's slips hanging below the safe area. */
   hudTopPx: 0,
+  /**
+   * Wide screens (desktop, landscape) are limited by depth, so every spare tile costs zoom. The HUD
+   * corners no longer sit over the truck there, so the margins tighten and the HUD insets fade out
+   * as the aspect goes from `wideFromAspect` (portrait phone limit) to `wideToAspect` (full desktop).
+   */
+  wideFromAspect: 0.6,
+  wideToAspect: 1.0,
+  /** Tiles kept above the hatch row on a wide screen (the order rail overlaps the sidewalk there). */
+  wideMarginTop: 1.5,
+  /** Tiles kept below the last row on a wide screen (the cab may be cropped). */
+  wideMarginBottom: 0.35,
 };
 
 /** The camera pose that frames a level. */
@@ -61,16 +72,20 @@ export function fitCamera(
   const cx = (cols - 1) / 2;
   // Frame from `marginTop` tiles above the hatch row to `marginBottom` tiles below the last row;
   // the look-at point is the middle of that span, which keeps the customer queue in frame.
-  const zNear = -fit.marginTop;
-  const zFar = rows - 1 + fit.marginBottom;
+  // 0 on a portrait phone, 1 on a wide screen: blends the margins and fades the HUD insets out.
+  const wide = Math.max(0, Math.min(1, (aspect - fit.wideFromAspect) / (fit.wideToAspect - fit.wideFromAspect)));
+  const marginTop = fit.marginTop + (fit.wideMarginTop - fit.marginTop) * wide;
+  const marginBottom = fit.marginBottom + (fit.wideMarginBottom - fit.marginBottom) * wide;
+  const zNear = -marginTop;
+  const zFar = rows - 1 + marginBottom;
   const cz = (zNear + zFar) / 2;
   const halfD = (zFar - zNear) / 2;
   const halfW = cols / 2 + fit.marginX;
   const distW = halfW / (half * aspect);
   // The HUD covers the top and bottom of the screen, so the depth must fit in the free band only
   // (capped so a tiny window cannot make the band vanish).
-  const top = screenHeightPx > 0 ? fit.hudTopPx : 0;
-  const bottom = screenHeightPx > 0 ? fit.hudBottomPx : 0;
+  const top = screenHeightPx > 0 ? fit.hudTopPx * (1 - wide) : 0;
+  const bottom = screenHeightPx > 0 ? fit.hudBottomPx * (1 - wide) : 0;
   const band = screenHeightPx > 0 ? Math.max(0.5, 1 - (top + bottom) / screenHeightPx) : 1;
   const distH = (halfD * Math.sin(elevation) + fit.headroom) / (half * band);
   const dist = Math.max(distW, distH);
