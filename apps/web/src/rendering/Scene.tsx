@@ -58,10 +58,12 @@ function CameraRig({ level }: { level: LevelDef }) {
   const reduced = usePrefersReducedMotion();
   const base = useRef<THREE.Vector3 | null>(null);
   useEffect(() => {
-    const pose = fitCamera(level.cols, level.rows, size.width / size.height);
+    const pose = fitCamera(level.cols, level.rows, size.width / size.height, size.height);
     camera.position.set(...pose.position);
     camera.lookAt(...pose.target);
     camera.updateProjectionMatrix();
+    // Slide the image up so the truck is centred in the band between the HUD plates.
+    if ('setViewOffset' in camera) (camera as THREE.PerspectiveCamera).setViewOffset(size.width, size.height, 0, pose.viewShiftPx, size.width, size.height);
     base.current = camera.position.clone();
   }, [camera, size, level]);
   // The truck telegraph: the whole view leans a little towards the coming turn and rocks, so the

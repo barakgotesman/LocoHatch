@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getRecipe } from '@loco/shared';
-import type { Ticket } from '@loco/shared';
+import { getIngredient, getRecipe } from '@loco/shared';
+import type { Ticket, TicketModifier } from '@loco/shared';
 import { Icon, IconButton, IngredientIcon, motion, Pill, useMotion } from '../../components';
+import { DishGlyph } from './DishGlyph';
 import { useHud } from './hudStore';
 import type { Pop } from './hudStore';
 import { powerFeedback } from '../../services/feedback';
@@ -19,8 +20,44 @@ function clock(sec: number): string {
 }
 
 /**
- * One order: a slip hanging from the pass, with a coloured head band, an icon strip of the recipe
- * and a patience bar. Status is never colour alone:
+ * Plain-words name of a ticket twist, for the screen reader.
+ * @param m - the twist
+ * @returns for example "extra cheese"
+ */
+function modifierLabel(m: TicketModifier): string {
+  if (m.kind === 'special') return 'special';
+  const what = getIngredient(m.ingredient).name.toLowerCase();
+  return m.kind === 'extra' ? `extra ${what}` : m.kind === 'remove' ? `no ${what}` : `${what} well done`;
+}
+
+/**
+ * Small badge on a slip for its twist. The shape carries the meaning, never colour: extra is a plus
+ * beside the ingredient, remove is the ingredient crossed out, well-done is a flame beside it and a
+ * special is a sparkle.
+ * @param props.modifier - the twist
+ */
+function ModifierBadge({ modifier }: { modifier: TicketModifier }) {
+  return (
+    <span className="absolute -right-1 -top-1 flex h-5 items-center gap-px rounded-full bg-navy px-1 text-stucco" data-modifier={modifier.kind}>
+      {modifier.kind === 'special' ? (
+        <Icon name="sparkle" className="size-4" />
+      ) : (
+        <>
+          {modifier.kind === 'extra' && <Icon name="plus" className="size-3" />}
+          {modifier.kind === 'wellDone' && <Icon name="flame" className="size-3.5" />}
+          <span className="relative inline-flex">
+            <IngredientIcon id={modifier.ingredient} className="size-4" />
+            {modifier.kind === 'remove' && <span className="absolute left-1/2 top-1/2 h-0.5 w-5 -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded bg-coral" aria-hidden />}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * One order: a slip hanging from the pass, with a coloured head band, one picture of the finished
+ * dish and a patience bar. Status is never colour alone:
  *  - patience is a bar LENGTH that shrinks, notched at thirds so it can be counted;
  *  - urgent slips swing, swap the bar for a hazard-striped one and show an alert mark;
  *  - the oldest slip (serving it keeps the streak) is larger and carries a crown on its band.
@@ -34,11 +71,11 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
   const frac = Math.max(0, Math.min(1, ticket.remainingTicks / ticket.patienceTicks));
   const urgent = frac < URGENT_FRAC && !leaving;
   const low = frac < 0.5;
-  const iconSize = recipe.items.length > 3 ? 'size-6' : recipe.items.length > 2 ? 'size-7' : 'size-8';
   const fill = low ? 'var(--color-gold)' : 'var(--color-palm)';
   const name = ticket.combo
     ? `Combo: ${ticket.combo.recipes.map((id, i) => `${getRecipe(id).name}${ticket.combo!.done[i] ? ' served' : ''}`).join(', ')}`
     : recipe.name;
+  const twist = ticket.modifier ? `, ${modifierLabel(ticket.modifier)}` : '';
   const outer = useRef<HTMLLIElement>(null);
   const slip = useRef<HTMLDivElement>(null);
 
@@ -81,8 +118,9 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
   return (
     <li
       ref={outer}
+      className="min-w-0 max-w-[84px] flex-1"
       aria-hidden={leaving || undefined}
-      aria-label={leaving ? undefined : `${name}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
+      aria-label={leaving ? undefined : `${name}${twist}${urgent ? ', hurry' : ''}${oldest ? ', oldest' : ''}`}
     >
       <div ref={slip} className={`relative origin-top ${oldest ? 'scale-[1.08]' : ''}`}>
         <div className="overflow-hidden rounded-[6px] rounded-br-[22px] bg-stucco text-navy shadow-[0_10px_16px_-8px_rgb(17_26_51/0.75)]">
@@ -90,45 +128,32 @@ function TicketCard({ ticket, oldest, leaving, onGone }: { ticket: Ticket; oldes
           <div className={`flex h-4 items-center justify-center ${oldest ? 'bg-coral text-navy-deep' : 'bg-navy text-stucco'}`}>
             {oldest ? <Icon name="crown" className="size-4" /> : <span className="size-1.5 rounded-full bg-stucco" />}
           </div>
-          <div className="px-1.5 pb-2 pt-1">
+          <div className="px-1 pb-2 pt-1">
             {ticket.combo ? (
-              // Combo: one pill per dish. A served part is dimmed, struck through and ticked, so it
-              // reads without colour.
-              <div className="flex min-w-[68px] flex-col items-stretch gap-0.5">
+              // Combo: one small plate per dish, stacked. A served part is dimmed, struck through and
+              // ticked, so it reads without colour.
+              <div className="flex flex-col items-center gap-0.5">
                 {ticket.combo.recipes.map((id, i) => {
                   const done = ticket.combo!.done[i] === true;
+                  const part = getRecipe(id);
                   return (
-                    <div
-                      key={i}
-                      data-combo-part={done ? 'done' : 'open'}
-                      className={`relative flex items-center justify-center gap-px rounded-[4px] border border-navy/30 px-0.5 py-px ${done ? 'bg-stucco-shade opacity-50' : 'bg-white/60'}`}
-                    >
-                      {getRecipe(id).items.map((item, j) => (
-                        <IngredientIcon key={j} id={item} className="size-4" />
-                      ))}
+                    <div key={i} data-combo-part={done ? 'done' : 'open'} className={`relative ${done ? 'opacity-40' : ''}`}>
+                      <DishGlyph items={part.ordered ? (part.order ?? part.items) : part.items} ordered={part.ordered} size="sm" />
                       {done && (
                         <>
-                          <span className="absolute inset-x-0.5 top-1/2 h-0.5 bg-navy" aria-hidden />
-                          <Icon name="check" className="absolute -right-0.5 -top-1 size-3.5 rounded-full bg-palm text-stucco" />
+                          <span className="absolute inset-x-0 top-1/2 h-0.5 bg-navy" aria-hidden />
+                          <Icon name="check" className="absolute -right-1 -top-1 size-4 rounded-full bg-palm text-stucco" />
                         </>
                       )}
                     </div>
                   );
                 })}
               </div>
-            ) : recipe.ordered ? (
-              // Ordered dish: the layers are drawn as a stack, top layer first, overlapping, so the
-              // build order reads without any text (bottom of the plate is the bottom of the stack).
-              <div className="flex min-w-[68px] flex-col-reverse items-center" data-ordered>
-                {(recipe.order ?? recipe.items).map((id, i) => (
-                  <IngredientIcon key={i} id={id} className={`size-6 ${i > 0 ? '-mb-2.5' : ''}`} />
-                ))}
-              </div>
             ) : (
-              <div className="flex min-w-[68px] items-center justify-center gap-0.5">
-                {recipe.items.map((id, i) => (
-                  <IngredientIcon key={i} id={id} className={iconSize} />
-                ))}
+              // One picture of the finished dish; an ordered dish is drawn as a stack, bottom first.
+              <div className="relative flex justify-center" data-ordered={recipe.ordered ? '' : undefined}>
+                <DishGlyph items={recipe.ordered ? (recipe.order ?? recipe.items) : recipe.items} ordered={recipe.ordered} />
+                {ticket.modifier && <ModifierBadge modifier={ticket.modifier} />}
               </div>
             )}
             <div className="mt-1.5 flex items-center gap-1">
@@ -230,7 +255,7 @@ function TicketRail() {
   const rail = [...tickets, ...ghosts].sort((a, b) => a.id - b.id);
   return (
     <div className="relative w-full">
-      <ul className="flex min-h-[86px] items-start justify-center gap-2.5 pt-1" aria-label="Orders">
+      <ul className="flex min-h-[86px] items-start justify-center gap-2 pt-1" aria-label="Orders">
         {rail.map((t) => (
           <TicketCard key={t.id} ticket={t} oldest={t.id === tickets[0]?.id} leaving={ghosts.includes(t)} onGone={onGone} />
         ))}
