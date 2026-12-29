@@ -27,6 +27,8 @@ async function boot(extra: Partial<SocketDeps> = {}): Promise<void> {
     now: Date.now,
     seed: () => 7,
     countdownMs: 0,
+    // Most tests start levels that have an intro; skip the hold unless a test asks for it.
+    introHoldMs: 0,
     ...extra,
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
@@ -178,6 +180,112 @@ describe('co-op over real sockets', () => {
     b2.emit('room:join', { code, color: 'green', token: 'token-bbbb' });
     expect((await seat).seat).toBe(1);
     expect(await back).toMatchObject({ levelId: '1', players: 2 });
+  });
+
+  /** Two phones in a room, the host (a) and a guest (b), ready to start. */
+  async function party() {
+    const a = await phone();
+    const b = await phone();
+    const created = next(a, 'room:joined');
+    a.emit('room:create', { color: 'red', token: 'token-aaaa' });
+    const { code } = await created;
+    const joined = next(b, 'room:joined');
+    b.emit('room:join', { code, color: 'blue', token: 'token-bbbb' });
+    await joined;
+    return { a, b, code };
+  }
+
+  it('only the host pauses; a pause freezes snapshots for everyone and a resume restarts them', async () => {
+    const { a, b } = await party();
+    const started = next(b, 'game:start');
+    a.emit('room:start', { levelId: '1' });
+    await started;
+    await next(b, 'game:snapshot');
+
+    // A guest cannot pause.
+    const denied = next(b, 'error');
+    b.emit('game:pause', { paused: true });
+    expect(await denied).toEqual({ code: 'notHost' });
+
+    const pausedA = next(a, 'game:paused');
+    const pausedB = next(b, 'game:paused');
+    a.emit('game:pause', { paused: true });
+    expect(await pausedA).toEqual({ paused: true });
+    expect(await pausedB).toEqual({ paused: true });
+
+    // Let any snapshot already in flight land, then nothing new may arrive while paused.
+    await new Promise((r) => setTimeout(r, 150));
+    let ticks = 0;
+    const count = () => ticks++;
+    b.on('game:snapshot', count);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(ticks).toBe(0);
+
+    const resumed = next(b, 'game:paused');
+    a.emit('game:pause', { paused: false });
+    expect(await resumed).toEqual({ paused: false });
+    await next(b, 'game:snapshot');
+    b.off('game:snapshot', count);
+  });
+
+  it('afk is broadcast without pausing, replayed to a rejoiner, and cleared on disconnect', async () => {
+    const { a, b, code } = await party();
+    const started = next(b, 'game:start');
+    a.emit('room:start', { levelId: '1' });
+    await started;
+
+    const seen = next(a, 'game:afk');
+    b.emit('game:afk', { afk: true });
+    expect(await seen).toEqual({ seat: 1, afk: true });
+    // The game keeps running for everyone while a lesson is open.
+    const t0 = (await next(a, 'game:snapshot')).tick;
+    expect((await next(a, 'game:snapshot', (s) => s.tick > t0)).tick).toBeGreaterThan(t0);
+
+    // Garbage is refused.
+    const bad = next(b, 'error');
+    (b as unknown as { emit(e: string, p: unknown): void }).emit('game:afk', { afk: 'yes' });
+    expect(await bad).toEqual({ code: 'invalid' });
+
+    // A dropped phone's bubble comes down.
+    const cleared = next(a, 'game:afk', (p) => !p.afk);
+    b.disconnect();
+    expect(await cleared).toEqual({ seat: 1, afk: false });
+
+    // A guest who comes back is told about the host's bubble.
+    a.emit('game:afk', { afk: true });
+    await next(a, 'game:afk', (p) => p.afk);
+    const b2 = await phone();
+    const replay = next(b2, 'game:afk');
+    b2.emit('room:join', { code, color: 'green', token: 'token-bbbb' });
+    expect(await replay).toEqual({ seat: 0, afk: true });
+  });
+
+  it('holds the level until every player closed the intro, then sends game:go', async () => {
+    await close();
+    stop();
+    await boot({ introHoldMs: 60_000, countdownMs: 50 });
+    const { a, b } = await party();
+    const started = next(b, 'game:start');
+    a.emit('room:start', { levelId: '1' });
+    expect(await started).toMatchObject({ levelId: '1', hold: true });
+
+    // No game clock while the intro is open.
+    let snaps = 0;
+    const count = () => snaps++;
+    a.on('game:snapshot', count);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(snaps).toBe(0);
+
+    // One player done is not enough.
+    a.emit('game:introDone', {});
+    await new Promise((r) => setTimeout(r, 150));
+    expect(snaps).toBe(0);
+
+    const go = next(a, 'game:go');
+    b.emit('game:introDone', {});
+    expect(await go).toEqual({ countdownMs: 50 });
+    await next(a, 'game:snapshot');
+    a.off('game:snapshot', count);
   });
 
   it('rejects inherited object keys as level ids and stays up', async () => {

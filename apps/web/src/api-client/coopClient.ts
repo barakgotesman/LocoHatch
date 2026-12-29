@@ -150,6 +150,21 @@ export class CoopClient {
     this.send('game:intent', intent);
   }
 
+  /** @param paused - pause (true) or resume (false) the level for everyone; the server only accepts it from the host */
+  pause(paused: boolean): void {
+    this.send('game:pause', { paused });
+  }
+
+  /** @param afk - this player has a lesson open mid-match (everyone sees a bubble over the chef) */
+  afk(afk: boolean): void {
+    this.send('game:afk', { afk });
+  }
+
+  /** Tell the server this phone closed the level's intro tutorial (the countdown waits for everyone). */
+  introDone(): void {
+    this.send('game:introDone', {});
+  }
+
   /** @param emote - quick emote */
   emote(emote: Emote): void {
     this.send('game:emote', { emote });

@@ -61,6 +61,55 @@ describe('countdown', () => {
   });
 });
 
+describe('pause and intro hold', () => {
+  it('a pause stops the engine and drops taps; resuming carries on from the same tick', () => {
+    const { session } = recorded();
+    session.advance(TICK_MS * 4);
+    const tick = session.state.tick;
+    session.paused = true;
+    session.push({ type: 'clearQueue', chef: 0 });
+    session.advance(5_000, 5_000);
+    expect(session.state.tick).toBe(tick);
+    session.paused = false;
+    session.advance(TICK_MS);
+    expect(session.state.tick).toBe(tick + 1);
+  });
+
+  it('a paused game stays identical to an unpaused one with the same commands (no timers drift)', () => {
+    const a = recorded();
+    const b = recorded();
+    a.session.advance(TICK_MS * 5);
+    a.session.advance(TICK_MS * 5);
+    b.session.advance(TICK_MS * 5);
+    b.session.paused = true;
+    b.session.advance(10_000, 10_000);
+    b.session.paused = false;
+    b.session.advance(TICK_MS * 5);
+    expect(b.session.state).toEqual(a.session.state);
+  });
+
+  it('holds the clock until released, and times out on its own', () => {
+    let goes = 0;
+    const session = new GameSession('1', 7, 1, { events: () => {}, snapshot: () => {}, end: () => {}, go: () => goes++ });
+    session.countdownMs = 0;
+    session.holdMs = 1_000;
+    session.advance(200);
+    expect(session.state.tick).toBe(0);
+    expect(session.holding).toBe(true);
+    session.release();
+    expect(goes).toBe(1);
+    session.advance(TICK_MS);
+    expect(session.state.tick).toBe(1);
+
+    const timed = new GameSession('1', 7, 1, { events: () => {}, snapshot: () => {}, end: () => {}, go: () => goes++ });
+    timed.holdMs = 300;
+    timed.advance(250);
+    timed.advance(250);
+    expect(timed.holding).toBe(false);
+    expect(goes).toBe(2);
+  });
+});
+
 describe('rate limiter', () => {
   it('allows a burst, then refills over time', () => {
     const clock = { t: 0 };

@@ -18,6 +18,18 @@ describe('protocol', () => {
     expect(IntentSchema.safeParse({ type: 'tapFloor', to: { x: Number.NaN, y: 0 } }).success).toBe(false);
   });
 
+  it('validates pause and intro messages strictly', () => {
+    expect(ClientMessages['game:pause'].safeParse({ paused: true }).success).toBe(true);
+    expect(ClientMessages['game:pause'].safeParse({ paused: false }).success).toBe(true);
+    expect(ClientMessages['game:pause'].safeParse({}).success).toBe(false);
+    expect(ClientMessages['game:pause'].safeParse({ paused: 'yes' }).success).toBe(false);
+    expect(ClientMessages['game:afk'].safeParse({ afk: true }).success).toBe(true);
+    expect(ClientMessages['game:afk'].safeParse({ afk: 1 }).success).toBe(false);
+    expect(ClientMessages['game:afk'].safeParse({}).success).toBe(false);
+    expect(ClientMessages['game:introDone'].safeParse({}).success).toBe(true);
+    expect(ClientMessages['game:introDone'].safeParse(null).success).toBe(false);
+  });
+
   it('validates lobby messages', () => {
     expect(ClientMessages['room:join'].safeParse({ code: 'WXYZ', color: 'red', token: 'abcdefgh12' }).success).toBe(true);
     expect(ClientMessages['room:join'].safeParse({ code: 'WXYZ', color: 'pink', token: 'abcdefgh12' }).success).toBe(false);

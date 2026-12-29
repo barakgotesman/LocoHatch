@@ -29,6 +29,7 @@ const PREVIEW_LOOKS: SeatLook[] = [
 const SettingsScreen = lazy(async () => ({ default: (await import('../settings/SettingsScreen')).SettingsScreen }));
 const HowToPlayScreen = lazy(async () => ({ default: (await import('../guide/HowToPlayScreen')).HowToPlayScreen }));
 
+import { Button, Card, Modal } from '../../components';
 import { Hud } from './Hud';
 import { LocalHost } from './host';
 import type { GameHost } from './host';
@@ -38,6 +39,20 @@ import { ResultsPostcard } from '../postcard/PostcardEntry';
 import type { ResultData } from './ResultsScreen';
 import { parseAwards } from './parseAwards';
 import { useHud } from './hudStore';
+
+/**
+ * What a co-op run needs from the party beyond the host object: whether this phone is the party
+ * host (only the host pauses), and how to tell the server about pause and the closed intro.
+ */
+export interface CoopControls {
+  isHost: boolean;
+  /** Ask the server to pause (true) or resume (false) the shared game. Host only. */
+  setPaused: (paused: boolean) => void;
+  /** This phone closed the level intro. */
+  introDone: () => void;
+  /** Show or clear this player's AFK bubble for everyone (a lesson is open mid-match). */
+  setAfk: (afk: boolean) => void;
+}
 
 /** How long the truck lean icon stays after the turn itself. Presentation only. */
 const TURN_CUE_HOLD_MS = 1200;
@@ -49,16 +64,19 @@ const TURN_CUE_HOLD_MS = 1200;
  * @param props.onRetry - start a fresh attempt
  * @param props.onExit - leave after the results
  * @param props.onLeave - leave from the pause menu mid-game (co-op: also leaves the party); defaults to onExit
+ * @param props.coop - co-op party controls (pause, intro); omitted for solo
  */
 function PlayRun({
   levelId,
   coopHost,
+  coop,
   onRetry,
   onExit,
   onLeave,
 }: {
   levelId: string;
   coopHost?: GameHost;
+  coop?: CoopControls;
   onRetry: () => void;
   onExit: () => void;
   onLeave?: () => void;
@@ -77,10 +95,17 @@ function PlayRun({
   const saved = useRef(false);
   const introCardList = useMemo(() => introCards(levelId), [levelId]);
   // 'first': shown before the countdown on every solo attempt of a level that has lessons. 'rewatch': opened from the pause menu.
-  const [intro, setIntro] = useState<'first' | 'rewatch' | null>(() =>
-    // Co-op starts on the server's clock, so a local intro would only make this phone late.
-    !coopHost && introCardList.length > 0 ? 'first' : null,
-  );
+  // Co-op shows it too: the server holds the countdown until every player has closed it (game:start `hold`).
+  const [intro, setIntro] = useState<'first' | 'rewatch' | null>(() => (introCardList.length > 0 ? 'first' : null));
+  // The host paused the shared game (server-side); every phone shows it.
+  const [serverPaused, setServerPaused] = useState(() => host.serverPaused === true);
+  useEffect(() => {
+    setServerPaused(host.serverPaused === true);
+    host.onServerPause = setServerPaused;
+    return () => {
+      host.onServerPause = undefined;
+    };
+  }, [host]);
 
   // Hold the countdown while the first intro is open. A layout effect runs before the render
   // loop's first frame, so not a single countdown millisecond slips through.
@@ -88,8 +113,29 @@ function PlayRun({
     if (intro === 'first') host.paused = true;
   }, [host, intro]);
 
+  // After closing the first intro in co-op, wait here until the server has everyone (game:go).
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    host.onGo = () => setWaiting(false);
+    return () => {
+      host.onGo = undefined;
+    };
+  }, [host]);
+
+  // A lesson reopened mid-match never pauses or holds anyone: the others just see an AFK bubble over this chef.
+  const reading = intro === 'rewatch';
+  useEffect(() => {
+    if (!coop || !reading) return;
+    coop.setAfk(true);
+    return () => coop.setAfk(false);
+  }, [coop, reading]);
+
   const closeIntro = () => {
-    if (intro === 'first') host.paused = false;
+    if (intro === 'first') {
+      host.paused = false;
+      coop?.introDone();
+      if (host.holding) setWaiting(true);
+    }
     // A rewatch returns to the pause menu, which is still open underneath.
     setIntro(null);
   };
@@ -158,6 +204,8 @@ function PlayRun({
     duckMusic(value);
     setLoopsMuted(value);
     useHud.getState().setPaused(value);
+    // In a party only the host's pause is shared; a guest's menu stays on their own phone.
+    if (coop?.isHost) coop.setPaused(value);
   };
 
   return (
@@ -165,9 +213,9 @@ function PlayRun({
       <GameScene host={host} />
       <Hud onPause={() => setPaused(true)} />
 
-      {paused && !finished && !intro && !guide && !settingsOpen && (
+      {(paused || (serverPaused && coop?.isHost)) && !finished && !intro && !guide && !settingsOpen && (
         <PauseMenu
-          hasHowTo={!coopHost && introCardList.length > 0}
+          hasHowTo={introCardList.length > 0}
           onResume={() => setPaused(false)}
           onRestart={onRetry}
           onHowTo={() => setIntro('rewatch')}
@@ -175,6 +223,30 @@ function PlayRun({
           onSettings={() => setSettingsOpen(true)}
           onHome={onLeave ?? onExit}
         />
+      )}
+
+      {waiting && !intro && (
+        // Closed the intro; the match starts when every friend has. Icon plus words, not colour alone.
+        <Modal label="Waiting for friends" placement="center">
+          <Card className="flex flex-col items-center gap-3 px-6 py-6">
+            <div className="animate-pulse text-4xl" aria-hidden>
+              ...
+            </div>
+            <div className="text-lg font-bold text-navy">Waiting for friends</div>
+          </Card>
+        </Modal>
+      )}
+
+      {serverPaused && !coop?.isHost && !finished && !intro && (
+        // Guests: the host has the pause control. Nothing to tap but a way out of the party.
+        <Modal label="Paused" placement="center">
+          <Card className="flex flex-col items-center gap-4 px-6 py-6">
+            <div className="text-xl font-bold text-navy">Paused</div>
+            <Button tone="navy" size="lg" icon="home" onClick={onLeave ?? onExit}>
+              Leave
+            </Button>
+          </Card>
+        </Modal>
       )}
 
       {settingsOpen && (
@@ -214,10 +286,11 @@ function PlayRun({
  * Play screen: owns the retry counter so each attempt gets a clean host.
  * @param props.levelId - level to play
  * @param props.coopHost - a server-run game (co-op); omitted for solo
+ * @param props.coop - co-op party controls (pause, intro); omitted for solo
  * @param props.onExit - leave after the results
  * @param props.onLeave - leave from the pause menu mid-game; defaults to onExit
  */
-export function PlayScreen({ levelId, coopHost, onExit, onLeave }: { levelId: string; coopHost?: GameHost; onExit: () => void; onLeave?: () => void }) {
+export function PlayScreen({ levelId, coopHost, coop, onExit, onLeave }: { levelId: string; coopHost?: GameHost; coop?: CoopControls; onExit: () => void; onLeave?: () => void }) {
   const [run, setRun] = useState(0);
   // Leaving play silences the level: its music and any grill or fryer loops still running.
   useEffect(
@@ -228,5 +301,5 @@ export function PlayScreen({ levelId, coopHost, onExit, onLeave }: { levelId: st
     [],
   );
   // In co-op, "again" means back to the party: the host picks the next level and everyone starts it together.
-  return <PlayRun key={run} levelId={levelId} coopHost={coopHost} onRetry={coopHost ? onExit : () => setRun((r) => r + 1)} onExit={onExit} onLeave={onLeave} />;
+  return <PlayRun key={run} levelId={levelId} coopHost={coopHost} coop={coop} onRetry={coopHost ? onExit : () => setRun((r) => r + 1)} onExit={onExit} onLeave={onLeave} />;
 }

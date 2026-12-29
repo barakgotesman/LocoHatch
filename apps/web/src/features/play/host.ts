@@ -14,6 +14,16 @@ export interface GameHost {
   countdownMs: number;
   /** Solo pauses the game; co-op only pauses this phone's input (the server keeps running). */
   paused: boolean;
+  /** Co-op only: the host paused the shared game on the server. */
+  readonly serverPaused?: boolean;
+  /** Co-op only: called when the server pauses or resumes the shared game. */
+  onServerPause?: (paused: boolean) => void;
+  /** Co-op only: seats whose player has a lesson open (AFK bubble). Presentation only. */
+  readonly afk?: ReadonlySet<number>;
+  /** Co-op only: true while the server holds the start for players still reading the intro. */
+  readonly holding?: boolean;
+  /** Co-op only: called when the start hold ends (game:go). */
+  onGo?: () => void;
   /** Called after every state change with the events that came with it. */
   onTick: (state: GameState, events: GameEvent[]) => void;
   /** Intents not yet handed to the engine or server. */

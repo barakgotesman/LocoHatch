@@ -6,7 +6,7 @@ import type { PostcardSource } from '../features/postcard/PostcardEntry';
 import type { RemoteHost } from '../features/play/remoteHost';
 import { PartyBubble } from '../features/party/PartyBubble';
 import { PartyNotices } from '../features/party/PartyNotices';
-import { leaveParty, makeRemoteHost, setGameStartHandler, startLevel } from '../features/party/partyService';
+import { introDone, leaveParty, makeRemoteHost, setAfk, setGamePaused, setGameStartHandler, startLevel } from '../features/party/partyService';
 import type { GameStart } from '../features/party/partyService';
 import { selectIsHost, usePartyStore } from '../features/party/partyStore';
 import { HomeScreen } from '../features/home/HomeScreen';
@@ -149,6 +149,7 @@ export function App() {
 
   // The party vanished under a running game (host closed it, or the server lost it): back Home.
   const hasParty = usePartyStore((s) => s.room !== null);
+  const isHost = usePartyStore(selectIsHost);
   useEffect(() => {
     if (!hasParty && screen.kind === 'coop') go({ kind: 'home' });
   }, [hasParty, screen.kind]);
@@ -196,6 +197,7 @@ export function App() {
             key={screen.run}
             levelId={screen.host.level.id}
             coopHost={screen.host}
+            coop={{ isHost, setPaused: setGamePaused, introDone, setAfk }}
             // After the results the party carries on: the host picks the next level on the map, guests wait.
             onExit={() => {
               const p = usePartyStore.getState();

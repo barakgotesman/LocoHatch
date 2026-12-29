@@ -121,6 +121,15 @@ export const ClientMessages = {
   /** Host only: end the party for everyone. */
   'room:close': z.object({}),
   'room:leave': z.object({}),
+  /** Host only, in a running game: pause (true) or resume (false) the level for everyone. Guests get `notHost`. */
+  'game:pause': z.object({ paused: z.boolean() }),
+  /** The sender has closed the level's intro tutorial. The server starts the countdown once every connected player has. */
+  'game:introDone': z.object({}),
+  /**
+   * Presentation only: this player has the lesson open again mid-match. The game keeps running for
+   * everyone; the server just tells the room so an AFK bubble shows over the chef. Never reaches the engine.
+   */
+  'game:afk': z.object({ afk: z.boolean() }),
   'game:intent': IntentSchema,
   'game:emote': z.object({ emote: z.enum(EMOTES) }),
 } as const;
@@ -200,8 +209,18 @@ export interface ServerMessages {
   'room:joined': { code: string; seat: number };
   /** The party is gone: the room no longer exists and the socket has left it. */
   'room:closed': { reason: RoomClosedReason };
-  /** countdownMs: time left before the first tick (less than 3 s for a phone rejoining). */
-  'game:start': { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] };
+  /**
+   * countdownMs: time left before the first tick (less than 3 s for a phone rejoining).
+   * hold: the server is waiting for every player to close the level's intro tutorial; the countdown
+   * does not run until `game:go`. Absent from older servers (no hold).
+   */
+  'game:start': { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[]; hold?: boolean };
+  /** Sent once every connected player closed the intro (or the hold timed out): the countdown starts now. Only follows a `game:start` with `hold: true`. */
+  'game:go': { countdownMs: number };
+  /** A seat opened or closed its lesson mid-match (presentation only). Also sent for every AFK seat to a phone that rejoins. */
+  'game:afk': { seat: number; afk: boolean };
+  /** The host paused or resumed the level. Also sent to a phone that rejoins a paused game. */
+  'game:paused': { paused: boolean };
   /** Full engine state, 10 times per second. */
   'game:snapshot': { tick: number; state: unknown };
   'game:events': { tick: number; events: unknown[] };

@@ -9,7 +9,7 @@ import type { PartyState } from './partyStore';
 /** The slice of CoopClient the party needs, so tests can stand in for the socket. */
 export type PartyTransport = Pick<
   CoopClient,
-  'on' | 'onConnection' | 'intent' | 'create' | 'join' | 'ready' | 'color' | 'skin' | 'start' | 'browse' | 'drive' | 'suggest' | 'closeRoom' | 'leave' | 'close'
+  'on' | 'onConnection' | 'intent' | 'create' | 'join' | 'ready' | 'color' | 'skin' | 'start' | 'browse' | 'drive' | 'suggest' | 'pause' | 'afk' | 'introDone' | 'closeRoom' | 'leave' | 'close'
 >;
 
 /** What game:start carries. */
@@ -277,6 +277,27 @@ export function makeRemoteHost(start: GameStart): RemoteHost | null {
   const { seat } = usePartyStore.getState();
   if (!client || seat === null) return null;
   return new RemoteHost(client, seat, start);
+}
+
+/**
+ * Host: pause or resume the running level for everyone. The server rejects it from a guest.
+ * @param paused - true to pause
+ */
+export function setGamePaused(paused: boolean): void {
+  client?.pause(paused);
+}
+
+/**
+ * Show or clear this player's AFK bubble for the whole party (a lesson is open mid-match).
+ * @param afk - true while the lesson is open
+ */
+export function setAfk(afk: boolean): void {
+  client?.afk(afk);
+}
+
+/** Tell the server this phone closed the level intro, so the countdown can start once all have. */
+export function introDone(): void {
+  client?.introDone();
 }
 
 /**

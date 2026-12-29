@@ -19,6 +19,7 @@ import { levelTheme } from './env/levelTheme';
 import { FireEffects, HeatGlow, LightPools, PeopleShadows, Sizzle } from './effects';
 import { STATION, THING, isHeatStation } from './ids';
 import { matteMat } from './materials';
+import { AfkBubble } from './AfkBubble';
 import { ChefRig } from './ChefRig';
 import { customerGeometry } from './models/characters';
 import { AllCrateContents } from './models/food';
@@ -61,9 +62,9 @@ function CameraRig({ level }: { level: LevelDef }) {
     const pose = fitCamera(level.cols, level.rows, size.width / size.height, size.height);
     camera.position.set(...pose.position);
     camera.lookAt(...pose.target);
-    camera.updateProjectionMatrix();
     // Slide the image up so the truck is centred in the band between the HUD plates.
     if ('setViewOffset' in camera) (camera as THREE.PerspectiveCamera).setViewOffset(size.width, size.height, 0, pose.viewShiftPx, size.width, size.height);
+    camera.updateProjectionMatrix();
     base.current = camera.position.clone();
   }, [camera, size, level]);
   // The truck telegraph: the whole view leans a little towards the coming turn and rocks, so the
@@ -254,6 +255,7 @@ function Chef({ host, id }: { host: GameHost; id: number }) {
           <meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthWrite={false} />
         </mesh>
       )}
+      {host.afk && <AfkBubble host={host} id={id} />}
       {chef.queue.map((_, i) => (
         <mesh key={i} position={[(i - (chef.queue.length - 1) / 2) * 0.22, 2.3, 0]}>
           <sphereGeometry args={[0.09, 10, 10]} />

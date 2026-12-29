@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomView, ServerMessages } from '@loco/shared';
-import { attach, browseLevel, closeParty, driveTruck, leaveParty, resetPartyForTests, setGameStartHandler, startLevel, suggestLevel } from './partyService';
+import { attach, browseLevel, closeParty, driveTruck, introDone, leaveParty, setAfk, setGamePaused, resetPartyForTests, setGameStartHandler, startLevel, suggestLevel } from './partyService';
 import type { PartyTransport } from './partyService';
 import { partyCounts, selectIsHost, usePartyStore } from './partyStore';
 
@@ -28,6 +28,9 @@ function fakeTransport() {
     browse: (id: string | null) => sent.push(['browse', id]),
     drive: (at: number, id: string | null) => sent.push(['drive', [at, id]]),
     suggest: (id: string | null) => sent.push(['suggest', id]),
+    pause: (p: boolean) => sent.push(['pause', p]),
+    introDone: () => sent.push(['introDone']),
+    afk: (a: boolean) => sent.push(['afk', a]),
     closeRoom: () => sent.push(['closeRoom']),
     leave: () => sent.push(['leave']),
     close: () => sent.push(['close']),
@@ -161,6 +164,16 @@ describe('party service', () => {
     suggestLevel('3');
     suggestLevel(null);
     expect(f.sent.filter(([e]) => e === 'suggest')).toEqual([['suggest', '3'], ['suggest', null]]);
+  });
+
+  it('forwards pause and intro-done as plain messages', () => {
+    const f = fakeTransport();
+    attach(f.transport);
+    setGamePaused(true);
+    setGamePaused(false);
+    introDone();
+    setAfk(true);
+    expect(f.sent).toEqual([['pause', true], ['pause', false], ['introDone'], ['afk', true]]);
   });
 
   it('keeps the truck and suggestions from room:state in the store', () => {

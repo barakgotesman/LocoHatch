@@ -41,6 +41,14 @@ export class RemoteHost implements GameHost {
   countdownMs: number;
   /** Only stops this phone's taps; the shared game keeps going. */
   paused = false;
+  /** The host paused the shared game: the server has stopped its clock, so nothing here advances either. */
+  serverPaused = false;
+  onServerPause: (paused: boolean) => void = () => {};
+  /** Seats showing the AFK bubble. */
+  readonly afk = new Set<number>();
+  onGo: () => void = () => {};
+  /** The server waits for every player to close the intro; its countdown starts at game:go. */
+  private held: boolean;
   onTick: (state: GameState, events: GameEvent[]) => void = () => {};
   readonly pendingCount = 0;
   /** Milliseconds since the latest snapshot arrived. */
@@ -55,7 +63,7 @@ export class RemoteHost implements GameHost {
   constructor(
     private readonly client: Pick<CoopClient, 'on' | 'intent'>,
     readonly seat: number,
-    start: { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[] },
+    start: { levelId: string; seed: number; players: number; countdownMs: number; looks?: SeatLook[]; hold?: boolean },
   ) {
     this.looks = start.looks;
     this.seed = start.seed;
@@ -64,8 +72,22 @@ export class RemoteHost implements GameHost {
     this.state = createGame(start.levelId, start.seed, start.players);
     this.prev = this.state;
     this.countdownMs = start.countdownMs;
+    this.held = start.hold === true;
 
     this.unsubscribe.push(
+      client.on('game:go', ({ countdownMs }) => {
+        this.held = false;
+        this.countdownMs = countdownMs;
+        this.onGo();
+      }),
+      client.on('game:afk', ({ seat, afk }) => {
+        if (afk) this.afk.add(seat);
+        else this.afk.delete(seat);
+      }),
+      client.on('game:paused', ({ paused }) => {
+        this.serverPaused = paused;
+        this.onServerPause(paused);
+      }),
       client.on('game:snapshot', ({ state }) => {
         this.prev = this.state;
         this.state = state as GameState;
@@ -79,9 +101,14 @@ export class RemoteHost implements GameHost {
     );
   }
 
+  /** True while the server holds the start for players still reading the intro. */
+  get holding(): boolean {
+    return this.held;
+  }
+
   /** True while this phone may send taps. */
   get running(): boolean {
-    return this.countdownMs <= 0 && !this.paused && this.state.phase === 'playing';
+    return this.countdownMs <= 0 && !this.held && !this.serverPaused && !this.paused && this.state.phase === 'playing';
   }
 
   /**
@@ -97,7 +124,9 @@ export class RemoteHost implements GameHost {
    * @param dtMs - milliseconds since the last frame
    */
   update(dtMs: number): void {
-    if (this.countdownMs > 0) {
+    // Frozen while the server is paused or still waiting for the intro, like the server's own clock.
+    if (this.serverPaused) return;
+    if (this.countdownMs > 0 && !this.held) {
       this.countdownMs = Math.max(0, this.countdownMs - dtMs);
       this.onTick(this.state, []);
     }

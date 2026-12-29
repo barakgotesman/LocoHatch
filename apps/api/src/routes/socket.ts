@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
-import { CONTENT_VERSION, ClientMessages, LEVELS, TICK_MS, intentToCommand } from '@loco/shared';
+import { CONTENT_VERSION, ClientMessages, LEVELS, TICK_MS, introCards, intentToCommand } from '@loco/shared';
 import type { ClientEvent, ClientPayload, ErrorCode, RoomClosedReason, ServerMessages } from '@loco/shared';
-import { COUNTDOWN_MS, GameSession } from '../services/gameSession.js';
+import { COUNTDOWN_MS, GameSession, INTRO_HOLD_MS } from '../services/gameSession.js';
 import { AddressGuard, clientAddress } from '../services/addressGuard.js';
 import { RateLimiter } from '../services/rateLimit.js';
 import type { RoomService } from '../services/rooms.js';
@@ -33,6 +33,8 @@ export interface SocketDeps {
   seed: () => number;
   /** Pre-game countdown; tests shorten it. */
   countdownMs?: number;
+  /** How long a level with an intro tutorial waits for players to close it; tests set 0 to skip the hold. */
+  introHoldMs?: number;
   /** Cap on real time one session may catch up per timer call; tests raise it to finish a level quickly. */
   maxCatchUpMs?: number;
   /** Read the client address from the proxy's X-Forwarded-For (true behind Railway). */
@@ -91,13 +93,39 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       events: (tick, events) => io.to(room.code).emit('game:events', { tick, events }),
       snapshot: (tick, state) => io.to(room.code).emit('game:snapshot', { tick, state }),
       end: () => endSession(room.code),
+      go: () => io.to(room.code).emit('game:go', { countdownMs: session.countdownMs }),
     });
     session.countdownMs = deps.countdownMs ?? COUNTDOWN_MS;
+    // Every player sees the level's intro tutorial on their own phone. The server holds the countdown
+    // (and so the game clock) until all of them closed it, or the hold times out, so nobody starts blind.
+    if (introCards(levelId).length > 0) session.holdMs = deps.introHoldMs ?? INTRO_HOLD_MS;
     sessions.set(room.code, session);
     // Seats were compacted in the lobby; tell each phone which chef it drives for this level.
     for (const p of room.players) if (p.socketId) tellSeat(p.socketId, room.code, p.seat);
-    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs, looks: rooms.looks(room) });
+    io.to(room.code).emit('game:start', { levelId, seed: session.seed, players: room.players.length, countdownMs: session.countdownMs, looks: rooms.looks(room), ...(session.holding ? { hold: true } : {}) });
     broadcast(room);
+  };
+
+  /**
+   * Take a seat's AFK bubble down and tell the room (disconnect, rejoin).
+   * @param room - the seat's room
+   * @param seat - the seat
+   */
+  const clearAfk = (room: Room, seat: number): void => {
+    const session = sessions.get(room.code);
+    if (session?.afk.delete(seat)) io.to(room.code).emit('game:afk', { seat, afk: false });
+  };
+
+  /**
+   * Release the intro hold once every connected player has closed the intro. Disconnected seats do
+   * not block: they would only stall the others (and the hold has a timeout anyway).
+   * @param room - the room whose session may be ready to go
+   */
+  const releaseIfReady = (room: Room): void => {
+    const session = sessions.get(room.code);
+    if (!session?.holding) return;
+    const waiting = room.players.some((p) => p.socketId && !session.introDone.has(p.seat));
+    if (!waiting) session.release();
   };
 
   // One shared clock drives every session in fixed ticks; each session accumulates real time.
@@ -167,14 +195,19 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       // A phone coming back mid-game gets the level and the current state straight away.
       const session = sessions.get(room.code);
       if (session) {
+        // A phone that comes back is no longer reading a lesson; everyone else's bubbles are replayed to it.
+        clearAfk(room, seat);
         socket.emit('game:start', {
           levelId: session.levelId,
           seed: session.seed,
           players: room.players.length,
           countdownMs: session.countdownMs,
           looks: rooms.looks(room),
+          ...(session.holding ? { hold: true } : {}),
         });
         socket.emit('game:snapshot', { tick: session.state.tick, state: session.state });
+        if (session.paused) socket.emit('game:paused', { paused: true });
+        for (const other of session.afk) socket.emit('game:afk', { seat: other, afk: true });
       }
     };
 
@@ -279,6 +312,37 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
       if (room && rooms.store.get(room.code)) broadcast(room);
     });
 
+    on('game:pause', ({ paused }) => {
+      const found = rooms.find(socket.id);
+      if (!found) return fail('notInRoom');
+      // Only the host may pause or resume; a guest's attempt changes nothing.
+      if (found.player.seat !== found.room.hostSeat) return fail('notHost');
+      const session = sessions.get(found.room.code);
+      if (!session || session.finished || session.paused === paused) return;
+      session.paused = paused;
+      io.to(found.room.code).emit('game:paused', { paused });
+    });
+
+    on('game:afk', ({ afk }) => {
+      const found = rooms.find(socket.id);
+      if (!found) return fail('notInRoom');
+      const session = sessions.get(found.room.code);
+      // Presentation only: it never pauses or holds anything. The start-of-match intro uses game:introDone instead.
+      if (!session || session.finished || session.holding || session.afk.has(found.player.seat) === afk) return;
+      if (afk) session.afk.add(found.player.seat);
+      else session.afk.delete(found.player.seat);
+      io.to(found.room.code).emit('game:afk', { seat: found.player.seat, afk });
+    });
+
+    on('game:introDone', () => {
+      const found = rooms.find(socket.id);
+      if (!found) return fail('notInRoom');
+      const session = sessions.get(found.room.code);
+      if (!session?.holding) return;
+      session.introDone.add(found.player.seat);
+      releaseIfReady(found.room);
+    });
+
     on('game:intent', (intent) => {
       const found = rooms.find(socket.id);
       if (!found) return fail('notInRoom');
@@ -295,8 +359,14 @@ export function registerSocketHandlers(io: GameServer, deps: SocketDeps): () => 
     socket.on('disconnect', () => {
       guard.disconnect(address);
       toldSeat.delete(socket.id);
+      const mine = rooms.find(socket.id);
       const room = rooms.disconnect(socket.id);
-      if (room) broadcast(room);
+      if (mine) clearAfk(mine.room, mine.player.seat);
+      if (room) {
+        broadcast(room);
+        // A phone that drops while the others are done with the intro must not hold them up.
+        releaseIfReady(room);
+      }
     });
   });
 

@@ -14,7 +14,12 @@ export interface SessionOutput {
   events: (tick: number, events: GameEvent[]) => void;
   snapshot: (tick: number, state: GameState) => void;
   end: (score: number, stars: number) => void;
+  /** The intro hold is over (everyone closed it, or it timed out): the countdown starts. */
+  go?: () => void;
 }
+
+/** Longest the server waits for players to close the intro tutorial before starting anyway. */
+export const INTRO_HOLD_MS = 90_000;
 
 /**
  * One running co-op level on the server, the authority. Same host contract as the browser:
@@ -27,6 +32,14 @@ export class GameSession {
   private ended = false;
   /** Countdown still to run before the engine starts ticking. */
   countdownMs = COUNTDOWN_MS;
+  /** Host pause: while true `advance` does nothing, so the tick accumulator, countdown and every timer in game state freeze. */
+  paused = false;
+  /** Real time left to wait for the intro tutorial; the countdown and engine do not run until it is over. 0 = no hold. */
+  holdMs = 0;
+  /** Seats that closed the intro during the hold. */
+  readonly introDone = new Set<number>();
+  /** Seats showing the AFK bubble (lesson open mid-match). Presentation only: never read by the engine. */
+  readonly afk = new Set<number>();
 
   /**
    * @param levelId - level to play
@@ -48,13 +61,25 @@ export class GameSession {
     return this.ended;
   }
 
+  /** @returns true while the session waits for players to close the intro tutorial */
+  get holding(): boolean {
+    return this.holdMs > 0;
+  }
+
+  /** End the intro hold and let the countdown run. Safe to call when not holding. */
+  release(): void {
+    if (!this.holding) return;
+    this.holdMs = 0;
+    this.out.go?.();
+  }
+
   /**
    * Queue a validated command for the next tick.
    * @param command - engine command with the chef already set by the server
    */
   push(command: Command): void {
     // Taps during the 3-2-1 are dropped, exactly as the solo host does.
-    if (!this.ended && this.countdownMs <= 0) this.pending.push(command);
+    if (!this.ended && !this.paused && this.countdownMs <= 0) this.pending.push(command);
   }
 
   /**
@@ -63,7 +88,17 @@ export class GameSession {
    * @param maxCatchUpMs - cap on real time caught up per call; only tests raise it
    */
   advance(dtMs: number, maxCatchUpMs = MAX_CATCH_UP_MS): void {
-    if (this.ended) return;
+    // Paused or waiting for the intro: stop calling step altogether. Nothing is lost, because every
+    // timer (patience, power, waves) lives in game state and only moves when step runs.
+    if (this.ended || this.paused) return;
+    if (this.holding) {
+      this.holdMs -= Math.min(dtMs, maxCatchUpMs);
+      if (this.holdMs <= 0) {
+        this.holdMs = 0;
+        this.out.go?.();
+      }
+      return;
+    }
     let dt = Math.min(dtMs, maxCatchUpMs);
     if (this.countdownMs > 0) {
       // Time left over after the countdown ends still counts toward the first tick.
