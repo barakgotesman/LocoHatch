@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { RECIPES } from '@loco/shared';
 import type { CookState } from '@loco/shared';
 import { foodMat } from '../materials';
 import { FOOD } from '../theme';
@@ -241,24 +242,51 @@ function fries(cook: CookState): FoodModel {
 
 
 /**
- * Onion. Whole: a purple-skinned bulb with a pointed tip. Chopped: a flat stack of pale rings.
+ * Onion. Whole: a purple-red teardrop bulb (wide shoulders, pointed top) with a dry golden tip,
+ * pale vertical ridge lines and a tuft of root hairs, so it cannot be mistaken for a tomato or a
+ * round potato. Chopped: loose HOLLOW rings with concentric layers (purple rim, white body, lilac
+ * inner layer); the open hole is what separates it from tomato slices.
  * @param chopped - cut on a board yet
  * @returns the onion
  */
 function onion(chopped: boolean): FoodModel {
   const b = new ModelBuilder();
   if (!chopped) {
-    b.add(wobble(sphere(0.17, 12, 9), 0.01, 4, 21), FOOD.onionSkin, { pos: [0, 0.16, 0], scale: [1, 0.92, 1] });
-    b.add(cyl(0.012, 0.07, 0.1, 8), FOOD.onionSkin, { pos: [0, 0.35, 0] });
-    b.add(cyl(0.05, 0.03, 0.02, 8), FOOD.onionFlesh, { pos: [0, 0.01, 0] });
-    return { geometry: b.build(), height: 0.38 };
+    // Teardrop profile (radius, height): round belly, tapering to a neck that ends in a point.
+    b.add(
+      wobble(
+        lathe([[0, 0.005], [0.07, 0.01], [0.14, 0.05], [0.19, 0.13], [0.185, 0.2], [0.14, 0.27], [0.07, 0.34], [0.03, 0.39], [0, 0.42]], 14),
+        0.008,
+        4,
+        21,
+      ),
+      FOOD.onionSkin,
+      {},
+    );
+    // Lengthwise ridge lines: thin pale ellipsoids standing on the skin, ends buried in the bulb.
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      b.add(sphere(0.04, 5, 4), FOOD.onionRidge, { pos: [Math.cos(a) * 0.178, 0.17, Math.sin(a) * 0.178], rot: [0, -a, 0], scale: [0.45, 3.4, 0.45] });
+    }
+    // Dry papery tip, twisted a little to one side so the point reads as a tuft.
+    b.add(cyl(0.004, 0.028, 0.1, 6), FOOD.onionDry, { pos: [0.006, 0.43, 0], rot: [0, 0, -0.18] });
+    // Root plate and hairs splaying out at the base.
+    b.add(cyl(0.05, 0.06, 0.02, 8), FOOD.onionDry, { pos: [0, 0.012, 0] });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      b.add(cyl(0.004, 0.006, 0.06, 4), FOOD.onionRoot, { pos: [Math.cos(a) * 0.04, 0.006, Math.sin(a) * 0.04], rot: [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7] });
+    }
+    return { geometry: b.build(), height: 0.47 };
   }
-  for (let i = 0; i < 3; i++) {
-    const r = 0.22 - i * 0.045;
-    b.add(ring(r, 0.022, 18), i % 2 === 0 ? FOOD.onionSkin : FOOD.onionFlesh, { pos: [0, 0.024, 0], rot: [Math.PI / 2, 0, 0] });
+  // Two loose rings, each three concentric layers; no centre disc so the hole shows.
+  const rings: [number, number, number][] = [[-0.09, 0.03, 0.17], [0.17, -0.08, 0.12]];
+  for (const [x, z, r] of rings) {
+    const flat: [number, number, number] = [Math.PI / 2, 0, 0];
+    b.add(ring(r, 0.016, 18), FOOD.onionSkin, { pos: [x, 0.02, z], rot: flat });
+    b.add(ring(r * 0.78, 0.02, 18), FOOD.onionFlesh, { pos: [x, 0.02, z], rot: flat });
+    b.add(ring(r * 0.5, 0.015, 16), FOOD.onionInner, { pos: [x, 0.02, z], rot: flat });
   }
-  b.add(cyl(0.07, 0.07, 0.02, 10), FOOD.onionFlesh, { pos: [0, 0.01, 0] });
-  return { geometry: b.build(), height: 0.05 };
+  return { geometry: b.build(), height: 0.045 };
 }
 
 /**
@@ -969,6 +997,36 @@ function platedFilling(item: FoodItem): FoodModel {
   }
 }
 
+/**
+ * Fillings in the order of the first dish on the menu that contains them all, so a plate looks the
+ * same whichever order the chef added them in (patty, lettuce, cheese = patty, cheese, lettuce).
+ * Ordered dishes already enforce their order when plating, so this changes nothing for them.
+ * Falls back to plating order when no dish matches (a plate on its way to the bin).
+ * @param fillings - the non-bun, non-side items, in plating order
+ * @returns the same items in dish order
+ */
+function canonicalOrder(fillings: readonly FoodItem[]): FoodItem[] {
+  const ids = fillings.map((i) => i.id);
+  const dish = Object.values(RECIPES).find((r) => {
+    const rest = [...(r.order ?? r.items)];
+    return ids.every((id) => {
+      const at = rest.indexOf(id);
+      if (at < 0) return false;
+      rest.splice(at, 1);
+      return true;
+    });
+  });
+  if (!dish) return [...fillings];
+  const order = dish.order ?? dish.items;
+  const pool = [...fillings];
+  const out: FoodItem[] = [];
+  for (const id of order) {
+    const at = pool.findIndex((i) => i.id === id);
+    if (at >= 0) out.push(...pool.splice(at, 1));
+  }
+  return [...out, ...pool];
+}
+
 const stackCache = new Map<string, FoodModel>();
 
 /**
@@ -980,12 +1038,12 @@ const stackCache = new Map<string, FoodModel>();
  * @returns the merged stack, with its base at the plate's base (y = 0)
  */
 function stackModel(items: readonly FoodItem[]): FoodModel {
-  const key = items.map((i) => `${i.id}.${i.cook}.${i.chopped ? 1 : 0}`).join('|');
+  const key = items.map((i) => `${i.id}.${i.cook}.${i.chopped ? 1 : 0}`).sort().join('|');
   const hit = stackCache.get(key);
   if (hit) return hit;
   const bun = items.find(isBun);
   // A pita is the base the others sit on, whatever order they were plated in.
-  const fillings = items.filter((i) => !isBun(i) && !isSideItem(i)).sort((a, c) => Number(c.id === INGREDIENT.pita) - Number(a.id === INGREDIENT.pita));
+  const fillings = canonicalOrder(items.filter((i) => !isBun(i) && !isSideItem(i))).sort((a, c) => Number(c.id === INGREDIENT.pita) - Number(a.id === INGREDIENT.pita));
   const sides = items.filter((i) => isSideItem(i));
   // Shift the stack off-centre when something stands beside it, so neither hides the other. A
   // plate holding only a side item (a drink, fries) puts it in the middle.

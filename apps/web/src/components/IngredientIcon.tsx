@@ -144,8 +144,10 @@ function pizzaArt(kind: 'margherita' | 'pepperoni' | 'veggie' | 'hawaiian', slic
 const MORE_ART: Record<string, ReactNode> = {
   onion: (
     <g {...S}>
-      <path d="M16 3.5c.8 2.6 1.4 4 1.6 5.2 5 1.4 8.4 5.6 8.4 10.3 0 5.4-4.3 8.5-10 8.5S6 24.4 6 19c0-4.7 3.4-8.9 8.4-10.3.2-1.2.8-2.6 1.6-5.2Z" fill="#d9a4e8" />
-      <path d="M16 9v18.5M11.5 11c-3 4-3 12 1 16.5M20.5 11c3 4 3 12-1 16.5" fill="none" stroke="#8d4fa8" strokeWidth="1.5" />
+      <path d="M16 3.5c.8 2.6 1.4 4 1.6 5.2 5 1.4 8.4 5.6 8.4 10.3 0 5.4-4.3 8.5-10 8.5S6 24.4 6 19c0-4.7 3.4-8.9 8.4-10.3.2-1.2.8-2.6 1.6-5.2Z" fill="#a8449a" />
+      <path d="M16 9v18.5M11.5 11c-3 4-3 12 1 16.5M20.5 11c3 4 3 12-1 16.5" fill="none" stroke="#e3b3dc" strokeWidth="1.5" />
+      <path d="M16 1.5 17.4 6.2h-2.8Z" fill="#c98a3e" />
+      <path d="M12.5 28.6 11 30.5M16 28.8v2M19.5 28.6 21 30.5" fill="none" stroke="#c9b48a" strokeWidth="1.2" />
     </g>
   ),
   steak: (
