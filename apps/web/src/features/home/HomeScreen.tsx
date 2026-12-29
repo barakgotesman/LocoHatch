@@ -1,7 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LEVEL_ORDER } from '@loco/shared';
-import { Button, Icon, IconButton, Pill, useMotion } from '../../components';
+import { Button, IconButton, useMotion } from '../../components';
 import type { ChefLook } from '@loco/shared';
 import { loadProgress, saveLook } from '../../storage/progress';
 import { toggleMute } from '../../services/masterVolume';
@@ -73,7 +72,7 @@ function Wordmark() {
 }
 
 /**
- * Title screen: a 3D Tel Aviv sunset seafront (a logo and a chopping tomato stand in while it loads) with the logo, total stars, a sound toggle, and Play
+ * Title screen: a 3D Tel Aviv sunset seafront (a logo and a chopping tomato stand in while it loads) with the logo, a sound toggle, and Play
  * and co-op in the thumb zone. Levels are picked on the map after Play.
  * @param props.onPlay - open the road-trip map
  * @param props.onCoop - open the co-op lobby; the button is shown disabled until the app wires it
@@ -110,8 +109,6 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
   const [look, setLook] = useState<ChefLook>(progress.look);
   // True while the camera is zoomed in on the truck's chef and the picker is showing.
   const [picking, setPicking] = useState(false);
-  const stars = LEVEL_ORDER.reduce((n, id) => n + (progress.levels[id]?.stars ?? 0), 0);
-  const maxStars = LEVEL_ORDER.length * 3;
 
   // Plays when coming back to Home. On the very first paint GSAP is not loaded yet, by design.
   const root = useRef<HTMLDivElement>(null);
@@ -160,15 +157,8 @@ export function HomeScreen({ onPlay, onCoop, onSettings, onHowTo }: { onPlay: ()
       {/* While the chef picker is open the menu fades out and cannot be tapped. */}
       <div className={`contents [&>*]:transition-opacity [&>*]:duration-300 ${picking || uiHidden ? '[&>*]:pointer-events-none [&>*]:opacity-0' : ''} ${uiHidden ? '[&>*]:invisible' : ''}`}>
       <InstallButton />
-      {/* Top bar: progress on the left, sound on the right, both clear of the notch. */}
-      <div className="relative z-10 flex w-full max-w-md items-center justify-between px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
-        <Pill label={`${stars} of ${maxStars} stars`}>
-          <Icon name="star" className="size-6 text-gold" />
-          <span>
-            {stars}
-            <span className="opacity-60"> / {maxStars}</span>
-          </span>
-        </Pill>
+      {/* Top bar: chef, settings and sound on the right, both clear of the notch. */}
+      <div className="relative z-10 flex w-full max-w-md items-center justify-end px-4 landscape:max-w-none landscape:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
         <div className="flex items-center gap-2">
           <IconButton icon="chefHat" tone="navy" aria-label="Chef" diameter={52} onClick={() => setPicking(true)} />
           {onSettings && <IconButton icon="gear" tone="navy" aria-label="Settings" diameter={52} onClick={onSettings} />}

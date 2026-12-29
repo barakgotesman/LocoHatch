@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LEVEL_ORDER } from '@loco/shared';
 import type { SeatLook } from '@loco/shared';
 import { loadProgress } from '../../storage/progress';
-import { IconButton } from '../../components';
+import { Icon, IconButton, Pill } from '../../components';
 import { StartCard } from './StartCard';
 import { PostcardOverlay } from '../postcard/PostcardEntry';
 import type { StartParty } from './StartCard';
@@ -49,6 +49,9 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
   const revealLevelId = revealProp ?? (import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reveal') : null);
   const progress = useMemo(loadProgress, []);
   const open = useMemo(() => unlockedLevels(progress), [progress]);
+  // Total stars across the campaign: shown here on the road map, where progress is read.
+  const totalStars = LEVEL_ORDER.reduce((n, id) => n + (progress.levels[id]?.stars ?? 0), 0);
+  const maxStars = LEVEL_ORDER.length * 3;
   const [revealing, setRevealing] = useState(() => revealLevelId !== null && open.has(revealLevelId));
 
   // Party state: with a party open the server's truck is the truth for guests, and the host's own
@@ -165,6 +168,16 @@ export function MapScreen({ onStart, onHome, revealLevelId: revealProp = null }:
 
       <div className="absolute left-3" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>
         <IconButton icon="home" tone="navy" aria-label="Home" diameter={56} onClick={onHome} />
+      </div>
+
+      <div className="absolute right-3 flex h-14 items-center" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>
+        <Pill label={`${totalStars} of ${maxStars} stars`}>
+          <Icon name="star" className="size-6 text-gold" />
+          <span>
+            {totalStars}
+            <span className="opacity-60"> / {maxStars}</span>
+          </span>
+        </Pill>
       </div>
 
       {/* Screen readers and E2E tests pick levels here; sighted players tap the pads. */}
