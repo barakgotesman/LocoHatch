@@ -44,7 +44,7 @@ const LEVEL: LevelDef = registerTestLevel({
   stations,
   chefSpawns: [{ x: 4, y: 3 }],
   durationSec: 900,
-  recipes: ['margherita'],
+  recipes: ['margherita', 'margheritaSlices'],
   patienceSec: 900,
   firstTicketSec: 900,
   spawnIntervalSec: 900,
@@ -189,6 +189,8 @@ describe('slicing', () => {
     let t = doTaps(cut.state, ['board-0', 'counter-0']).state;
     t = doTaps(t, ['plates', 'counter-0']).state;
     // A whole-pizza order does not accept slices.
+    // (The menu now lists both dishes, so a random opening order could be the sliced one: clear it first.)
+    t = { ...t, tickets: [] };
     t = doTaps(withTicket(t, 'margherita'), ['hatch-0']).state;
     expect(t.stats.served).toBe(0);
     // A sliced order does.

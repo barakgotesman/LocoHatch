@@ -51,7 +51,7 @@ const LEVEL: LevelDef = registerTestLevel({
   stations,
   chefSpawns: [{ x: 4, y: 3 }],
   durationSec: 600,
-  recipes: ['burger'],
+  recipes: ['burger', 'specialBurger', 'lemonade'],
   patienceSec: 600,
   firstTicketSec: 600,
   spawnIntervalSec: 600,

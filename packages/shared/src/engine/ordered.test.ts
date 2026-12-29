@@ -129,7 +129,9 @@ describe('ordered assembly', () => {
   it('does not touch levels without an ordered dish', () => {
     const level1 = LEVEL_LIST[0]!;
     expect(canAddLayer(level1, [], 'patty')).toBe(true);
-    expect(canAddLayer(level1, [{ id: 'bun', cook: 'raw', perfect: false, chopped: false }], 'bun')).toBe(true);
+    expect(canAddLayer(level1, [{ id: 'bun', cook: 'raw', perfect: false, chopped: false }], 'patty')).toBe(true);
+    // A second copy of what a dish lists once is refused on every level, not only ordered ones.
+    expect(canAddLayer(level1, [{ id: 'bun', cook: 'raw', perfect: false, chopped: false }], 'bun')).toBe(false);
   });
 });
 
