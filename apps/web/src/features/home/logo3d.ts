@@ -165,5 +165,3 @@ export function buildSparkle(r: number): THREE.BufferGeometry {
   g.translate(0, 0, -r * 0.125);
   return g;
 }
-
-export { buildGlowTexture } from '../../rendering/glow';

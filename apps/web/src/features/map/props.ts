@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cyl, decoRandom, rbox } from '../../rendering/models/build';
-import { Baker } from './bake';
+import { ModelBuilder, MOTION } from '../../rendering/models/build';
 import {
   C,
   bauhaus,
@@ -27,11 +27,11 @@ import {
   towel,
   tower,
   umbrella,
-} from './mapModels';
-import { COAST_LANDMARKS as COAST } from './landmarksCoast';
-import { LANDMARKS as CITY } from './landmarksCity';
-import { WHITE_LANDMARKS as WHITE } from './landmarksWhite';
-import type { PropModel } from './mapModels';
+} from '../../rendering/geo/landmarks/mapModels';
+import { COAST_LANDMARKS as COAST } from '../../rendering/geo/landmarks/landmarksCoast';
+import { LANDMARKS as CITY } from '../../rendering/geo/landmarks/landmarksCity';
+import { WHITE_LANDMARKS as WHITE } from '../../rendering/geo/landmarks/landmarksWhite';
+import type { PropModel } from '../../rendering/geo/landmarks/mapModels';
 import { REGION, STOPS, WATER_Y, heightAt, regionSpans } from './mapLayout';
 import type { MapSlot, MapStop } from './mapLayout';
 import { PROMENADE_WIDTH, ROAD_LIFT, ROAD_WIDTH, sandEdgeX, shoreX } from './terrain';
@@ -77,8 +77,8 @@ const VIEW_EDGE_X = 3.55;
 
 /** Placement state of one region. */
 class Region {
-  private solid = new Baker();
-  private glow = new Baker();
+  private solid = new ModelBuilder(MOTION);
+  private glow = new ModelBuilder(MOTION);
   private placed: Spot[] = [];
   private shadows: THREE.Matrix4[] = [];
   private looks: { x: number; z: number; look: number }[] = [];
@@ -340,7 +340,7 @@ class Region {
   }
 
   /** Raw access for one-off parts (piers, terraces). */
-  get raw(): Baker {
+  get raw(): ModelBuilder {
     return this.solid;
   }
 

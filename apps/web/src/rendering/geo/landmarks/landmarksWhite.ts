@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { cyl, rbox, sphere } from '../../rendering/models/build';
-import { Baker, bands } from './bake';
+import { cyl, rbox, sphere, ModelBuilder, MOTION, bands } from '../../models/build';
 
 /**
  * Models of the White City district (Dizengoff and Rothschild): a roundabout fountain for the
@@ -42,9 +41,9 @@ const P = {
  * @param fn - fills the bakers
  * @returns the model
  */
-function model(fn: (s: Baker, g: Baker) => void): WhiteModel {
-  const s = new Baker();
-  const g = new Baker();
+function model(fn: (s: ModelBuilder, g: ModelBuilder) => void): WhiteModel {
+  const s = new ModelBuilder(MOTION);
+  const g = new ModelBuilder(MOTION);
   fn(s, g);
   return { solid: s.build(), glow: g.empty ? undefined : g.build() };
 }

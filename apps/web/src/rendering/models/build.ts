@@ -27,43 +27,138 @@ const tmpEuler = new THREE.Euler();
 const tmpPos = new THREE.Vector3();
 const tmpScale = new THREE.Vector3();
 const tmpColor = new THREE.Color();
+const tmpCentroid = new THREE.Vector3();
 
-/** Collects colored primitives and merges them into one geometry. */
+/** A color, or a function picking a color per triangle from its centroid (stripes, gradients). */
+export type Paint = string | ((centroid: THREE.Vector3) => string);
+
+/** How a part moves. Sway grows with height above the prop's base; bob moves the part rigidly. */
+export interface Motion {
+  /** Sideways sway per unit of height. */
+  sway?: number;
+  /** Vertical bob amplitude. */
+  bob?: number;
+}
+
+/** Builder options. */
+export interface BuilderOptions {
+  /**
+   * Also write a per-vertex `motion` attribute (sway amplitude, bob amplitude, phase) that the
+   * map's shared prop material reads in its vertex shader. Why: hundreds of swaying trees,
+   * bobbing boats and fluttering flags then cost zero extra draw calls and zero per-frame CPU
+   * work; one time uniform animates all of them. Off for kitchen models (no extra attribute).
+   */
+  motion?: boolean;
+}
+
+/** Options for scenery builders (map and home backdrop): every part carries the motion attribute. */
+export const MOTION: BuilderOptions = { motion: true };
+
+/** Occlusion baked into placed props: how high from the foot it reaches and how dark it gets. */
+const AO_REACH = 0.45;
+const AO_STRENGTH = 0.26;
+
+/**
+ * Matrix from a placement.
+ * @param at - placement
+ * @returns a shared matrix (copy it if you keep it)
+ */
+function placementMatrix(at: Placement): THREE.Matrix4 {
+  const [px, py, pz] = at.pos ?? [0, 0, 0];
+  const [rx, ry, rz] = at.rot ?? [0, 0, 0];
+  const [sx, sy, sz] = at.scale ?? [1, 1, 1];
+  return tmpMatrix.compose(tmpPos.set(px, py, pz), tmpQuat.setFromEuler(tmpEuler.set(rx, ry, rz)), tmpScale.set(sx, sy, sz));
+}
+
+/** Collects colored (optionally moving) primitives and merges them into one geometry. */
 export class ModelBuilder {
   private parts: THREE.BufferGeometry[] = [];
+  private readonly motion: boolean;
+
+  /**
+   * @param options - see {@link BuilderOptions}
+   */
+  constructor(options: BuilderOptions = {}) {
+    this.motion = options.motion === true;
+  }
 
   /**
    * Add a primitive. The geometry is consumed (transformed in place), so pass a fresh one.
    * @param geometry - primitive in its local space
-   * @param color - CSS color, baked into the vertex colors
+   * @param paint - CSS color, or a per-triangle color function (evaluated after placement)
    * @param at - placement inside the model
+   * @param motion - sway/bob of this part (only kept when the builder was made with `motion`)
    * @returns this builder, for chaining
    */
-  add(geometry: THREE.BufferGeometry, color: string, at: Placement = {}): this {
+  add(geometry: THREE.BufferGeometry, paint: Paint, at: Placement = {}, motion: Motion = {}): this {
     // mergeGeometries needs every part to share the same attribute set and indexing.
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     if (g !== geometry) geometry.dispose();
     for (const name of Object.keys(g.attributes)) {
       if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
     }
+    // Every part carries uvs so parts merge; only textured materials (halos, signs) read them.
     if (!g.attributes.uv) {
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 2), 2));
     }
-    tmpColor.set(color);
-    // Vertex colors are linear; THREE.Color.set already converts sRGB input to linear.
-    const count = g.attributes.position!.count;
+    g.applyMatrix4(placementMatrix(at));
+    const pos = g.attributes.position!;
+    const count = pos.count;
     const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      colors[i * 3] = tmpColor.r;
-      colors[i * 3 + 1] = tmpColor.g;
-      colors[i * 3 + 2] = tmpColor.b;
+    const motionArr = this.motion ? new Float32Array(count * 3) : null;
+    // Vertex colors are linear; THREE.Color.set already converts sRGB input to linear.
+    for (let t = 0; t < count; t += 3) {
+      // Only a function is a per-triangle painter. Anything else goes straight to Color.set, which
+      // ignores a missing value and keeps the previous colour (some scenery indexes a palette with a
+      // negative modulo; that has always drawn with the previous part's colour, so it stays safe).
+      if (typeof paint !== 'function') tmpColor.set(paint);
+      else {
+        tmpCentroid.set(0, 0, 0);
+        for (let k = 0; k < 3; k++) tmpCentroid.x += pos.getX(t + k) / 3;
+        for (let k = 0; k < 3; k++) tmpCentroid.y += pos.getY(t + k) / 3;
+        for (let k = 0; k < 3; k++) tmpCentroid.z += pos.getZ(t + k) / 3;
+        tmpColor.set(paint(tmpCentroid));
+      }
+      for (let k = 0; k < 3 && t + k < count; k++) {
+        const i = t + k;
+        colors[i * 3] = tmpColor.r;
+        colors[i * 3 + 1] = tmpColor.g;
+        colors[i * 3 + 2] = tmpColor.b;
+        if (motionArr) {
+          // Sway is proportional to height, so trunks stay planted and crowns move.
+          motionArr[i * 3] = (motion.sway ?? 0) * Math.max(0, pos.getY(i));
+          motionArr[i * 3 + 1] = motion.bob ?? 0;
+        }
+      }
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const [px, py, pz] = at.pos ?? [0, 0, 0];
-    const [rx, ry, rz] = at.rot ?? [0, 0, 0];
-    const [sx, sy, sz] = at.scale ?? [1, 1, 1];
-    tmpMatrix.compose(tmpPos.set(px, py, pz), tmpQuat.setFromEuler(tmpEuler.set(rx, ry, rz)), tmpScale.set(sx, sy, sz));
-    g.applyMatrix4(tmpMatrix);
+    if (motionArr) g.setAttribute('motion', new THREE.BufferAttribute(motionArr, 3));
+    this.parts.push(g);
+    return this;
+  }
+
+  /**
+   * Add a copy of a model baked by another motion builder, placed by a matrix, with its feet
+   * darkened and its motion phase set so neighbouring copies do not move in lockstep.
+   * @param model - baked geometry with color and motion attributes
+   * @param matrix - world placement
+   * @param phase - motion phase for this copy
+   * @returns this builder
+   */
+  place(model: THREE.BufferGeometry, matrix: THREE.Matrix4, phase = 0): this {
+    const g = model.clone();
+    // Darken towards the foot while y is still the prop's own height; a little violet stays.
+    const local = g.attributes.position!;
+    const color = g.attributes.color!;
+    for (let i = 0; i < local.count; i++) {
+      const k = Math.min(1, Math.max(0, 1 - local.getY(i) / AO_REACH)) * AO_STRENGTH;
+      color.setXYZ(i, color.getX(i) * (1 - k), color.getY(i) * (1 - k), color.getZ(i) * (1 - k * 0.6));
+    }
+    g.applyMatrix4(matrix);
+    const m = g.attributes.motion!;
+    // Amplitudes scale with the copy, so a big tree sways a little more than a small one.
+    const s = new THREE.Vector3().setFromMatrixScale(matrix).y;
+    for (let i = 0; i < m.count; i++) m.setXYZ(i, m.getX(i) * s, m.getY(i) * s, phase);
     this.parts.push(g);
     return this;
   }
@@ -77,11 +172,7 @@ export class ModelBuilder {
    */
   addBaked(geometry: THREE.BufferGeometry, at: Placement = {}): this {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
-    const [px, py, pz] = at.pos ?? [0, 0, 0];
-    const [rx, ry, rz] = at.rot ?? [0, 0, 0];
-    const [sx, sy, sz] = at.scale ?? [1, 1, 1];
-    tmpMatrix.compose(tmpPos.set(px, py, pz), tmpQuat.setFromEuler(tmpEuler.set(rx, ry, rz)), tmpScale.set(sx, sy, sz));
-    g.applyMatrix4(tmpMatrix);
+    g.applyMatrix4(placementMatrix(at));
     this.parts.push(g);
     return this;
   }
@@ -283,4 +374,40 @@ export function wobble(g: THREE.BufferGeometry, amount: number, freq: number, se
   pos.needsUpdate = true;
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * Two-color stripes around the y axis, for awnings, umbrellas and tents.
+ * @param a - first color
+ * @param b - second color
+ * @param count - number of stripes around
+ * @param cx - stripe centre x in the part's final space
+ * @param cz - stripe centre z
+ * @returns a paint function
+ */
+export function stripes(a: string, b: string, count: number, cx = 0, cz = 0): Paint {
+  return (c) => {
+    const ang = Math.atan2(c.z - cz, c.x - cx) + Math.PI;
+    return Math.floor((ang / (Math.PI * 2)) * count) % 2 === 0 ? a : b;
+  };
+}
+
+/**
+ * Straight stripes along one axis (awnings seen from the front).
+ * @param a - first color
+ * @param b - second color
+ * @param width - stripe width in world units
+ * @param axis - axis the stripes alternate along
+ * @returns a paint function
+ */
+export function bands(a: string, b: string, width: number, axis: 'x' | 'y' | 'z' = 'x'): Paint {
+  return (c) => (Math.floor(c[axis] / width + 1000) % 2 === 0 ? a : b);
+}
+
+/** A ModelBuilder that always writes the motion attribute (scenery that sways or bobs). */
+export class MotionModelBuilder extends ModelBuilder {
+  /** Creates a builder with the motion attribute on. */
+  constructor() {
+    super(MOTION);
+  }
 }

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { buildGlowTexture } from '../../rendering/glow';
-import { Baker } from '../map/bake';
+import { MotionModelBuilder as Baker } from '../../rendering/models/build';
 import { EYE_Y, GROUND_Y, WATER_DROP, depthK } from './backdropGeo';
 
 /** Sun rays: how many wedges, how wide each is (0..1 of its slot), and the sprite's size as a multiple of the sun radius. */

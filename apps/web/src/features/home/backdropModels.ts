@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cyl, rbox, sphere } from '../../rendering/models/build';
-import { Baker, bands } from '../map/bake';
-import type { Paint } from '../map/bake';
+import { ModelBuilder, MOTION, bands } from '../../rendering/models/build';
+import type { Paint } from '../../rendering/models/build';
 
 /**
  * Models made only for the title backdrop: the Azrieli trio, glass towers and cranes, beachfront
@@ -55,9 +55,9 @@ export const TLV = {
  * @param fn - fills the bakers
  * @returns the model
  */
-function model(fn: (s: Baker, g: Baker) => void): BackdropModel {
-  const s = new Baker();
-  const g = new Baker();
+function model(fn: (s: ModelBuilder, g: ModelBuilder) => void): BackdropModel {
+  const s = new ModelBuilder(MOTION);
+  const g = new ModelBuilder(MOTION);
   fn(s, g);
   return { solid: s.build(), glow: g.empty ? undefined : g.build() };
 }
@@ -105,7 +105,7 @@ interface LitGrid {
  * @param g - glow baker
  * @param grid - the facade layout
  */
-function litWindows(g: Baker, grid: LitGrid): void {
+function litWindows(g: ModelBuilder, grid: LitGrid): void {
   for (let i = 0; i < grid.rows; i++) {
     const floorOn = pick(i, 0, grid.salt) < grid.share;
     for (let j = 0; j < grid.cols; j++) {
@@ -128,7 +128,7 @@ function litWindows(g: Baker, grid: LitGrid): void {
  * @param roundLeft - round the left end
  * @param roundRight - round the right end
  */
-function pillSlab(b: Baker, w: number, h: number, d: number, color: Paint, y: number, roundLeft: boolean, roundRight: boolean): void {
+function pillSlab(b: ModelBuilder, w: number, h: number, d: number, color: Paint, y: number, roundLeft: boolean, roundRight: boolean): void {
   const lead = (roundLeft ? d / 2 : 0) + (roundRight ? d / 2 : 0);
   const cx = ((roundLeft ? d / 2 : 0) - (roundRight ? d / 2 : 0)) / 2;
   b.add(new THREE.BoxGeometry(w - lead, h, d), color, { pos: [cx, y + h / 2, 0] });

@@ -8,7 +8,7 @@ import { cyl, rbox, ring, sphere } from '../../rendering/models/build';
 import { FoodTruck } from '../../rendering/models/foodTruck';
 import type { TruckDrive } from '../../rendering/models/foodTruck';
 import { usePrefersReducedMotion } from '../../rendering/motion';
-import { Baker, bands } from './bake';
+import { ModelBuilder, MOTION, bands } from '../../rendering/models/build';
 import { DRAG_TAP_PX } from './mapCamera';
 import type { Focus } from './mapCamera';
 import { SLOT_COUNT, STOPS, padT } from './mapLayout';
@@ -74,7 +74,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
  */
 function buildTokenBody(): THREE.BufferGeometry {
   const R = PAD_RADIUS;
-  return new Baker()
+  return new ModelBuilder(MOTION)
     .add(cyl(R + 0.1, R + 0.13, 0.1, 30), '#6E6E78', { pos: [0, 0.05, 0] })
     .add(cyl(R, R + 0.05, PAD_HEIGHT - 0.1, 30), '#E8E8E8', { pos: [0, 0.1 + (PAD_HEIGHT - 0.1) / 2, 0] })
     .add(ring(R - 0.02, 0.06, 30), '#FFFFFF', { pos: [0, PAD_HEIGHT - 0.01, 0] })
@@ -119,7 +119,7 @@ function buildStar(inner = 0.46): THREE.BufferGeometry {
  * @returns lock geometry, base at y = 0
  */
 function buildLock(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(new THREE.TorusGeometry(0.15, 0.045, 8, 16, Math.PI), '#C9CFEA', { pos: [0, 0.4, 0] });
   b.add(cyl(0.045, 0.045, 0.14, 8), '#C9CFEA', { pos: [-0.15, 0.34, 0] });
   b.add(cyl(0.045, 0.045, 0.14, 8), '#C9CFEA', { pos: [0.15, 0.34, 0] });
@@ -135,7 +135,7 @@ function buildLock(): THREE.BufferGeometry {
  * @returns flag geometry (with sway motion), base at y = 0
  */
 function buildFlag(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(cyl(0.03, 0.04, 1.3, 6), '#FFFFFF', { pos: [0, 0.65, 0] });
   b.add(sphere(0.07, 8, 6), '#FFC629', { pos: [0, 1.33, 0] });
   b.add(rbox(0.5, 0.3, 0.03, 0.01), bands('#FF3D5A', '#FFFFFF', 0.12, 'x'), { pos: [0.27, 1.12, 0] }, { sway: 0.16 });
@@ -643,7 +643,7 @@ export function Birds({ focus }: { focus: React.RefObject<Focus> }) {
   const reduced = usePrefersReducedMotion();
   const ref = useRef<THREE.Mesh>(null);
   const geometry = useMemo(() => {
-    const b = new Baker();
+    const b = new ModelBuilder(MOTION);
     const spots: [number, number, number][] = [[0, 0, 0], [-0.55, 0.05, 0.35], [0.5, -0.04, 0.45], [-1.0, 0.1, 0.9], [0.95, 0, 0.95]];
     for (const [x, y, z] of spots) {
       b.add(sphere(0.07, 6, 4), '#FFFFFF', { pos: [x, y, z], scale: [1, 0.8, 1.6] });

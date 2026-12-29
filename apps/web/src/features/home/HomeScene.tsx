@@ -19,7 +19,8 @@ import { EYE_Y } from './backdropGeo';
 import { HomeBackdrop } from './HomeBackdrop';
 import { Gliders, Helicopters, LampGlows, Motes, Motorboat } from './HomeEffects';
 import { StreetLife } from './StreetLife';
-import { buildGlowTexture, buildLogoLine, buildSparkle } from './logo3d';
+import { buildGlowTexture } from '../../rendering/glow';
+import { buildLogoLine, buildSparkle } from './logo3d';
 
 /**
  * The 3D title screen: the Loco Hatch logo as bevelled letters up in the sky, the food truck

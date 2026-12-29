@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Baker } from '../map/bake';
+import { ModelBuilder, MOTION } from '../../rendering/models/build';
 import type { BackdropModel } from './backdropModels';
 
 /**
@@ -42,7 +42,7 @@ function lookOf(i: number): Look {
  * @param x - head centre x
  * @param y - head centre y
  */
-function head(b: Baker, look: Look, x: number, y: number): void {
+function head(b: ModelBuilder, look: Look, x: number, y: number): void {
   b.add(new THREE.SphereGeometry(0.055, 6, 5), look.skin, { pos: [x, y, 0] });
   b.add(new THREE.SphereGeometry(0.06, 6, 4), look.hair, { pos: [x - 0.004, y + 0.022, 0], scale: [1, 0.6, 1] });
 }
@@ -55,7 +55,7 @@ function head(b: Baker, look: Look, x: number, y: number): void {
  * @param x - offset along the model's x
  * @param y - base height
  */
-function standing(b: Baker, look: Look, x = 0, y = 0): void {
+function standing(b: ModelBuilder, look: Look, x = 0, y = 0): void {
   b.add(new THREE.BoxGeometry(0.055, 0.22, 0.06), look.pants, { pos: [x + 0.022, y + 0.11, 0.03], rot: [0, 0, 0.12] });
   b.add(new THREE.BoxGeometry(0.055, 0.22, 0.06), look.pants, { pos: [x - 0.022, y + 0.11, -0.03], rot: [0, 0, -0.12] });
   b.add(new THREE.BoxGeometry(0.12, 0.21, 0.08), look.shirt, { pos: [x, y + 0.32, 0] });
@@ -70,7 +70,7 @@ function standing(b: Baker, look: Look, x = 0, y = 0): void {
  * @returns geometry
  */
 export function walkerGeo(i: number): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   standing(b, lookOf(i));
   return b.build();
 }
@@ -82,7 +82,7 @@ export function walkerGeo(i: number): THREE.BufferGeometry {
  */
 export function sitter(i: number): BackdropModel {
   const look = lookOf(i);
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const towel = [look.shirt, '#F6F1E6', '#F2C230', '#1FA3A0'][i % 4]!;
   b.add(new THREE.BoxGeometry(0.46, 0.012, 0.3), towel, { pos: [0.02, 0.006, 0] });
   b.add(new THREE.BoxGeometry(0.2, 0.05, 0.055), look.pants, { pos: [0.14, 0.04, 0.03] });
@@ -135,7 +135,7 @@ export const SCOOTER_WHEEL = 0.06;
  * @returns geometry with a baked colour
  */
 export function wheelGeo(r: number): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(new THREE.TorusGeometry(r, r * 0.12, 4, 12), '#2A2F4A', {});
   b.add(new THREE.BoxGeometry(r * 1.9, r * 0.06, r * 0.06), '#9AA3B2', {});
   b.add(new THREE.BoxGeometry(r * 0.06, r * 1.9, r * 0.06), '#9AA3B2', {});
@@ -150,7 +150,7 @@ export function wheelGeo(r: number): THREE.BufferGeometry {
  */
 export function cyclistGeo(i: number): THREE.BufferGeometry {
   const look = lookOf(i);
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const frame = ['#E0483B', '#1FA3A0', '#F2C230'][i % 3]!;
   b.add(new THREE.BoxGeometry(0.4, 0.02, 0.02), frame, { pos: [0, 0.2, 0], rot: [0, 0, 0.12] });
   b.add(new THREE.BoxGeometry(0.02, 0.22, 0.02), frame, { pos: [-0.1, 0.2, 0], rot: [0, 0, 0.1] });
@@ -175,7 +175,7 @@ export function cyclistGeo(i: number): THREE.BufferGeometry {
  */
 export function scooterGeo(i: number): THREE.BufferGeometry {
   const look = lookOf(i);
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(new THREE.BoxGeometry(0.36, 0.025, 0.09), '#2A2F4A', { pos: [0, 0.07, 0] });
   b.add(new THREE.BoxGeometry(0.025, 0.5, 0.025), '#9AA3B2', { pos: [0.19, 0.31, 0], rot: [0, 0, -0.12] });
   b.add(new THREE.BoxGeometry(0.025, 0.025, 0.14), '#2A2F4A', { pos: [0.22, 0.56, 0] });

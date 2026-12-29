@@ -13,7 +13,7 @@ import { CameraRig, DRAG_TAP_PX, FOV } from './mapCamera';
 import type { Focus } from './mapCamera';
 import { GROUND_MARGIN, SLOT_COUNT, WATER_Y, buildRoad, buildSlots, heightAt, padT } from './mapLayout';
 import type { MapSlot } from './mapLayout';
-import { GROUND, glowMat, groundMat, mapTime, propMat, roadMat, waterMat, waterTexture } from './mapMaterials';
+import { GROUND, mapGlowMat, groundMat, mapTime, propMat, roadMat, waterMat, waterTexture } from './mapMaterials';
 import { SUN_OFFSET, shadowMesh } from './mapShadows';
 import { MAX_TAP_DISTANCE, SAMPLES_PER_PAD, nearestRoadPosition, padOf, reachableCount, resolveTap } from './roadPath';
 import type { MapTarget, Point2 } from './roadPath';
@@ -108,7 +108,7 @@ function World({ slots, curve, liveAt }: { slots: readonly MapSlot[]; curve: THR
       {built.regions.map((r, i) => (
         <group key={i}>
           <mesh geometry={r.solid} material={propMat} raycast={() => null} />
-          <mesh geometry={r.glow} material={glowMat} raycast={() => null} />
+          <mesh geometry={r.glow} material={mapGlowMat} raycast={() => null} />
         </group>
       ))}
       <PeopleLayer slots={slots} curve={curve} seaTaken={seaTaken} liveAt={liveAt} />

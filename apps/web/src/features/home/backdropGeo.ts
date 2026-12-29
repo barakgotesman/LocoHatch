@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { cyl, decoRandom } from '../../rendering/models/build';
-import { Baker } from '../map/bake';
-import { lifeguardTowerMonster, lifeguardTowerPod, lifeguardTowerPortrait, lifeguardTowerStairs, lighthouse, matkotPlayers, portWallGate, bikeCluster, coffeeKiosk } from '../map/landmarksCoast';
-import { C, bench, clockTower, fishingBoat, palm, sailboat, stoneHouse, umbrella } from '../map/mapModels';
+import { ModelBuilder, MOTION } from '../../rendering/models/build';
+import { lifeguardTowerMonster, lifeguardTowerPod, lifeguardTowerPortrait, lifeguardTowerStairs, lighthouse, matkotPlayers, portWallGate, bikeCluster, coffeeKiosk } from '../../rendering/geo/landmarks/landmarksCoast';
+import { C, bench, clockTower, fishingBoat, palm, sailboat, stoneHouse, umbrella } from '../../rendering/geo/landmarks/mapModels';
 import { sitter, sitterPair } from './peopleModels';
 import { TLV, azrieliTower, chairRow, crane, glassSlab, hotelSlab, promLamp, shadeHut, stoneBlobs, tram, whiteCityBlock } from './backdropModels';
 import type { BackdropModel } from './backdropModels';
@@ -33,7 +33,7 @@ export const EYE_Y = 1.3;
 const REF_DIST = 21;
 /** How far below the promenade the sea surface lies. */
 export const WATER_DROP = 0.3;
-/** Sunset palette from the study. */
+/** Sunset palette from the study. navy, stone, stoneDark and bikeLane differ on purpose from the map's `C` (rendering/geo/landmarks/mapModels.ts): the home backdrop is graded for sunset, so it keeps its own values. */
 const PAL = {
   skyTop: '#3F4E8C',
   skyUpper: '#6C5A9A',
@@ -167,7 +167,7 @@ interface Put {
  * @param p - the placement
  * @param phase - motion phase (unused by the backdrop's static material, kept for the baker)
  */
-function put(solid: Baker, glow: Baker, p: Put, phase: number): void {
+function put(solid: ModelBuilder, glow: ModelBuilder, p: Put, phase: number): void {
   const k = depthK(p.z);
   const m = new THREE.Matrix4().compose(
     new THREE.Vector3(p.x * k, p.y ?? GROUND_Y, p.z),
@@ -189,7 +189,7 @@ function put(solid: Baker, glow: Baker, p: Put, phase: number): void {
  * @param y0 - bottom
  * @param y1 - top
  */
-function slab(b: Baker, color: string, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number): void {
+function slab(b: ModelBuilder, color: string, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number): void {
   b.add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, { pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2] });
 }
 
@@ -198,7 +198,7 @@ function slab(b: Baker, color: string, x0: number, x1: number, z0: number, z1: n
  * behind it sloping into the sea, and the sand in front.
  * @param b - solid baker
  */
-function bakeNearLand(b: Baker): void {
+function bakeNearLand(b: ModelBuilder): void {
   const wide = 400;
   // The promenade top sits a hair under the truck's wheels' contact line so they never fight with it,
   // and every overlay is raised by TILE_LIFT, well above depth-buffer noise on phones with 16-bit depth.
@@ -225,7 +225,7 @@ function bakeNearLand(b: Baker): void {
  * @param x1 - right edge in apparent x
  * @param color - top colour
  */
-function bakeShore(b: Baker, zFront: number, depth: number, drop: number, x0: number, x1: number, color: string): void {
+function bakeShore(b: ModelBuilder, zFront: number, depth: number, drop: number, x0: number, x1: number, color: string): void {
   const k = depthK(zFront);
   slab(b, color, x0 * k, x1 * k, zFront - depth, zFront, GROUND_Y - 6, shoreY(zFront, drop));
 }
@@ -236,7 +236,7 @@ function bakeShore(b: Baker, zFront: number, depth: number, drop: number, x0: nu
  * @param z - depth
  * @param drop - apparent drop
  */
-function bakeHill(b: Baker, z: number, drop: number): void {
+function bakeHill(b: ModelBuilder, z: number, drop: number): void {
   const k = depthK(z);
   const y0 = shoreY(z, drop);
   const rise: readonly [number, number, number][] = [
@@ -253,7 +253,7 @@ function bakeHill(b: Baker, z: number, drop: number): void {
  * @param solid - solid baker
  * @param glow - glow baker
  */
-function bakeProps(solid: Baker, glow: Baker): void {
+function bakeProps(solid: ModelBuilder, glow: ModelBuilder): void {
   const rnd = decoRandom(7);
   let n = 0;
   const add = (p: Put): void => put(solid, glow, p, n++ * 0.7);
@@ -465,7 +465,7 @@ function bakeSky(): { geo: THREE.BufferGeometry; at: THREE.Vector3; radius: numb
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const radius = SUN_RADIUS * k;
   const at = new THREE.Vector3(SUN_X * k, EYE_Y + SUN_RISE * k, SKY_Z + SKY_LAYER_GAP);
   b.add(new THREE.CircleGeometry(radius, 40), PAL.sunCore, { pos: [at.x, at.y, at.z] });
@@ -505,7 +505,7 @@ function mergeSky(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.Buffe
  * @returns merged geometry centred on x = 0, at the sky's depth
  */
 function bakeClouds(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const k = depthK(SKY_Z + 20);
   const spots: [number, number, number][] = [
     [-4.2, 1.5, 1.0],
@@ -636,8 +636,8 @@ export function buildSeaTexture(): THREE.CanvasTexture {
  * @returns the geometries and the sun's placement
  */
 export function buildBackdrop(): BackdropGeos {
-  const solid = new Baker();
-  const glow = new Baker();
+  const solid = new ModelBuilder(MOTION);
+  const glow = new ModelBuilder(MOTION);
   bakeNearLand(solid);
   bakeProps(solid, glow);
   const solidGeo = solid.build();

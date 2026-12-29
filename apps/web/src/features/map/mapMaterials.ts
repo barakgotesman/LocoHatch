@@ -45,8 +45,8 @@ export const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roug
 /** Glossy toy plastic: level tokens, cars, the truck. */
 export const glossMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05 });
 
-/** Glowing bulbs, lanterns and windows: unlit so they read as light sources. */
-export const glowMat = withMotion(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 'map-glow');
+/** Glowing bulbs, lanterns and windows: unlit so they read as light sources. Not the kitchen's `glowMat` (rendering/materials.ts): this one uses vertex colors and the map sway shader. */
+export const mapGlowMat = withMotion(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 'map-glow');
 
 /**
  * Canvas texture helper.

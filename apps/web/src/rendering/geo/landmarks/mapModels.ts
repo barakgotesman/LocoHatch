@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { cyl, decoRandom, dome, rbox, sphere } from '../../rendering/models/build';
-import { Baker, bands, stripes } from './bake';
-import type { Motion, Paint } from './bake';
+import { cyl, decoRandom, dome, rbox, sphere, ModelBuilder, MOTION, bands, stripes } from '../../models/build';
+import type { Motion, Paint } from '../../models/build';
 
 /**
  * The map's prop models: Tel Aviv's coast, White City, open-air market and old port town, all
@@ -16,7 +15,7 @@ export interface PropModel {
   glow?: THREE.BufferGeometry;
 }
 
-/** Shared palette, from warm Mediterranean light. */
+/** Shared palette, from warm Mediterranean light. navy, stone, stoneDark and bikeLane differ on purpose from the home backdrop's `PAL` (the map is lit as daylight; the backdrop is graded for sunset). */
 export const C = {
   stucco: '#F6F1E6',
   stuccoCream: '#EFE0C2',
@@ -52,9 +51,9 @@ export const C = {
  * @param fn - fills the bakers
  * @returns the prop model
  */
-function model(fn: (s: Baker, g: Baker) => void): PropModel {
-  const s = new Baker();
-  const g = new Baker();
+function model(fn: (s: ModelBuilder, g: ModelBuilder) => void): PropModel {
+  const s = new ModelBuilder(MOTION);
+  const g = new ModelBuilder(MOTION);
   fn(s, g);
   return { solid: s.build(), glow: g.empty ? undefined : g.build() };
 }
@@ -68,7 +67,7 @@ function model(fn: (s: Baker, g: Baker) => void): PropModel {
  * @param color - paint
  * @param y - base height
  */
-function pill(b: Baker, w: number, h: number, d: number, color: Paint, y: number): void {
+function pill(b: ModelBuilder, w: number, h: number, d: number, color: Paint, y: number): void {
   b.add(new THREE.BoxGeometry(w - d, h, d), color, { pos: [0, y + h / 2, 0] });
   for (const sd of [-1, 1]) {
     // Half cylinders only: the flat half would be hidden inside the box.
@@ -418,7 +417,7 @@ export function fishingBoat(hull: string): PropModel {
  * @param y - base
  * @param z - centre z
  */
-function heap(b: Baker, color: string, x: number, y: number, z: number): void {
+function heap(b: ModelBuilder, color: string, x: number, y: number, z: number): void {
   for (const [dx, dz] of [[-0.045, -0.045], [0.045, -0.045], [-0.045, 0.045], [0.045, 0.045]] as const) b.add(sphere(0.047, 5, 4), color, { pos: [x + dx, y + 0.04, z + dz] });
   b.add(sphere(0.047, 5, 4), color, { pos: [x, y + 0.1, z] });
 }
@@ -495,7 +494,7 @@ export function cafeTable(): PropModel {
  * @param w - width
  * @param h - height to the spring of the arch
  */
-function arch(b: Baker, x: number, y: number, z: number, w: number, h: number): void {
+function arch(b: ModelBuilder, x: number, y: number, z: number, w: number, h: number): void {
   b.add(new THREE.PlaneGeometry(w, h), C.window, { pos: [x, y + h / 2, z] });
   b.add(new THREE.CircleGeometry(w / 2, 8, 0, Math.PI), C.window, { pos: [x, y + h, z] });
 }

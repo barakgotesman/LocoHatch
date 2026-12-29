@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { cyl, dome, rbox, ring, sphere } from '../../rendering/models/build';
-import { Baker } from './bake';
+import { ModelBuilder, MOTION } from '../../rendering/models/build';
 
 /**
  * Little people, boards, boats, bikes and dogs for the living map, baked like the other props:
@@ -30,7 +30,7 @@ export const WALKER = { legLength: 0.14, height: 0.4 } as const;
  * @returns geometry with the tinted torso (and umbrella canopy)
  */
 export function walkerGeometry(accessory: 'none' | 'bag' | 'umbrella'): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const hip = WALKER.legLength;
   b.add(rbox(0.12, 0.17, 0.075, 0.03), TINT, { pos: [0, hip + 0.085, 0] });
   b.add(sphere(0.052, 8, 6), SKIN, { pos: [0, hip + 0.22, 0] });
@@ -52,7 +52,7 @@ export function walkerGeometry(accessory: 'none' | 'bag' | 'umbrella'): THREE.Bu
  * @returns geometry; tinted so each walker can have its own trousers
  */
 export function legGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(cyl(0.026, 0.022, WALKER.legLength, 6), TINT, { pos: [0, -WALKER.legLength / 2, 0] });
   b.add(rbox(0.045, 0.025, 0.07, 0.01), DARK, { pos: [0, -WALKER.legLength + 0.006, 0.012] });
   return b.build();
@@ -63,7 +63,7 @@ export function legGeometry(): THREE.BufferGeometry {
  * @returns geometry
  */
 export function dogGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(rbox(0.07, 0.065, 0.17, 0.025), TINT, { pos: [0, 0.095, 0] });
   b.add(sphere(0.04, 8, 6), TINT, { pos: [0, 0.14, 0.11] });
   b.add(rbox(0.03, 0.025, 0.04, 0.01), DARK, { pos: [0, 0.13, 0.15] });
@@ -77,7 +77,7 @@ export function dogGeometry(): THREE.BufferGeometry {
  * @returns geometry; the bike frame and rider's top are tinted
  */
 export function cyclistGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   for (const z of [-0.14, 0.14]) b.add(ring(0.095, 0.012, 14), DARK, { pos: [0, 0.105, z], rot: [0, Math.PI / 2, 0] });
   b.add(cyl(0.01, 0.01, 0.3, 4), TINT, { pos: [0, 0.14, 0], rot: [Math.PI / 2, 0, 0] });
   b.add(cyl(0.01, 0.01, 0.12, 4), TINT, { pos: [0, 0.2, 0.1], rot: [0.5, 0, 0] });
@@ -95,7 +95,7 @@ export function cyclistGeometry(): THREE.BufferGeometry {
  * @returns geometry; the deck and the rider's top are tinted
  */
 export function scooterGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(rbox(0.07, 0.02, 0.28, 0.008), TINT, { pos: [0, 0.055, 0] });
   for (const z of [-0.13, 0.14]) b.add(cyl(0.032, 0.032, 0.02, 8), DARK, { pos: [0, 0.035, z], rot: [0, 0, Math.PI / 2] });
   b.add(cyl(0.008, 0.008, 0.3, 4), DARK, { pos: [0, 0.2, 0.15], rot: [-0.15, 0, 0] });
@@ -111,7 +111,7 @@ export function scooterGeometry(): THREE.BufferGeometry {
  * @returns geometry; the cap and shoulders are tinted
  */
 export function swimmerGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(sphere(0.052, 8, 6), SKIN, { pos: [0, 0.03, 0.05] });
   b.add(dome(0.056, 8), TINT, { pos: [0, 0.042, 0.046], scale: [1, 0.85, 1] });
   b.add(sphere(0.085, 8, 6), TINT, { pos: [0, -0.02, -0.04], scale: [1.15, 0.55, 1.3] });
@@ -123,7 +123,7 @@ export function swimmerGeometry(): THREE.BufferGeometry {
  * @returns geometry
  */
 export function armGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(cyl(0.019, 0.016, 0.17, 5), SKIN, { pos: [0, 0, 0.085], rot: [Math.PI / 2, 0, 0] });
   b.add(sphere(0.022, 6, 4), SKIN, { pos: [0, 0, 0.175] });
   return b.build();
@@ -134,7 +134,7 @@ export function armGeometry(): THREE.BufferGeometry {
  * @returns geometry; the ring is tinted
  */
 export function floaterGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const r = new THREE.TorusGeometry(0.115, 0.036, 6, 14);
   r.rotateX(Math.PI / 2);
   b.add(r, TINT, { pos: [0, 0.005, 0] });
@@ -150,7 +150,7 @@ export function floaterGeometry(): THREE.BufferGeometry {
  * @returns geometry (long axis z); the board is tinted
  */
 export function boardGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(rbox(0.15, 0.03, 0.62, 0.015), TINT, { pos: [0, 0.012, 0] });
   for (const side of [-1, 1]) b.add(cyl(0.02, 0.017, 0.16, 5), DARK, { pos: [side * 0.035, 0.1, 0] });
   b.add(rbox(0.1, 0.15, 0.06, 0.025), '#F2B632', { pos: [0, 0.24, 0] });
@@ -165,7 +165,7 @@ export function boardGeometry(): THREE.BufferGeometry {
  * @returns geometry (long axis z); the hull is tinted
  */
 export function kayakGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   const hull = cyl(0.07, 0.05, 0.62, 8);
   hull.rotateX(Math.PI / 2);
   b.add(hull, TINT, { pos: [0, 0.03, 0], scale: [1, 0.6, 1] });
@@ -182,7 +182,7 @@ export function kayakGeometry(): THREE.BufferGeometry {
  * @returns geometry (long axis z); the hull is tinted
  */
 export function rowboatGeometry(): THREE.BufferGeometry {
-  const b = new Baker();
+  const b = new ModelBuilder(MOTION);
   b.add(rbox(0.22, 0.08, 0.5, 0.04), TINT, { pos: [0, 0.03, 0] });
   b.add(rbox(0.19, 0.02, 0.44, 0.008), WOOD, { pos: [0, 0.075, 0] });
   b.add(rbox(0.2, 0.03, 0.05, 0.01), WOOD, { pos: [0, 0.1, 0.04] });

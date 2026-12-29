@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { cyl, dome, rbox, sphere } from '../../rendering/models/build';
-import { Baker, bands, stripes } from './bake';
-import type { Motion, Paint } from './bake';
+import { cyl, dome, rbox, sphere, ModelBuilder, MOTION, bands, stripes } from '../../models/build';
+import type { Motion, Paint } from '../../models/build';
+import { box } from '../primitives';
+import type { V3 } from '../primitives';
 
 /**
  * One-off Tel Aviv beach and harbour landmarks for the level map. Same conventions as the map's
@@ -48,15 +49,12 @@ const P = {
  * @param fn - fills the bakers
  * @returns the model
  */
-function model(fn: (s: Baker, g: Baker) => void): CoastModel {
-  const s = new Baker();
-  const g = new Baker();
+function model(fn: (s: ModelBuilder, g: ModelBuilder) => void): CoastModel {
+  const s = new ModelBuilder(MOTION);
+  const g = new ModelBuilder(MOTION);
   fn(s, g);
   return { solid: s.build(), glow: g.empty ? undefined : g.build() };
 }
-
-/** A point in model space. */
-type V3 = [number, number, number];
 
 /**
  * A thin round bar between two points (rails, braces, frames).
@@ -67,7 +65,7 @@ type V3 = [number, number, number];
  * @param color - paint
  * @param motion - sway/bob
  */
-function bar(b: Baker, from: V3, to: V3, r: number, color: Paint, motion: Motion = {}): void {
+function bar(b: ModelBuilder, from: V3, to: V3, r: number, color: Paint, motion: Motion = {}): void {
   const a = new THREE.Vector3(...from);
   const d = new THREE.Vector3(...to).sub(a);
   const len = d.length();
@@ -75,19 +73,6 @@ function bar(b: Baker, from: V3, to: V3, r: number, color: Paint, motion: Motion
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
   const mid = a.addScaledVector(d, len / 2);
   b.add(g, color, { pos: [mid.x, mid.y, mid.z] }, motion);
-}
-
-/**
- * A plain box (12 triangles).
- * @param b - baker
- * @param size - w, h, d
- * @param pos - centre
- * @param color - paint
- * @param rot - euler rotation
- * @param motion - sway/bob
- */
-function box(b: Baker, size: V3, pos: V3, color: Paint, rot: V3 = [0, 0, 0], motion: Motion = {}): void {
-  b.add(new THREE.BoxGeometry(...size), color, { pos, rot }, motion);
 }
 
 /**
@@ -99,7 +84,7 @@ function box(b: Baker, size: V3, pos: V3, color: Paint, rot: V3 = [0, 0, 0], mot
  * @param color - paint
  * @param motion - sway/bob
  */
-function tri(b: Baker, p: V3, q: V3, r: V3, color: Paint, motion: Motion = {}): void {
+function tri(b: ModelBuilder, p: V3, q: V3, r: V3, color: Paint, motion: Motion = {}): void {
   for (const pts of [[p, q, r], [p, r, q]]) {
     const g = new THREE.BufferGeometry().setFromPoints(pts.map((v) => new THREE.Vector3(...v)));
     g.computeVertexNormals();
@@ -117,7 +102,7 @@ function tri(b: Baker, p: V3, q: V3, r: V3, color: Paint, motion: Motion = {}): 
  * @param armUp - which arm is raised (-1 left, 1 right, 0 none)
  * @param motion - sway/bob
  */
-function person(b: Baker, x: number, y: number, z: number, shirt: string, armUp = 0, motion: Motion = {}): void {
+function person(b: ModelBuilder, x: number, y: number, z: number, shirt: string, armUp = 0, motion: Motion = {}): void {
   for (const sd of [-1, 1]) {
     bar(b, [x + sd * 0.035, y, z], [x + sd * 0.018, y + 0.13, z], 0.015, P.skin, motion);
     const up = armUp === sd;
@@ -135,7 +120,7 @@ function person(b: Baker, x: number, y: number, z: number, shirt: string, armUp 
  * @param rot - rotation; unrotated it lies flat along x
  * @param motion - sway/bob
  */
-function board(b: Baker, pos: V3, color: Paint, rot: V3 = [0, 0, 0], motion: Motion = {}): void {
+function board(b: ModelBuilder, pos: V3, color: Paint, rot: V3 = [0, 0, 0], motion: Motion = {}): void {
   b.add(sphere(0.2, 10, 6), color, { pos, rot, scale: [1, 0.09, 0.27] }, motion);
 }
 
@@ -147,7 +132,7 @@ function board(b: Baker, pos: V3, color: Paint, rot: V3 = [0, 0, 0], motion: Mot
  * @param z - z
  * @param flagColor - flag paint
  */
-function mast(b: Baker, x: number, y: number, z: number, flagColor: string): void {
+function mast(b: ModelBuilder, x: number, y: number, z: number, flagColor: string): void {
   bar(b, [x, y, z], [x, y + 0.45, z], 0.01, P.metal);
   box(b, [0.18, 0.11, 0.012], [x + 0.1, y + 0.39, z], flagColor, [0, 0, 0], { sway: 0.05 });
   b.add(cyl(0.045, 0.015, 0.07, 6), P.shade, { pos: [x - 0.05, y + 0.28, z + 0.02], rot: [0, 0, Math.PI / 2] });
@@ -304,7 +289,7 @@ export function lifeguardTowerPod(): CoastModel {
  * @param color - paint
  * @param motion - bob
  */
-function hull(b: Baker, x: number, z: number, len: number, color: string, motion: Motion): void {
+function hull(b: ModelBuilder, x: number, z: number, len: number, color: string, motion: Motion): void {
   const w = len * 0.3;
   box(b, [len * 0.66, 0.09, w], [x - len * 0.08, 0.05, z], color, [0, 0, 0], motion);
   const bow = new THREE.CylinderGeometry(0, w / 2, len * 0.3, 4);
@@ -678,7 +663,7 @@ export function outdoorGym(): CoastModel {
  * @param color - frame paint
  * @param scooter - scooter instead of bike
  */
-function cycle(b: Baker, x: number, color: string, scooter: boolean): void {
+function cycle(b: ModelBuilder, x: number, color: string, scooter: boolean): void {
   const r = scooter ? 0.035 : 0.075;
   const reach = scooter ? 0.11 : 0.12;
   for (const z of [-reach, reach]) b.add(new THREE.TorusGeometry(r, 0.012, 3, 10), P.dark, { pos: [x, r + 0.012, z], rot: [0, Math.PI / 2, 0] });
