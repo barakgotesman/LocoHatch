@@ -105,7 +105,7 @@ export const PRIVACY: LegalDoc = {
       heading: 'Signing in with Google (optional)',
       paragraphs: [
         'In Settings you can sign in with your Google account to keep your progress on more than one device. It is entirely optional; the game works the same without it.',
-        'When you sign in, Google tells the game your name, email address and profile picture. The game shows your name and picture in Settings and uses an account ID to save your data. Firebase Authentication keeps your sign-in record (account ID, email and name) as part of signing in; the game's own saved data contains none of them. The game never sees your Google password.',
+        'When you sign in, Google tells the game your name, email address and profile picture. The game shows your name and picture in Settings and uses an account ID to save your data. Firebase Authentication keeps your sign-in record (account ID, email and name) as part of signing in; the saved game data contains none of them. The game never sees your Google password.',
         'What is saved to the cloud, in Google Firebase (Authentication and Firestore, hosted in the European Union): your account ID, your stars and best score for each level, your chosen chef skin and hat colour, and the time of the last update. Settings, volumes and tutorial flags are not saved to the cloud.',
         'Only you can read or change your saved data: the database rules allow access only to the signed-in owner of each record. Firebase is run by Google and may keep standard technical logs under its own policies.',
         'Signing out stops syncing and keeps your progress on the device. To delete your cloud copy, contact the address below and include the Google account you signed in with.',
