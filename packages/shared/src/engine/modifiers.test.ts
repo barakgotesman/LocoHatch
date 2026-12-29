@@ -68,7 +68,7 @@ function setup(level: string, recipeId: string, modifier: TicketModifier | undef
  * @returns the serve result
  */
 function serveIt(s: GameState): ReturnType<typeof doTaps> {
-  return doTaps(s, ['hatch-1']);
+  return doTaps(s, ['hatch-0']);
 }
 
 describe('modifiers off (existing levels)', () => {
@@ -227,7 +227,7 @@ describe('spawning', () => {
   it('step does not mutate its input on a twisted level', () => {
     const s = idle(createGame('mod-test', 2), 5 * TICKS_PER_SEC).state;
     const before = JSON.stringify(s);
-    step(s, [{ type: 'tapStation', chef: 0, stationId: 'hatch-1' }]);
+    step(s, [{ type: 'tapStation', chef: 0, stationId: 'hatch-0' }]);
     expect(JSON.stringify(s)).toBe(before);
   });
 });

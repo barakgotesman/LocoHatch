@@ -1,3 +1,4 @@
+import { servingWall } from '../servingWall.js';
 import type { LevelDef, StationDef } from '../types.js';
 
 /**
@@ -6,7 +7,7 @@ import type { LevelDef, StationDef } from '../types.js';
  * @returns the hatch stations
  */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**

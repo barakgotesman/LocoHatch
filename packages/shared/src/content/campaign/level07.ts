@@ -1,8 +1,9 @@
+import { servingWall } from '../servingWall.js';
 import type { LevelDef, StationDef } from '../types.js';
 
 /** A run of hatch tiles along the top wall. */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**
@@ -72,5 +73,5 @@ export const LEVEL_7: LevelDef = {
   // 4 plates solo (fewer than the 5 open orders), +1 per extra chef: washing is part of the loop.
   plates: { base: 3, perChef: 1 },
   // Set from the bot's worst seed (about 4840): 3 stars just under it, 2 stars about half, 1 star about 14%.
-  starScores: [700, 2350, 4700],
+  starScores: [650, 2150, 4300],
 };

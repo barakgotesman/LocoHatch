@@ -103,7 +103,7 @@ function setup(recipes: string[], before: string[] = []): GameState {
  */
 function serve(s: GameState, dish: string): { state: GameState; events: GameEvent[] } {
   s.chefs[0]!.held = { kind: 'plate', items: PLATES[dish]!() };
-  return doTaps(s, ['hatch-1']);
+  return doTaps(s, ['hatch-0']);
 }
 
 describe('combo config', () => {
@@ -218,7 +218,7 @@ describe('serving', () => {
   it('perfect items pay on the part they sit in', () => {
     const s = setup(['burger', 'cheeseburger']);
     s.chefs[0]!.held = { kind: 'plate', items: [item('bun'), item('patty', { perfect: true })] };
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     expect(r.events.find((e) => e.type === 'comboPart')).toMatchObject({ points: 100 + 25 });
   });
 });

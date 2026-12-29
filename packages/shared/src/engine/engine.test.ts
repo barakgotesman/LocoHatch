@@ -132,7 +132,7 @@ describe('engine', () => {
     s = doTaps(s, ['grill-0', 'counter-0', 'counter-0']).state;
     const plate = s.chefs[0]!.held;
     expect(plate).toMatchObject({ kind: 'plate' });
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     const served = r.events.find((e) => e.type === 'served');
     expect(served).toMatchObject({ type: 'served', inOrder: true, multiplier: 1 });
     expect(r.state.score).toBeGreaterThan(100);
@@ -193,7 +193,7 @@ function botCommands(s: GameState, phase: { n: number }): Command[] {
       return taps('grill-0', 'counter-0', 'counter-0');
     default:
       phase.n = 0;
-      return taps('hatch-1');
+      return taps('hatch-0');
   }
 }
 

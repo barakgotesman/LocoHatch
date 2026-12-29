@@ -31,7 +31,7 @@ describe('fryer (level 4)', () => {
     while (s.stations['fryer-0']!.progressTicks < FRY.cookSec * TICKS_PER_SEC) s = idle(s, 1).state;
     s = doTaps(s, ['fryer-0']).state;
     expect(s.chefs[0]!.held).toMatchObject({ kind: 'plate', items: [{ id: 'fries', cook: 'cooked' }] });
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     expect(r.events.find((e) => e.type === 'served')).toMatchObject({ inOrder: true });
   });
 });

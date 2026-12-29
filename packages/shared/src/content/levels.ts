@@ -1,3 +1,4 @@
+import { servingWall } from './servingWall.js';
 import { LEVEL_16 } from './campaign/level16.js';
 import { LEVEL_20 } from './campaign/level20.js';
 import { LEVEL_9 } from './campaign/level09.js';
@@ -16,7 +17,7 @@ import { LEVEL_19 } from './campaign/level19.js';
 
 /** Build a run of hatch tiles; a wide hatch is easier to tap on a phone. */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**

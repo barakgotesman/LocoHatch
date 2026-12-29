@@ -323,7 +323,7 @@ describe('determinism and immutability', () => {
    * @returns the commands for this tick
    */
   function script(tick: number): Command[] {
-    const loop = ['crate-patty', 'grill-0', 'plates', 'crate-bun', 'grill-0', 'hatch-0', 'hatch-1', 'trash'];
+    const loop = ['crate-patty', 'grill-0', 'plates', 'crate-bun', 'grill-0', 'hatch-0', 'trash'];
     return tick % 400 === 0 ? loop.map((stationId) => ({ type: 'tapStation', chef: 0, stationId })) : [];
   }
 

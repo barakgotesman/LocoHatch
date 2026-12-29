@@ -20,7 +20,7 @@ function buildPlate(s: GameState, toppings: string[]): GameState {
 describe('recipe variants (level 3)', () => {
   it('a plain burger does not satisfy a cheeseburger ticket', () => {
     const s = buildPlate(withTicket(createGame('3', 1), 'cheeseburger'), ['bun']);
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     expect(r.events.some((e) => e.type === 'rejected')).toBe(true);
     expect(r.state.chefs[0]!.held).toMatchObject({ kind: 'plate' });
   });
@@ -29,7 +29,7 @@ describe('recipe variants (level 3)', () => {
     let s = withTicket(withTicket(createGame('3', 1), 'burger'), 'cheeseburger');
     s.streak = 2;
     s = buildPlate(s, ['bun', 'cheese']);
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     const served = r.events.find((e) => e.type === 'served');
     expect(served).toMatchObject({ inOrder: false, multiplier: 1 });
     expect(r.state.streak).toBe(0);
@@ -38,7 +38,7 @@ describe('recipe variants (level 3)', () => {
 
   it('topping order on the plate does not matter', () => {
     const s = buildPlate(withTicket(createGame('3', 1), 'cheeseburger'), ['cheese', 'bun']);
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     expect(r.events.find((e) => e.type === 'served')).toMatchObject({ inOrder: true });
   });
 });

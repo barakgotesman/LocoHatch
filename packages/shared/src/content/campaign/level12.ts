@@ -1,3 +1,4 @@
+import { servingWall } from '../servingWall.js';
 import type { LevelDef, StationDef } from '../types.js';
 
 /**
@@ -6,7 +7,7 @@ import type { LevelDef, StationDef } from '../types.js';
  * @returns the hatch stations
  */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**
@@ -56,7 +57,7 @@ export const LEVEL_12: LevelDef = {
   ],
   durationSec: 170,
   recipes: ['falafelPita', 'hummusPita', 'steakBurger', 'fries', 'chocolateShake'],
-  patienceSec: 81,
+  patienceSec: 90,
   firstTicketSec: 3,
   spawnIntervalSec: 13.5,
   rushSec: 35,
@@ -78,5 +79,5 @@ export const LEVEL_12: LevelDef = {
   // TEMPORARY: the one-dish test bot cannot survive this gate level's target (about 130), so it is paced
   // below level 11. Retune with the pipelining bot, then remove this flag.
   breather: true,
-  starScores: [1000, 3800, 7700],
+  starScores: [800, 3000, 5800],
 };

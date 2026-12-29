@@ -1,8 +1,9 @@
+import { servingWall } from '../servingWall.js';
 import type { LevelDef, StationDef } from '../types.js';
 
 /** Build a run of hatch tiles; a wide hatch is easier to tap on a phone. */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**

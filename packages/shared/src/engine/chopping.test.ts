@@ -67,7 +67,7 @@ describe('cutting board', () => {
       s = idle(s, 1).state;
     }
     s = doTaps(s, ['grill-0']).state;
-    const r = doTaps(s, ['hatch-1']);
+    const r = doTaps(s, ['hatch-0']);
     expect(r.events.find((e) => e.type === 'served')).toMatchObject({ inOrder: true });
     expect(r.state.score).toBeGreaterThanOrEqual(140);
   });

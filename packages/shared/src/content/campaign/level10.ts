@@ -1,3 +1,4 @@
+import { servingWall } from '../servingWall.js';
 import type { LevelDef, StationDef } from '../types.js';
 
 /**
@@ -6,7 +7,7 @@ import type { LevelDef, StationDef } from '../types.js';
  * @returns the hatch stations
  */
 function hatches(xs: number[]): StationDef[] {
-  return xs.map((x, i) => ({ id: `hatch-${i}`, kind: 'hatch', pos: { x, y: 0 } }));
+  return servingWall(xs);
 }
 
 /**
@@ -72,5 +73,5 @@ export const LEVEL_10: LevelDef = {
   },
   twists: ['regulars'],
   // Set from the bot's worst seed (about 8000): 3 stars is just under it. Regular tips lift the score.
-  starScores: [1200, 4500, 9000],
+  starScores: [900, 3400, 6800],
 };

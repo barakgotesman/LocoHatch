@@ -10,6 +10,8 @@ import type { GameEvent } from './types.js';
  * every tick plus the final state (which includes the RNG), so any rule or RNG-stream change
  * for the old content fails here. If a change to levels 1-4 is intended, regenerate the numbers
  * deliberately (and say why in the commit); never to make a new feature pass.
+ * Regenerated when levels 1-4 went to a single serving hatch with counters on the freed tiles: scores
+ * are identical, only the station set (and so the state hash) changed.
  */
 
 /**
@@ -56,10 +58,10 @@ function fingerprint(levelId: string, seed: number): { hash: number; score: numb
 }
 
 const GOLDEN: Record<string, Record<number, { hash: number; score: number }>> = {
-  '1': { 1: { hash: 777782114, score: 6274 }, 7: { hash: 1391920702, score: 6278 } },
-  '2': { 1: { hash: 3949647337, score: 6386 }, 7: { hash: 2723760062, score: 6293 } },
-  '3': { 1: { hash: 2453565307, score: 8270 }, 7: { hash: 2023395489, score: 8319 } },
-  '4': { 1: { hash: 533837343, score: 8693 }, 7: { hash: 1910625574, score: 8226 } },
+  '1': { 1: { hash: 172344192, score: 6274 }, 7: { hash: 2496573404, score: 6278 } },
+  '2': { 1: { hash: 64097096, score: 6386 }, 7: { hash: 3216694411, score: 6293 } },
+  '3': { 1: { hash: 1008094656, score: 8270 }, 7: { hash: 802926156, score: 8319 } },
+  '4': { 1: { hash: 905535617, score: 8693 }, 7: { hash: 2528565020, score: 8226 } },
 };
 
 describe('golden runs of levels 1-4', () => {
